@@ -33,6 +33,7 @@
 #include <cstdint>
 
 #include "absl/log/check.h"
+#include "absl/types/span.h"
 #include "base/bits.h"
 #include "storage/louds/simple_succinct_bit_vector_index.h"
 
@@ -47,28 +48,37 @@ constexpr size_t kLb1CacheSize = 0;
 
 }  // namespace
 
-void BitVectorBasedArray::Open(const uint8_t *image) {
-  const int index_length = LoadUnalignedAdvance<uint32_t>(image);
-  const int base_length = LoadUnalignedAdvance<uint32_t>(image);
-  const int step_length = LoadUnalignedAdvance<uint32_t>(image);
+void BitVectorBasedArray::Open(absl::Span<const uint8_t> image) {
+  constexpr size_t kHeaderSize = 4 * sizeof(uint32_t);
+  const uint8_t* ptr = image.data();
+  const uint32_t index_length = LoadUnalignedAdvance<uint32_t>(ptr);
+  const uint32_t base_length = LoadUnalignedAdvance<uint32_t>(ptr);
+  const uint32_t step_length = LoadUnalignedAdvance<uint32_t>(ptr);
   // Check 0 padding.
-  CHECK_EQ(LoadUnalignedAdvance<uint32_t>(image), 0);
+  CHECK_EQ(LoadUnalignedAdvance<uint32_t>(ptr), 0);
 
-  index_.Init(image, index_length, kLb0CacheSize, kLb1CacheSize);
-  base_length_ = base_length;
-  step_length_ = step_length;
-  data_ = reinterpret_cast<const char *>(image + index_length);
+  index_.Init(ptr, static_cast<int>(index_length), kLb0CacheSize,
+              kLb1CacheSize);
+  base_length_ = static_cast<size_t>(base_length);
+  step_length_ = static_cast<size_t>(step_length);
+  data_ = image.subspan(kHeaderSize + static_cast<size_t>(index_length));
 }
 
 void BitVectorBasedArray::Close() {
   index_.Reset();
   base_length_ = 0;
   step_length_ = 0;
-  data_ = nullptr;
+  data_ = {};
 }
 
-const char *BitVectorBasedArray::Get(size_t index, size_t *length) const {
+const char* BitVectorBasedArray::Get(size_t index, size_t* length) const {
   DCHECK(length);
+  const absl::Span<const uint8_t> span = GetSpan(index);
+  *length = span.size();
+  return reinterpret_cast<const char*>(span.data());
+}
+
+absl::Span<const uint8_t> BitVectorBasedArray::GetSpan(size_t index) const {
   const size_t bit_index = index_.Select0(index + 1);
   // Exactly index 0-bits precede bit_index, so bit_index - index 1-bits do.
   const size_t num_preceding_steps = bit_index - index;
@@ -79,8 +89,8 @@ const char *BitVectorBasedArray::Get(size_t index, size_t *length) const {
   while (index_.Get(i)) {
     ++i;
   }
-  *length = base_length_ + step_length_ * (i - bit_index - 1);
-  return data_ + data_index;
+  const size_t elem_length = base_length_ + step_length_ * (i - bit_index - 1);
+  return data_.subspan(data_index, elem_length);
 }
 
 }  // namespace louds

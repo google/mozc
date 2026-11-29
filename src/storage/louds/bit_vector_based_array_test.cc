@@ -34,6 +34,7 @@
 #include <iterator>
 #include <string>
 
+#include "absl/types/span.h"
 #include "storage/louds/bit_vector_based_array_builder.h"
 #include "testing/gunit.h"
 
@@ -72,13 +73,15 @@ TEST_F(BitVectorBasedArrayTest, Get) {
   builder.Build();
 
   BitVectorBasedArray array;
-  array.Open(reinterpret_cast<const uint8_t*>(builder.image().data()));
+  array.Open(builder.image());
   for (size_t i = 0; i < std::size(kTestData); ++i) {
     size_t length;
     const char* result = array.Get(i, &length);
     EXPECT_EQ(std::string(result, length),
               std::string(kTestData[i].expected_element,
                           kTestData[i].expected_length));
+    const absl::Span<const uint8_t> span = array.GetSpan(i);
+    EXPECT_EQ(span.size(), kTestData[i].expected_length);
   }
 
   array.Close();

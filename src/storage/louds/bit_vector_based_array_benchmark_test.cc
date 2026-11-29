@@ -214,7 +214,7 @@ void BM_Open(benchmark::State& state) {
   const std::vector<uint8_t>& image = SyntheticTokenArray::GetOrCreate();
   for (auto _ : state) {
     BitVectorBasedArray array;
-    array.Open(image.data());
+    array.Open(image);
     benchmark::DoNotOptimize(array);
   }
 }
@@ -226,7 +226,7 @@ void BM_Open(benchmark::State& state) {
 void BM_Get_Random(benchmark::State& state) {
   const std::vector<uint8_t>& image = SyntheticTokenArray::GetOrCreate();
   BitVectorBasedArray array;
-  array.Open(image.data());
+  array.Open(image);
   constexpr uint32_t kNumElements = SyntheticTokenArray::kNumElements;
   Lcg lcg(42);
   for (auto _ : state) {
@@ -249,7 +249,7 @@ void BM_Get_Random(benchmark::State& state) {
 void BM_Get_Sequential(benchmark::State& state) {
   const std::vector<uint8_t>& image = SyntheticTokenArray::GetOrCreate();
   BitVectorBasedArray array;
-  array.Open(image.data());
+  array.Open(image);
   constexpr size_t kNumElements = SyntheticTokenArray::kNumElements;
   size_t index = 0;
   for (auto _ : state) {

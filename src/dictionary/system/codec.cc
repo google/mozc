@@ -389,52 +389,49 @@ uint8_t ReadFlags(uint8_t val) {
   return ret;
 }
 
-void DecodeCost(const uint8_t* ptr, TokenInfo* token_info, int* offset) {
-  DCHECK(ptr);
-  DCHECK(token_info);
-  DCHECK(offset);
-  if (ptr[*offset] & kSmallCostFlag) {
-    token_info->token->cost = ((ptr[*offset] & kSmallCostMask) << 8);
-    *offset += 1;
+void DecodeCost(absl::Span<const uint8_t> data, TokenInfo& token_info,
+                size_t& offset) {
+  DCHECK(token_info.token);
+  if (data[offset] & kSmallCostFlag) {
+    token_info.token->cost = ((data[offset] & kSmallCostMask) << 8);
+    offset += 1;
   } else {
-    token_info->token->cost = (ptr[*offset] << 8);
-    token_info->token->cost += ptr[*offset + 1];
-    *offset += 2;
+    token_info.token->cost = (data[offset] << 8);
+    token_info.token->cost += data[offset + 1];
+    offset += 2;
   }
 }
 
-void DecodePos(const uint8_t* ptr, uint8_t flags, TokenInfo* token_info,
-               int* offset) {
-  DCHECK(ptr);
-  DCHECK(token_info);
-  DCHECK(offset);
+void DecodePos(absl::Span<const uint8_t> data, uint8_t flags,
+               TokenInfo& token_info, size_t& offset) {
+  DCHECK(token_info.token);
   const uint8_t pos_flag = (flags & kPosTypeFlagMask);
-  Token* token = token_info->token;
+  Token* token = token_info.token;
   switch (pos_flag) {
     case kFrequentPosFlag: {
-      const int pos_id = ptr[*offset];
-      token_info->pos_type = TokenInfo::FREQUENT_POS;
-      token_info->id_in_frequent_pos_map = pos_id;
-      *offset += 1;
+      const int pos_id = data[offset];
+      token_info.pos_type = TokenInfo::FREQUENT_POS;
+      token_info.id_in_frequent_pos_map = pos_id;
+      offset += 1;
       break;
     }
     case kSameAsPrevPosFlag: {
-      token_info->pos_type = TokenInfo::SAME_AS_PREV_POS;
+      token_info.pos_type = TokenInfo::SAME_AS_PREV_POS;
       break;
     }
     case kMonoPosFlag: {
-      const uint16_t id = ((ptr[*offset + 1] << 8) | ptr[*offset]);
+      const uint16_t id = ((data[offset + 1] << 8) | data[offset]);
       token->lid = id;
       token->rid = id;
-      *offset += 2;
+      offset += 2;
       break;
     }
     case kFullPosFlag: {
-      token->lid = ptr[*offset];
-      token->lid += ((ptr[*offset + 1] & 0x0f) << 8);
-      token->rid = (ptr[*offset + 1] >> 4);
-      token->rid += (ptr[*offset + 2] << 4);
-      *offset += 3;
+      token->lid = data[offset];
+      token->lid += ((data[offset + 1] & 0x0f) << 8);
+      token->rid = (data[offset + 1] >> 4);
+      token->rid += (data[offset + 2] << 4);
+      offset += 3;
       break;
     }
     default: {
@@ -444,36 +441,33 @@ void DecodePos(const uint8_t* ptr, uint8_t flags, TokenInfo* token_info,
   }
 }
 
-void DecodeValueInfo(const uint8_t* ptr, uint8_t flags, TokenInfo* token_info,
-                     int* offset) {
-  DCHECK(ptr);
-  DCHECK(token_info);
-  DCHECK(offset);
+void DecodeValueInfo(absl::Span<const uint8_t> data, uint8_t flags,
+                     TokenInfo& token_info, size_t& offset) {
   const uint8_t value_flag = (flags & kValueTypeFlagMask);
   switch (value_flag) {
     case kAsIsHiraganaValueFlag: {
-      token_info->value_type = TokenInfo::AS_IS_HIRAGANA;
+      token_info.value_type = TokenInfo::AS_IS_HIRAGANA;
       break;
     }
     case kAsIsKatakanaValueFlag: {
-      token_info->value_type = TokenInfo::AS_IS_KATAKANA;
+      token_info.value_type = TokenInfo::AS_IS_KATAKANA;
       break;
     }
     case kSameAsPrevValueFlag: {
-      token_info->value_type = TokenInfo::SAME_AS_PREV_VALUE;
+      token_info.value_type = TokenInfo::SAME_AS_PREV_VALUE;
       break;
     }
     case kNormalValueFlag: {
-      token_info->value_type = TokenInfo::DEFAULT_VALUE;
-      uint32_t id = ((ptr[*offset + 1] << 8) | ptr[*offset]);
+      token_info.value_type = TokenInfo::DEFAULT_VALUE;
+      uint32_t id = ((data[offset + 1] << 8) | data[offset]);
       if (flags & kCrammedIDFlag) {
-        id |= ((ptr[0] & kUpperCrammedIDMask) << 16);
-        *offset += 2;
+        id |= ((data[0] & kUpperCrammedIDMask) << 16);
+        offset += 2;
       } else {
-        id |= (ptr[*offset + 2] << 16);
-        *offset += 3;
+        id |= (data[offset + 2] << 16);
+        offset += 3;
       }
-      token_info->id_in_value_trie = id;
+      token_info.id_in_value_trie = id;
       break;
     }
     default: {
@@ -484,23 +478,20 @@ void DecodeValueInfo(const uint8_t* ptr, uint8_t flags, TokenInfo* token_info,
 }
 
 // Get value id only for reverse conversion
-void ReadValueInfo(const uint8_t* ptr, uint8_t flags, int* value_id,
-                   int* offset) {
-  DCHECK(ptr);
-  DCHECK(value_id);
-  DCHECK(offset);
-  *value_id = -1;
+void ReadValueInfo(absl::Span<const uint8_t> data, uint8_t flags, int& value_id,
+                   size_t& offset) {
+  value_id = -1;
   const uint8_t value_flag = (flags & kValueTypeFlagMask);
   if (value_flag == kNormalValueFlag) {
-    uint32_t id = ((ptr[*offset + 1] << 8) | ptr[*offset]);
+    uint32_t id = ((data[offset + 1] << 8) | data[offset]);
     if (flags & kCrammedIDFlag) {
-      id |= ((ptr[0] & kUpperCrammedIDMask) << 16);
-      *offset += 2;
+      id |= ((data[0] & kUpperCrammedIDMask) << 16);
+      offset += 2;
     } else {
-      id |= (ptr[*offset + 2] << 16);
-      *offset += 3;
+      id |= (data[offset + 2] << 16);
+      offset += 3;
     }
-    *value_id = id;
+    value_id = id;
   }
 }
 
@@ -715,40 +706,32 @@ std::string SystemDictionaryCodec::EncodeToken(
   return output;
 }
 
-bool SystemDictionaryCodec::DecodeToken(const uint8_t* ptr,
-                                        TokenInfo* token_info,
-                                        int* read_bytes) const {
-  DCHECK(ptr);
-  DCHECK(token_info);
-  DCHECK(read_bytes);
+bool SystemDictionaryCodec::DecodeToken(absl::Span<const uint8_t> data,
+                                        TokenInfo& token_info,
+                                        size_t& read_bytes) const {
+  DCHECK(!data.empty());
+  DCHECK(token_info.token);
 
-  const uint8_t flags = ReadFlags(ptr[0]);
+  const uint8_t flags = ReadFlags(data[0]);
   if (flags & kSpellingCorrectionFlag) {
-    token_info->token->attributes = Token::READING_CORRECTION;
+    token_info.token->attributes = Token::READING_CORRECTION;
   }
 
-  int offset = 1;
-  DecodePos(ptr, flags, token_info, &offset);        // <= 3bytes
-  DecodeCost(ptr, token_info, &offset);              // <= 2bytes
-  DecodeValueInfo(ptr, flags, token_info, &offset);  // <= 3bytes
-  DCHECK_LE(offset, 9);
-  *read_bytes = offset;
-  if (flags & kLastTokenFlag) {
-    return false;
-  } else {
-    return true;
-  }
+  size_t offset = 1;
+  DecodePos(data, flags, token_info, offset);        // <= 3bytes
+  DecodeCost(data, token_info, offset);              // <= 2bytes
+  DecodeValueInfo(data, flags, token_info, offset);  // <= 3bytes
+  DCHECK_LE(offset, 9u);
+  read_bytes = offset;
+  return !(flags & kLastTokenFlag);
 }
 
-bool SystemDictionaryCodec::ReadTokenForReverseLookup(const uint8_t* ptr,
-                                                      int* value_id,
-                                                      int* read_bytes) const {
-  DCHECK(ptr);
-  DCHECK(value_id);
-  DCHECK(read_bytes);
+bool SystemDictionaryCodec::ReadTokenForReverseLookup(
+    absl::Span<const uint8_t> data, int& value_id, size_t& read_bytes) const {
+  DCHECK(!data.empty());
 
-  const uint8_t flags = ReadFlags(ptr[0]);
-  int offset = 1;
+  const uint8_t flags = ReadFlags(data[0]);
+  size_t offset = 1;
   // Read pos
   const uint8_t pos_flag = (flags & kPosTypeFlagMask);
   if (pos_flag == kFrequentPosFlag) {
@@ -759,13 +742,13 @@ bool SystemDictionaryCodec::ReadTokenForReverseLookup(const uint8_t* ptr,
     offset += 3;
   }
   // Read cost
-  if ((ptr[offset] & kSmallCostFlag)) {
+  if ((data[offset] & kSmallCostFlag)) {
     offset += 1;
   } else {
     offset += 2;
   }
-  ReadValueInfo(ptr, flags, value_id, &offset);
-  *read_bytes = offset;
+  ReadValueInfo(data, flags, value_id, offset);
+  read_bytes = offset;
   return !(flags & kLastTokenFlag);
 }
 

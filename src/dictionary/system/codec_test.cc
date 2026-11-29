@@ -306,17 +306,17 @@ class SystemDictionaryCodecTest : public ::testing::Test {
   std::vector<TokenInfo> DecodeTokens(const SystemDictionaryCodec& codec,
                                       absl::string_view image) {
     std::vector<TokenInfo> tokens;
-    int offset = 0;
-    const uint8_t* ptr = reinterpret_cast<const uint8_t*>(image.data());
-    while (offset < image.size()) {
-      int read_bytes = 0;
+    absl::Span<const uint8_t> remaining(
+        reinterpret_cast<const uint8_t*>(image.data()), image.size());
+    while (!remaining.empty()) {
+      size_t read_bytes = 0;
       Token* token = token_arena_.Alloc();
       tokens.push_back(TokenInfo(token));
-      if (!codec.DecodeToken(ptr + offset, &(tokens.back()), &read_bytes)) {
+      if (!codec.DecodeToken(remaining, tokens.back(), read_bytes)) {
         break;
       }
-      DCHECK_GT(read_bytes, 0);
-      offset += read_bytes;
+      DCHECK_GT(read_bytes, 0u);
+      remaining.remove_prefix(read_bytes);
     }
     return tokens;
   }
@@ -632,19 +632,19 @@ TEST_F(SystemDictionaryCodecTest, ReadTokenRandomTest) {
   const std::string encoded = codec->EncodeTokens(source_tokens_);
   EXPECT_GT(encoded.size(), 0);
   int read_num = 0;
-  int offset = 0;
+  absl::Span<const uint8_t> remaining(
+      reinterpret_cast<const uint8_t*>(encoded.data()), encoded.size());
   while (true) {
-    int read_byte = 0;
+    size_t read_byte = 0;
     int value_id = -1;
-    const bool is_last_token = !(codec->ReadTokenForReverseLookup(
-        reinterpret_cast<const unsigned char*>(encoded.data()) + offset,
-        &value_id, &read_byte));
+    const bool is_last_token =
+        !codec->ReadTokenForReverseLookup(remaining, value_id, read_byte);
     if (source_tokens_[read_num].value_type == TokenInfo::DEFAULT_VALUE) {
       EXPECT_EQ(value_id, source_tokens_[read_num].id_in_value_trie);
     } else {
       EXPECT_EQ(value_id, -1);
     }
-    offset += read_byte;
+    remaining.remove_prefix(read_byte);
     ++read_num;
     if (is_last_token) {
       break;
@@ -668,19 +668,19 @@ TEST_F(SystemDictionaryCodecTest, CodecTest) {
 
     // ReadTokens
     int read_num = 0;
-    int offset = 0;
+    absl::Span<const uint8_t> remaining(
+        reinterpret_cast<const uint8_t*>(encoded.data()), encoded.size());
     while (true) {
-      int read_byte = 0;
+      size_t read_byte = 0;
       int value_id = -1;
-      const bool is_last_token = !(codec->ReadTokenForReverseLookup(
-          reinterpret_cast<const unsigned char*>(encoded.data()) + offset,
-          &value_id, &read_byte));
+      const bool is_last_token =
+          !codec->ReadTokenForReverseLookup(remaining, value_id, read_byte);
       if (source_tokens_[read_num].value_type == TokenInfo::DEFAULT_VALUE) {
         EXPECT_EQ(value_id, source_tokens_[read_num].id_in_value_trie);
       } else {
         EXPECT_EQ(value_id, -1);
       }
-      offset += read_byte;
+      remaining.remove_prefix(read_byte);
       ++read_num;
       if (is_last_token) {
         break;

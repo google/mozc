@@ -30,6 +30,7 @@
 #ifndef MOZC_DICTIONARY_SYSTEM_TOKEN_DECODE_ITERATOR_H_
 #define MOZC_DICTIONARY_SYSTEM_TOKEN_DECODE_ITERATOR_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -54,7 +55,7 @@ class TokenDecodeIterator {
   TokenDecodeIterator(const SystemDictionaryCodec& codec,
                       const storage::louds::LoudsTrie& value_trie,
                       absl::Span<const uint32_t> frequent_pos,
-                      absl::string_view key, const uint8_t* ptr);
+                      absl::string_view key, absl::Span<const uint8_t> data);
   ~TokenDecodeIterator() = default;
 
   const TokenInfo& Get() const { return token_info_; }
@@ -86,7 +87,7 @@ class TokenDecodeIterator {
   std::string key_katakana_;
 
   State state_;
-  const uint8_t* ptr_;
+  absl::Span<const uint8_t> data_;
 
   TokenInfo token_info_;
   Token token_;
@@ -98,13 +99,13 @@ inline TokenDecodeIterator::TokenDecodeIterator(
     const SystemDictionaryCodec& codec,
     const storage::louds::LoudsTrie& value_trie,
     absl::Span<const uint32_t> frequent_pos, absl::string_view key,
-    const uint8_t* ptr)
+    absl::Span<const uint8_t> data)
     : codec_(codec),
       value_trie_(value_trie),
       frequent_pos_(frequent_pos),
       key_(key),
       state_(HAS_NEXT),
-      ptr_(ptr),
+      data_(data),
       token_info_(nullptr) {
   token_.key.assign(key.data(), key.size());
   NextInternal();
@@ -121,7 +122,7 @@ inline void TokenDecodeIterator::Next() {
 
 inline void TokenDecodeIterator::NextInternal() {
   // Reset token_info with preserving some needed info in previous token.
-  int prev_id_in_value_trie = token_info_.id_in_value_trie;
+  const int prev_id_in_value_trie = token_info_.id_in_value_trie;
   token_info_.Clear();
   token_info_.token = &token_;
 
@@ -143,11 +144,11 @@ inline void TokenDecodeIterator::NextInternal() {
   // reset it everytime.
   // This kind of structure should be packed in the codec or some
   // related but new class.
-  int read_bytes;
-  if (!codec_.DecodeToken(ptr_, &token_info_, &read_bytes)) {
+  size_t read_bytes = 0;
+  if (!codec_.DecodeToken(data_, token_info_, read_bytes)) {
     state_ = LAST_TOKEN;
   }
-  ptr_ += read_bytes;
+  data_.remove_prefix(read_bytes);
 
   // Fill remaining values.
   switch (token_info_.value_type) {

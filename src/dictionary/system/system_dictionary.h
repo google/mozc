@@ -147,9 +147,9 @@ class SystemDictionary : public DictionaryInterface {
                                           Callback* callback) const;
   void RegisterReverseLookupTokensForValue(absl::string_view value,
                                            Callback* callback) const;
-  void ScanTokens(const absl::btree_set<int>& id_set,
-                  ReverseLookupCache* cache) const;
-  void RegisterReverseLookupResults(const absl::btree_set<int>& id_set,
+  void ScanTokens(const absl::btree_set<uint32_t>& id_set,
+                  ReverseLookupCache& cache) const;
+  void RegisterReverseLookupResults(const absl::btree_set<uint32_t>& id_set,
                                     const ReverseLookupCache& cache,
                                     Callback* callback) const;
   void InitReverseLookupIndex();
