@@ -61,8 +61,8 @@ import sys
 import tarfile
 from typing import Any, Union
 
-from progress_printer import ProgressPrinter
-from vs_util import get_vs_env_vars
+import progress_printer
+import vs_util
 
 
 ABS_SCRIPT_PATH = pathlib.Path(__file__).absolute()
@@ -175,7 +175,7 @@ def qt_extract_filter(
   Yields:
     An iterator of TarInfo to be extracted.
   """
-  with ProgressPrinter() as printer:
+  with progress_printer.ProgressPrinter() as printer:
     for info in members:
       paths = info.name.split('/')
       if '..' in paths:
@@ -205,7 +205,7 @@ class StatefulQtExtractionFilter:
   """
 
   def __enter__(self):
-    self.printer = ProgressPrinter().__enter__()
+    self.printer = progress_printer.ProgressPrinter().__enter__()
     return self
 
   def __exit__(self, *exc):
@@ -803,7 +803,7 @@ def build_host_on_windows(args: argparse.Namespace) -> None:
     raise FileNotFoundError('Could not find qt_src_dir=%s' % qt_src_dir)
 
   arch = platform.uname().machine.lower()
-  env = get_vs_env_vars(arch, args.vcvarsall_path)
+  env = vs_util.get_vs_env_vars(arch, args.vcvarsall_path)
 
   # Use locally checked out ninja.exe if exists.
   ninja_dir = get_ninja_dir(args)
@@ -888,7 +888,7 @@ def build_on_windows(
   host_arch = normalize_win_arch(platform.uname().machine)
   target_arch = normalize_win_arch(args.target_arch)
   arch = host_arch if host_arch == target_arch else f'{host_arch}_{target_arch}'
-  env = get_vs_env_vars(arch, args.vcvarsall_path)
+  env = vs_util.get_vs_env_vars(arch, args.vcvarsall_path)
 
   # Use locally checked out ninja.exe if exists.
   ninja_dir = get_ninja_dir(args)
