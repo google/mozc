@@ -91,11 +91,6 @@ def ParseOptions():
       dest='output_string_array',
       help='Path to output string array data',
   )
-  parser.add_option(
-      '--output_pos_list',
-      dest='output_pos_list',
-      help='Path to output POS list binary file',
-  )
   return parser.parse_args()[0]
 
 
@@ -111,11 +106,6 @@ def main():
   OutputUserPosData(
       user_pos.data, options.output_token_array, options.output_string_array
   )
-
-  if options.output_pos_list:
-    serialized_string_array_builder.SerializeToFile(
-        [pos for (pos, _) in user_pos.data], options.output_pos_list
-    )
 
 
 if __name__ == '__main__':

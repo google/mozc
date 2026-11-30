@@ -308,6 +308,7 @@ run_binary(
         "--output=$(location pos_cost_map.inc)",
     ],
     tool = ":gen_pos_cost_map",
+    visibility = ["//data_manager:__pkg__"],
 )
 
 mozc_cc_library(

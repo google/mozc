@@ -27,6 +27,8 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+"""Build rules for generating Mozc dataset files."""
+
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 
 def mozc_dataset(
@@ -102,7 +104,7 @@ def mozc_dataset(
 
     Args:
       name: data set target name to be generated.
-      outs: list of output files (mozc.data, mozc_data.inc, and pos_list.inc).
+      outs: list of output files (mozc.data and mozc_data.inc).
       a11y_description_src: the source of a11y descriptions.
       boundary_def: boundary definition file.
       cforms: cform definition file.
@@ -272,30 +274,17 @@ def mozc_dataset(
         outs = [
             "user_pos_token_array.data",
             "user_pos_string_array.data",
-            "pos_list.data",
         ],
         cmd = (
-            "$(location //dictionary:gen_user_pos_data) " +
-            "--id_file=$(location " + id_def + ") " +
-            "--special_pos_file=$(location " + special_pos + ") " +
-            "--user_pos_file=$(location " + user_pos_def + ") " +
-            "--cforms_file=$(location " + cforms + ") " +
-            "--output_token_array=$(location :user_pos_token_array.data) " +
-            "--output_string_array=$(location :user_pos_string_array.data) " +
-            "--output_pos_list=$(location :pos_list.data)"
+            "$(execpath //dictionary:gen_user_pos_data) " +
+            "--id_file=$(execpath " + id_def + ") " +
+            "--special_pos_file=$(execpath " + special_pos + ") " +
+            "--user_pos_file=$(execpath " + user_pos_def + ") " +
+            "--cforms_file=$(execpath " + cforms + ") " +
+            "--output_token_array=$(execpath :user_pos_token_array.data) " +
+            "--output_string_array=$(execpath :user_pos_string_array.data)"
         ),
         tools = ["//dictionary:gen_user_pos_data"],
-    )
-
-    native.genrule(
-        name = name + "@pos_list_header",
-        srcs = [":" + name + "@user_pos"],
-        outs = [outs[2]],
-        cmd = (
-            "$(location //build_tools:embed_file) " +
-            "--input=$(@D)/pos_list.data --name=kPosArray --output=$@"
-        ),
-        tools = ["//build_tools:embed_file"],
     )
 
     native.genrule(

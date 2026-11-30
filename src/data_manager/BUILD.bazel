@@ -36,7 +36,6 @@ load(
     "mozc_cc_test",
     "mozc_py_binary",
     "mozc_py_library",
-    "mozc_select",
 )
 load("//bazel:stubs.bzl", "bzl_library")
 
@@ -315,19 +314,22 @@ mozc_cc_library(
     name = "pos_list_provider",
     srcs = ["pos_list_provider.cc"],
     hdrs = ["pos_list_provider.h"],
-    textual_hdrs = mozc_select(
-        android = ["//data_manager/android:pos_list.inc"],
-        client = ["//data_manager/google:pos_list.inc"],
-        default = [],
-        oss = ["//data_manager/oss:pos_list.inc"],
-        prod = ["//data_manager/google:pos_list.inc"],
-    ),
+    textual_hdrs = ["//dictionary:pos_cost_map"],
     visibility = ["//gui:__subpackages__"],
     deps = [
-        "//base:embedded_file",
-        "//base/container:serialized_string_array",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/strings",
+        "//protocol:user_dictionary_storage_cc_proto",
+        "@com_google_absl//absl/strings:string_view",
+    ],
+)
+
+mozc_cc_test(
+    name = "pos_list_provider_test",
+    size = "small",
+    srcs = ["pos_list_provider_test.cc"],
+    deps = [
+        ":pos_list_provider",
+        "//testing:gunit_main",
+        "@com_google_absl//absl/algorithm:container",
     ],
 )
 
