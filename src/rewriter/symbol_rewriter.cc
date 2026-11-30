@@ -352,18 +352,13 @@ bool SymbolRewriter::RewriteEachCandidate(const ConversionRequest& request,
 
 bool SymbolRewriter::RewriteEntireCandidate(const ConversionRequest& request,
                                             Segments* segments) const {
-  const size_t segments_size = segments->conversion_segments_size();
-  if (segments_size == 0) {
+  if (!RewriterUtil::CanRewriteWholeConversion(request, *segments)) {
     return false;
   }
 
   const bool enable_multi_segment = request.request()
                                         .decoder_experiment_params()
                                         .enable_multi_segment_candidate();
-  if (!enable_multi_segment && segments_size != 1) {
-    return false;
-  }
-
   const absl::string_view key = enable_multi_segment
                                     ? request.key()
                                     : segments->conversion_segment(0).key();
@@ -375,8 +370,7 @@ bool SymbolRewriter::RewriteEntireCandidate(const ConversionRequest& request,
   const int32_t promotion_size = request.request()
                                      .decoder_experiment_params()
                                      .symbol_rewriter_promotion_size();
-  const size_t converted_segment_count =
-      enable_multi_segment ? segments_size : 1;
+  const size_t converted_segment_count = segments->conversion_segments_size();
   // Multi-segment symbols (e.g., "->", "!=") should be boosted to the top
   // (offset 0) so that the candidate is immediately visible. For single-segment
   // symbols, use the default offset to avoid demoting regular candidates.

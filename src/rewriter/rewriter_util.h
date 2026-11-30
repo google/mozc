@@ -33,6 +33,7 @@
 #include <cstddef>
 
 #include "converter/segments.h"
+#include "request/conversion_request.h"
 
 namespace mozc {
 
@@ -44,6 +45,14 @@ class RewriterUtil {
   // Rewriters can be called not only after converter, but also after
   // predictors.
   static size_t CalculateInsertPosition(const Segment& segment, size_t offset);
+
+  // Returns true if a rewriter can insert a full-conversion candidate into
+  // `segments.conversion_segment(0)` covering all conversion segments.
+  // Returns false if there are no conversion segments, if segment 0 is already
+  // `FIXED_VALUE`, or if there are multiple conversion segments when
+  // `enable_multi_segment_candidate` is disabled or segments have been resized.
+  static bool CanRewriteWholeConversion(const ConversionRequest& request,
+                                        const Segments& segments);
 
  private:
   RewriterUtil() = delete;

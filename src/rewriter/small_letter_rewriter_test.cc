@@ -236,6 +236,33 @@ TEST_F(SmallLetterRewriterTest, MultipleSegment) {
     std::optional<RewriterInterface::ResizeSegmentsRequest> resize_request =
         rewriter.CheckResizeSegmentsRequest(request, segments);
     EXPECT_FALSE(resize_request.has_value());
+
+    commands::Request multi_request_proto;
+    multi_request_proto.mutable_decoder_experiment_params()
+        ->set_enable_multi_segment_candidate(true);
+    const ConversionRequest multi_request = ConversionRequestBuilder()
+                                                .SetRequest(multi_request_proto)
+                                                .SetKey("^123^123")
+                                                .Build();
+    EXPECT_FALSE(rewriter.Rewrite(multi_request, &segments));
+  }
+
+  {
+    // Segment 0 is FIXED_VALUE (flag = true): must not overwrite segment 0.
+    Segments segments;
+    InitSegments("^123", "^123", &segments);
+    AddSegment("45", "45", &segments);
+    AddSegment("6", "6", &segments);
+    segments.mutable_conversion_segment(0)->set_segment_type(
+        Segment::FIXED_VALUE);
+    commands::Request request_proto;
+    request_proto.mutable_decoder_experiment_params()
+        ->set_enable_multi_segment_candidate(true);
+    const ConversionRequest request = ConversionRequestBuilder()
+                                          .SetRequest(request_proto)
+                                          .SetKey("^123456")
+                                          .Build();
+    EXPECT_FALSE(rewriter.Rewrite(request, &segments));
   }
 
   {

@@ -206,6 +206,39 @@ TEST_F(CalculatorRewriterTest, SeparatedSegmentsTest) {
     EXPECT_EQ("2", segments.segment(0).candidate(index).value);
     EXPECT_EQ(4, segments.segment(0).candidate(index).converted_segment_count);
   }
+
+  {
+    // Flag is true, but segments are already resized: Rewrite returns false.
+    Segments segments;
+    AddSegment("1", "1", &segments);
+    AddSegment("+", "+", &segments);
+    AddSegment("1", "1", &segments);
+    AddSegment("=", "=", &segments);
+    segments.set_resized(true);
+
+    commands::Request request_proto = request_;
+    request_proto.mutable_decoder_experiment_params()
+        ->set_enable_multi_segment_candidate(true);
+    const ConversionRequest convreq = ConvReq(config_, request_proto, "1+1=");
+    EXPECT_FALSE(calculator_rewriter.Rewrite(convreq, &segments));
+  }
+
+  {
+    // Flag is true, but segment 0 is FIXED_VALUE: Rewrite returns false.
+    Segments segments;
+    AddSegment("1", "1", &segments);
+    AddSegment("+", "+", &segments);
+    AddSegment("1", "1", &segments);
+    AddSegment("=", "=", &segments);
+    segments.mutable_conversion_segment(0)->set_segment_type(
+        Segment::FIXED_VALUE);
+
+    commands::Request request_proto = request_;
+    request_proto.mutable_decoder_experiment_params()
+        ->set_enable_multi_segment_candidate(true);
+    const ConversionRequest convreq = ConvReq(config_, request_proto, "1+1=");
+    EXPECT_FALSE(calculator_rewriter.Rewrite(convreq, &segments));
+  }
 }
 
 // CalculatorRewriter should convert an expression starting with '='.

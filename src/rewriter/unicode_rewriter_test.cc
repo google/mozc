@@ -280,6 +280,33 @@ TEST_F(UnicodeRewriterTest, MultipleSegment) {
     std::optional<RewriterInterface::ResizeSegmentsRequest> resize_request =
         rewriter.CheckResizeSegmentsRequest(request, segments);
     EXPECT_FALSE(resize_request.has_value());
+
+    commands::Request multi_request_proto;
+    multi_request_proto.mutable_decoder_experiment_params()
+        ->set_enable_multi_segment_candidate(true);
+    const ConversionRequest multi_request = ConversionRequestBuilder()
+                                                .SetRequest(multi_request_proto)
+                                                .SetKey("U+0020")
+                                                .Build();
+    EXPECT_FALSE(rewriter.Rewrite(multi_request, &segments));
+  }
+
+  {
+    // Segment 0 is FIXED_VALUE (flag = true): must not overwrite segment 0.
+    Segments segments;
+    InitSegments("U+0", "U+0", &segments);
+    AddSegment("02", "02", &segments);
+    AddSegment("0", "0", &segments);
+    segments.mutable_conversion_segment(0)->set_segment_type(
+        Segment::FIXED_VALUE);
+    commands::Request request_proto;
+    request_proto.mutable_decoder_experiment_params()
+        ->set_enable_multi_segment_candidate(true);
+    const ConversionRequest request = ConversionRequestBuilder()
+                                          .SetRequest(request_proto)
+                                          .SetKey("U+0020")
+                                          .Build();
+    EXPECT_FALSE(rewriter.Rewrite(request, &segments));
   }
 
   {

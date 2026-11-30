@@ -35,6 +35,8 @@
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
+#include "protocol/commands.pb.h"
+#include "request/conversion_request.h"
 
 namespace mozc {
 
@@ -66,6 +68,24 @@ size_t RewriterUtil::CalculateInsertPosition(const Segment& segment,
   }
   return std::min(offset + existing_history_candidates_num,
                   segment.candidates_size());
+}
+
+bool RewriterUtil::CanRewriteWholeConversion(const ConversionRequest& request,
+                                             const Segments& segments) {
+  const size_t segments_size = segments.conversion_segments_size();
+  if (segments_size == 0) {
+    return false;
+  }
+  if (segments.conversion_segment(0).segment_type() == Segment::FIXED_VALUE) {
+    return false;
+  }
+  const bool enable_multi_segment = request.request()
+                                        .decoder_experiment_params()
+                                        .enable_multi_segment_candidate();
+  if (segments_size > 1 && (!enable_multi_segment || segments.resized())) {
+    return false;
+  }
+  return true;
 }
 
 }  // namespace mozc

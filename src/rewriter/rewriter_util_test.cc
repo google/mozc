@@ -36,6 +36,8 @@
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
+#include "protocol/commands.pb.h"
+#include "request/conversion_request.h"
 #include "testing/gunit.h"
 
 namespace mozc {
@@ -77,6 +79,75 @@ TEST(RewriterUtilTest, CalculateInsertPositionTest_NoUserHistory) {
   EXPECT_EQ(RewriterUtil::CalculateInsertPosition(segment, 1), 1);
   EXPECT_EQ(RewriterUtil::CalculateInsertPosition(segment, 5), 5);
   EXPECT_EQ(RewriterUtil::CalculateInsertPosition(segment, 6), 5);
+}
+
+TEST(RewriterUtilTest, CanRewriteWholeConversion) {
+  const ConversionRequest default_request = ConversionRequestBuilder().Build();
+  commands::Request multi_request_proto;
+  multi_request_proto.mutable_decoder_experiment_params()
+      ->set_enable_multi_segment_candidate(true);
+  const ConversionRequest multi_request =
+      ConversionRequestBuilder().SetRequest(multi_request_proto).Build();
+
+  {
+    // Empty conversion segments.
+    Segments segments;
+    EXPECT_FALSE(
+        RewriterUtil::CanRewriteWholeConversion(default_request, segments));
+    EXPECT_FALSE(
+        RewriterUtil::CanRewriteWholeConversion(multi_request, segments));
+  }
+  {
+    // Single FREE segment (even if resized).
+    Segments segments;
+    segments.add_segment()->set_key("1+1=");
+    EXPECT_TRUE(
+        RewriterUtil::CanRewriteWholeConversion(default_request, segments));
+    EXPECT_TRUE(
+        RewriterUtil::CanRewriteWholeConversion(multi_request, segments));
+
+    segments.set_resized(true);
+    EXPECT_TRUE(
+        RewriterUtil::CanRewriteWholeConversion(default_request, segments));
+    EXPECT_TRUE(
+        RewriterUtil::CanRewriteWholeConversion(multi_request, segments));
+  }
+  {
+    // Single FIXED_VALUE segment.
+    Segments segments;
+    Segment* seg = segments.add_segment();
+    seg->set_key("1+1=");
+    seg->set_segment_type(Segment::FIXED_VALUE);
+    EXPECT_FALSE(
+        RewriterUtil::CanRewriteWholeConversion(default_request, segments));
+    EXPECT_FALSE(
+        RewriterUtil::CanRewriteWholeConversion(multi_request, segments));
+  }
+  {
+    // Multiple FREE segments.
+    Segments segments;
+    segments.add_segment()->set_key("1+");
+    segments.add_segment()->set_key("1=");
+    EXPECT_FALSE(
+        RewriterUtil::CanRewriteWholeConversion(default_request, segments));
+    EXPECT_TRUE(
+        RewriterUtil::CanRewriteWholeConversion(multi_request, segments));
+
+    // Multiple segments with resized() == true.
+    segments.set_resized(true);
+    EXPECT_FALSE(
+        RewriterUtil::CanRewriteWholeConversion(multi_request, segments));
+  }
+  {
+    // Multiple segments with segment 0 as FIXED_VALUE.
+    Segments segments;
+    Segment* seg0 = segments.add_segment();
+    seg0->set_key("1+");
+    seg0->set_segment_type(Segment::FIXED_VALUE);
+    segments.add_segment()->set_key("1=");
+    EXPECT_FALSE(
+        RewriterUtil::CanRewriteWholeConversion(multi_request, segments));
+  }
 }
 
 }  // namespace

@@ -50,6 +50,7 @@
 #include "request/conversion_request.h"
 #include "rewriter/calculator/calculator.h"
 #include "rewriter/rewriter_interface.h"
+#include "rewriter/rewriter_util.h"
 
 namespace mozc {
 namespace {
@@ -110,18 +111,13 @@ bool CalculatorRewriter::Rewrite(const ConversionRequest& request,
     return false;
   }
 
-  const size_t segments_size = segments->conversion_segments_size();
-  if (segments_size == 0) {
+  if (!RewriterUtil::CanRewriteWholeConversion(request, *segments)) {
     return false;
   }
 
   const bool enable_multi_segment = request.request()
                                         .decoder_experiment_params()
                                         .enable_multi_segment_candidate();
-  if (!enable_multi_segment && segments_size != 1) {
-    return false;
-  }
-
   const absl::string_view key = enable_multi_segment
                                     ? request.key()
                                     : segments->conversion_segment(0).key();
@@ -134,8 +130,7 @@ bool CalculatorRewriter::Rewrite(const ConversionRequest& request,
     return false;
   }
 
-  const size_t converted_segment_count =
-      enable_multi_segment ? segments_size : 1;
+  const size_t converted_segment_count = segments->conversion_segments_size();
   // Insert the result into segment 0 covering all conversion segments.
   if (!InsertCandidate(key, *result, converted_segment_count, 0,
                        segments->mutable_conversion_segment(0))) {

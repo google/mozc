@@ -49,6 +49,7 @@
 #include "converter/segments.h"
 #include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
+#include "rewriter/rewriter_util.h"
 
 namespace mozc {
 namespace {
@@ -185,14 +186,7 @@ UnicodeRewriter::CheckResizeSegmentsRequest(const ConversionRequest& request,
 // character is added. (ex. "U+0041" -> "A").
 bool UnicodeRewriter::RewriteFromUnicodeCharFormat(
     const ConversionRequest& request, Segments* segments) const {
-  const size_t segments_size = segments->conversion_segments_size();
-  if (segments_size == 0) {
-    return false;
-  }
-  const bool enable_multi_segment = request.request()
-                                        .decoder_experiment_params()
-                                        .enable_multi_segment_candidate();
-  if (!enable_multi_segment && segments_size != 1) {
+  if (!RewriterUtil::CanRewriteWholeConversion(request, *segments)) {
     return false;
   }
 
@@ -203,8 +197,7 @@ bool UnicodeRewriter::RewriteFromUnicodeCharFormat(
   }
 
   Segment* segment = segments->mutable_conversion_segment(0);
-  const size_t converted_segment_count =
-      enable_multi_segment ? segments_size : 1;
+  const size_t converted_segment_count = segments->conversion_segments_size();
   AddCandidate(key, value.value(), converted_segment_count, 0, segment);
   return true;
 }

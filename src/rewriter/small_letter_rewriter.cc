@@ -48,6 +48,7 @@
 #include "protocol/commands.pb.h"
 #include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
+#include "rewriter/rewriter_util.h"
 
 namespace mozc {
 namespace {
@@ -273,14 +274,7 @@ SmallLetterRewriter::CheckResizeSegmentsRequest(
 
 bool SmallLetterRewriter::Rewrite(const ConversionRequest& request,
                                   Segments* segments) const {
-  const size_t segments_size = segments->conversion_segments_size();
-  if (segments_size == 0) {
-    return false;
-  }
-  const bool enable_multi_segment = request.request()
-                                        .decoder_experiment_params()
-                                        .enable_multi_segment_candidate();
-  if (!enable_multi_segment && segments_size != 1) {
+  if (!RewriterUtil::CanRewriteWholeConversion(request, *segments)) {
     return false;
   }
 
@@ -297,8 +291,7 @@ bool SmallLetterRewriter::Rewrite(const ConversionRequest& request,
   // of candidates).
   // For multi-segment expressions (e.g. ^123, _123, x^2), boost to the top
   // (index 0) so that the candidate is immediately visible.
-  const size_t converted_segment_count =
-      enable_multi_segment ? segments_size : 1;
+  const size_t converted_segment_count = segments->conversion_segments_size();
   const int insert_index = converted_segment_count > 1 ? 0 : -1;
   AddCandidate(key, "上下付き文字", std::move(value.value()),
                converted_segment_count, insert_index, segment);

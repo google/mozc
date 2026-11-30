@@ -189,6 +189,34 @@ TEST_F(SymbolRewriterTest, CheckResizeSegmentsRequestTest) {
     std::optional<RewriterInterface::ResizeSegmentsRequest> resize_request =
         symbol_rewriter.CheckResizeSegmentsRequest(request, segments);
     EXPECT_FALSE(resize_request.has_value());
+
+    commands::Request multi_request_proto;
+    multi_request_proto.mutable_decoder_experiment_params()
+        ->set_enable_multi_segment_candidate(true);
+    const ConversionRequest multi_request = ConversionRequestBuilder()
+                                                .SetRequest(multi_request_proto)
+                                                .SetKey("ー>")
+                                                .Build();
+    EXPECT_TRUE(symbol_rewriter.Rewrite(multi_request, &segments));
+    EXPECT_FALSE(HasCandidate(segments, 0, "→"));
+  }
+  {
+    // Segment 0 is FIXED_VALUE (flag = true): must not insert multi-segment
+    // candidate.
+    Segments segments;
+    AddSegment("ー", "test", &segments);
+    AddSegment(">", "test", &segments);
+    segments.mutable_conversion_segment(0)->set_segment_type(
+        Segment::FIXED_VALUE);
+    commands::Request request_proto;
+    request_proto.mutable_decoder_experiment_params()
+        ->set_enable_multi_segment_candidate(true);
+    const ConversionRequest request = ConversionRequestBuilder()
+                                          .SetRequest(request_proto)
+                                          .SetKey("ー>")
+                                          .Build();
+    EXPECT_TRUE(symbol_rewriter.Rewrite(request, &segments));
+    EXPECT_FALSE(HasCandidate(segments, 0, "→"));
   }
   {
     // Single segment.
