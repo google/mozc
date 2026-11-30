@@ -46,6 +46,8 @@ class SimpleSuccinctBitVectorIndex {
       : data_(nullptr),
         length_(0),
         chunk_size_(32),
+        num_0bits_(0),
+        num_1bits_(0),
         lb0_cache_increment_(1),
         lb1_cache_increment_(1) {}
 
@@ -56,6 +58,8 @@ class SimpleSuccinctBitVectorIndex {
       : data_(nullptr),
         length_(0),
         chunk_size_(chunk_size),
+        num_0bits_(0),
+        num_1bits_(0),
         lb0_cache_increment_(1),
         lb1_cache_increment_(1) {}
 
@@ -98,14 +102,16 @@ class SimpleSuccinctBitVectorIndex {
   // Returned index is 0-origin.
   int Select1(int n) const;
 
-  int GetNum1Bits() const { return index_.back(); }
-  int GetNum0Bits() const { return 8 * length_ - index_.back(); }
+  int GetNum1Bits() const { return num_1bits_; }
+  int GetNum0Bits() const { return num_0bits_; }
 
  private:
   // The order of members is optimized to minimize the padding size.
   const uint8_t* data_;
   int length_;
   int chunk_size_;
+  int num_0bits_;
+  int num_1bits_;
   std::vector<int> index_;
   std::vector<const int*> lb0_cache_;
   int lb0_cache_increment_;

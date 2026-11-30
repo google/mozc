@@ -171,6 +171,8 @@ void SimpleSuccinctBitVectorIndex::Init(const uint8_t* data, int length,
   data_ = data;
   length_ = length;
   InitIndex(data, length, chunk_size_, &index_);
+  num_1bits_ = index_.back();
+  num_0bits_ = 8 * length_ - num_1bits_;
 
   // TODO(noriyukit): Currently, we simply use uniform increment width for lower
   // bound cache.  Nonuniform increment width may improve performance.
@@ -194,6 +196,8 @@ void SimpleSuccinctBitVectorIndex::Init(const uint8_t* data, int length,
 void SimpleSuccinctBitVectorIndex::Reset() {
   data_ = nullptr;
   length_ = 0;
+  num_0bits_ = 0;
+  num_1bits_ = 0;
   index_.clear();
   lb0_cache_increment_ = 1;
   lb0_cache_.clear();

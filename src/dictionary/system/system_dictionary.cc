@@ -461,7 +461,10 @@ bool SystemDictionary::OpenDictionaryFile(bool enable_reverse_lookup_index) {
     return false;
   }
 
-  token_array_.Open(*token_image);
+  if (!token_array_.Open(*token_image)) {
+    LOG(ERROR) << "cannot open token array";
+    return false;
+  }
   frequent_pos_ = MakeAlignedConstSpan<uint32_t>(frequent_pos_image.value());
 
   if (enable_reverse_lookup_index) {

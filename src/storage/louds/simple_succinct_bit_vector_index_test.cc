@@ -250,4 +250,19 @@ TEST_P(SimpleSuccinctBitVectorIndexTest, NaiveScan) {
   }
 }
 
+TEST(SimpleSuccinctBitVectorIndexEmptyTest, DefaultAndResetCountsAreZero) {
+  SimpleSuccinctBitVectorIndex bit_vector;
+  EXPECT_EQ(bit_vector.GetNum0Bits(), 0);
+  EXPECT_EQ(bit_vector.GetNum1Bits(), 0);
+
+  static constexpr char kData[] = "\x00\x00\xFF\xFF";
+  bit_vector.Init(reinterpret_cast<const uint8_t*>(kData), 4);
+  EXPECT_EQ(bit_vector.GetNum0Bits(), 16);
+  EXPECT_EQ(bit_vector.GetNum1Bits(), 16);
+
+  bit_vector.Reset();
+  EXPECT_EQ(bit_vector.GetNum0Bits(), 0);
+  EXPECT_EQ(bit_vector.GetNum1Bits(), 0);
+}
+
 }  // namespace

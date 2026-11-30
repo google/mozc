@@ -32,8 +32,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <limits>
 #include <string>
 
+#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "storage/louds/bit_vector_based_array_builder.h"
 #include "testing/gunit.h"
@@ -42,6 +44,12 @@ namespace {
 
 using ::mozc::storage::louds::BitVectorBasedArray;
 using ::mozc::storage::louds::BitVectorBasedArrayBuilder;
+
+template <size_t N>
+absl::Span<const uint8_t> AsByteSpan(const uint32_t (&words)[N]) {
+  return absl::MakeConstSpan(reinterpret_cast<const uint8_t*>(words),
+                             sizeof(words));
+}
 
 class BitVectorBasedArrayTest : public ::testing::Test {};
 
@@ -73,7 +81,7 @@ TEST_F(BitVectorBasedArrayTest, Get) {
   builder.Build();
 
   BitVectorBasedArray array;
-  array.Open(builder.image());
+  ASSERT_TRUE(array.Open(builder.image()));
   for (size_t i = 0; i < std::size(kTestData); ++i) {
     size_t length;
     const char* result = array.Get(i, &length);
@@ -84,6 +92,103 @@ TEST_F(BitVectorBasedArrayTest, Get) {
     EXPECT_EQ(span.size(), kTestData[i].expected_length);
   }
 
+  // Out-of-range element index returns an empty slice safely.
+  size_t oob_length = 123;
+  array.Get(1000, &oob_length);
+  EXPECT_EQ(oob_length, 0);
+  EXPECT_TRUE(array.GetSpan(1000).empty());
+
   array.Close();
+}
+
+TEST_F(BitVectorBasedArrayTest, RejectsInvalidHeaderAndElementBounds) {
+  BitVectorBasedArray array;
+  EXPECT_FALSE(array.Open(absl::string_view()));
+  EXPECT_FALSE(array.Open(absl::Span<const uint8_t>()));
+
+  alignas(uint32_t) uint32_t short_buf[3] = {4, 4, 2};
+  EXPECT_FALSE(array.Open(AsByteSpan(short_buf)));
+
+  // index_length exceeds remaining_bytes (both large and off-by-1).
+  {
+    alignas(uint32_t) uint32_t raw[8] = {0x2000, 4, 1, 0};
+    EXPECT_FALSE(array.Open(AsByteSpan(raw)));
+
+    alignas(uint32_t) uint32_t off_by_one[5] = {4, 4, 1, 0, 0};
+    EXPECT_FALSE(array.Open(AsByteSpan(off_by_one).first(19)));
+
+    // Exact header + index length with zero trailing payload bytes succeeds.
+    alignas(uint32_t) uint32_t exact_index[5] = {4, 0, 0, 0, 0x00u};
+    EXPECT_TRUE(array.Open(AsByteSpan(exact_index)));
+    EXPECT_TRUE(array.data().empty());
+  }
+
+  // Zero, negative narrowed fields, sentinel chunk overflow, non-zero padding,
+  // or unaligned index_length.
+  {
+    alignas(uint32_t) uint32_t zero_idx[5] = {0, 4, 1, 0, 0};
+    EXPECT_FALSE(array.Open(AsByteSpan(zero_idx)));
+
+    alignas(uint32_t) uint32_t neg_len[8] = {0x80000000u, 4, 1, 0};
+    EXPECT_FALSE(array.Open(AsByteSpan(neg_len)));
+
+    constexpr uint32_t kOverMaxIndexBytes = static_cast<uint32_t>(
+        ((std::numeric_limits<int>::max() / 8) & ~int{31}) + 4);
+    alignas(uint32_t) uint32_t over_max[5] = {kOverMaxIndexBytes, 4, 1, 0, 0};
+    EXPECT_FALSE(array.Open(AsByteSpan(over_max)));
+
+    alignas(uint32_t) uint32_t bad_pad[8] = {4, 4, 1, 1};
+    EXPECT_FALSE(array.Open(AsByteSpan(bad_pad)));
+
+    alignas(uint32_t) uint32_t unaligned_idx[16] = {33, 4, 1, 0};
+    EXPECT_FALSE(array.Open(AsByteSpan(unaligned_idx)));
+  }
+
+  // Header passes Open(), but base_length exceeds remaining payload bytes.
+  {
+    alignas(uint32_t) uint32_t truncated_payload[6] = {
+        4,      // index_length = 4 bytes
+        4096,   // base_length = 4096 bytes (exceeds 4-byte payload)
+        2,      // step_length
+        0,      // padding
+        0x00u,  // 32 0-bits (element 0 + sentinel)
+        0xdeadbeefu,
+    };
+    ASSERT_TRUE(array.Open(AsByteSpan(truncated_payload)));
+    size_t length = 999;
+    array.Get(0, &length);
+    EXPECT_EQ(length, 0);
+    EXPECT_TRUE(array.GetSpan(0).empty());
+  }
+}
+
+TEST_F(BitVectorBasedArrayTest, OpenResetsStateOnFailure) {
+  BitVectorBasedArray array;
+  EXPECT_TRUE(array.GetSpan(0).empty());
+  EXPECT_TRUE(array.data().empty());
+
+  BitVectorBasedArrayBuilder builder;
+  builder.Add("mozc");
+  builder.SetSize(4, 2);
+  builder.Build();
+  ASSERT_TRUE(array.Open(builder.image()));
+  EXPECT_EQ(array.GetSpan(0).size(), 4);
+
+  // A failed re-Open must reset previously opened spans instead of leaving
+  // stale pointers behind.
+  EXPECT_FALSE(array.Open(absl::string_view("short")));
+  EXPECT_TRUE(array.GetSpan(0).empty());
+  EXPECT_TRUE(array.data().empty());
+
+  // A bit vector with only a sentinel 0-bit has 0 elements.
+  alignas(uint32_t) uint32_t single_zero[6] = {
+      4, 4, 2, 0, 0xfffffffeu, 0xdeadbeefu,
+  };
+  ASSERT_TRUE(array.Open(AsByteSpan(single_zero)));
+  EXPECT_TRUE(array.GetSpan(0).empty());
+
+  array.Close();
+  EXPECT_TRUE(array.GetSpan(0).empty());
+  EXPECT_TRUE(array.data().empty());
 }
 }  // namespace

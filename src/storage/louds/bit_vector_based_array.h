@@ -49,18 +49,20 @@ class BitVectorBasedArray {
   BitVectorBasedArray(const BitVectorBasedArray &) = delete;
   BitVectorBasedArray &operator=(const BitVectorBasedArray &) = delete;
 
-  void Open(absl::Span<const uint8_t> image);
-  void Open(absl::string_view image) {
-    Open(absl::MakeConstSpan(reinterpret_cast<const uint8_t*>(image.data()),
-                             image.size()));
+  bool Open(absl::Span<const uint8_t> image);
+  bool Open(absl::string_view image) {
+    return Open(absl::MakeConstSpan(
+        reinterpret_cast<const uint8_t*>(image.data()), image.size()));
   }
   void Close();
 
-  // Returns a pointer to the element and its length.
+  // Returns a pointer to the element and its length. Sets *length = 0 if
+  // |index| or the computed element range is out of bounds.
   // Note: the result may contain '\0' chars, or may NOT be '\0'-terminated.
   const char *Get(size_t index, size_t *length) const;
 
-  // Returns the element slice as a byte span.
+  // Returns the element slice as a byte span, or an empty span if |index| or
+  // the computed element range is out of bounds.
   absl::Span<const uint8_t> GetSpan(size_t index) const;
 
   // Returns the backing payload byte span following the bit-vector index.
@@ -68,8 +70,8 @@ class BitVectorBasedArray {
 
  private:
   SimpleSuccinctBitVectorIndex index_;
-  size_t base_length_ = 0;
-  size_t step_length_ = 0;
+  uint32_t base_length_ = 0;
+  uint32_t step_length_ = 0;
   absl::Span<const uint8_t> data_;
 };
 
