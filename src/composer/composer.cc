@@ -883,7 +883,7 @@ bool Composer::InsertCharacterKeyEvent(const commands::KeyEvent& key) {
   // If only SHIFT is pressed, this is used to revert back to the
   // previous input mode.
   if (!key.has_key_code()) {
-    for (size_t i = 0; key.modifier_keys_size(); ++i) {
+    for (size_t i = 0; i < key.modifier_keys_size(); ++i) {
       if (key.modifier_keys(i) == commands::KeyEvent::SHIFT) {
         // TODO(komatsu): Enable to customize the behavior.
         SetInputMode(comeback_input_mode_);

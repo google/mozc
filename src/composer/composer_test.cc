@@ -766,6 +766,44 @@ TEST_F(ComposerTest, InsertCharacterKeyEventWithoutKeyCode) {
   EXPECT_EQ(transliterations[transliteration::HALF_ASCII], kYama);
 }
 
+TEST_F(ComposerTest, InsertCharacterKeyEventWithoutKeyCodeAndModifiers) {
+  table_->AddRule("a", "あ", "");
+
+  // Non-SHIFT modifier without key_code (e.g. TEXT_INPUT + CAPS) must not
+  // read past the end of modifier_keys.
+  {
+    commands::KeyEvent key;
+    key.set_special_key(commands::KeyEvent::TEXT_INPUT);
+    key.add_modifier_keys(commands::KeyEvent::CAPS);
+    composer_->InsertCharacterKeyEvent(key);
+    EXPECT_TRUE(composer_->Empty());
+  }
+
+  // key_string without key_code and with CAPS modifier inserts the string
+  // safely.
+  {
+    commands::KeyEvent key;
+    key.set_key_string(kYama);
+    key.add_modifier_keys(commands::KeyEvent::CAPS);
+    EXPECT_TRUE(composer_->InsertCharacterKeyEvent(key));
+    EXPECT_EQ(composer_->GetStringForPreedit(), kYama);
+  }
+
+  // SHIFT after another modifier reverts input mode to comeback_input_mode_.
+  composer_->Reset();
+  ASSERT_TRUE(InsertKeyWithMode("a", commands::HIRAGANA, composer_.get()));
+  ASSERT_TRUE(InsertKeyWithMode("I", commands::HIRAGANA, composer_.get()));
+  ASSERT_EQ(composer_->GetInputMode(), transliteration::HALF_ASCII);
+
+  {
+    commands::KeyEvent key;
+    key.add_modifier_keys(commands::KeyEvent::CAPS);
+    key.add_modifier_keys(commands::KeyEvent::SHIFT);
+    EXPECT_TRUE(composer_->InsertCharacterKeyEvent(key));
+    EXPECT_EQ(composer_->GetInputMode(), transliteration::HIRAGANA);
+  }
+}
+
 TEST_F(ComposerTest, InsertCharacterKeyEventWithAsIs) {
   commands::KeyEvent key;
   table_->AddRule("a", "あ", "");
