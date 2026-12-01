@@ -34,6 +34,14 @@
 #include "testing/gmock.h"
 #include "testing/gunit.h"
 
+// If <windows.h> was included, undefine its function-name macros so
+// FileUtil and FileUtilMock method names are not renamed to *W.
+#undef CreateDirectory
+#undef RemoveDirectory
+#undef CreateFile
+#undef CopyFile
+#undef CreateHardLink
+
 namespace mozc {
 namespace {
 

@@ -62,6 +62,8 @@
 #include <wil/resource.h>
 #include <windows.h>
 
+#include <cstdint>
+
 #include "base/util.h"
 #include "base/win32/wide_char.h"
 
@@ -88,6 +90,7 @@ constexpr char kFileDelimiter = '/';
 #undef CreateDirectory
 #undef RemoveDirectory
 #undef CopyFile
+#undef CreateHardLink
 
 namespace mozc {
 namespace {
@@ -348,7 +351,7 @@ bool FileUtil::HideFile(absl::string_view filename) {
 }
 
 bool FileUtil::HideFileWithExtraAttributes(absl::string_view filename,
-                                           DWORD extra_attributes) {
+                                           uint32_t extra_attributes) {
   if (absl::Status s = FileUtil::FileExists(filename); !s.ok()) {
     LOG(WARNING) << "File not exists: " << filename << ": " << s;
     return false;
@@ -364,7 +367,7 @@ bool FileUtil::HideFileWithExtraAttributes(absl::string_view filename,
   absl::Status s = SetFileAttributes(
       pf_filename, (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM |
                     FILE_ATTRIBUTE_NOT_CONTENT_INDEXED | *original_attributes |
-                    extra_attributes) &
+                    static_cast<DWORD>(extra_attributes)) &
                        ~FILE_ATTRIBUTE_NORMAL);
   if (!s.ok()) {
     LOG(ERROR) << s;

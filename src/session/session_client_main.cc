@@ -48,6 +48,10 @@
 #include "protocol/commands.pb.h"
 #include "session/session.h"
 
+// If <windows.h> was included, undefine its function-name macros so
+// FileUtil method names are not renamed to *W.
+#undef CreateDirectory
+
 ABSL_FLAG(std::string, input, "", "Input file");
 ABSL_FLAG(std::string, output, "", "Output file");
 ABSL_FLAG(std::string, profile_dir, "", "Profile dir");

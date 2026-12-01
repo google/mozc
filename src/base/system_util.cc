@@ -72,6 +72,9 @@
 
 #include "base/win32/wide_char.h"
 #include "base/win32/win_util.h"
+
+// <windows.h> defines CreateDirectory as CreateDirectoryW.
+#undef CreateDirectory
 #else  // _WIN32
 #include <pwd.h>
 #include <sys/mman.h>

@@ -79,6 +79,10 @@ SHOW_LOG_BY_VALUE       ございました
 #include "protocol/commands.pb.h"
 #include "session/session_handler_tool.h"
 
+// If <windows.h> was included, undefine its function-name macros so
+// FileUtil method names are not renamed to *W.
+#undef CreateDirectory
+
 ABSL_DECLARE_FLAG(bool, use_history_rewriter);
 
 ABSL_FLAG(std::string, input, "", "Input file. ");
