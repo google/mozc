@@ -50,33 +50,6 @@ def FormatWithCppEscape(format_text, *args):
   return format_text % tuple(literal_list)
 
 
-def WriteCppDataArray(data, variable_name, stream):
-  r"""Format data into C++ style array.
-
-  The generated code looks like:
-    const char kVAR_data[] =
-        "\\x12\\x34\\x56\\x78...";
-    const size_t kVAR_size = 123;
-
-  Args:
-    data: original data to be formatted.
-    variable_name: the core name of variables.
-    stream: output stream.
-  """
-
-  stream.write('const char k%s_data[] =\n' % variable_name)
-  # Output 16bytes per line.
-  chunk_size = 16
-  for index in range(0, len(data), chunk_size):
-    chunk = data[index:index + chunk_size]
-    stream.write('"')
-    stream.writelines(r'\x%02X' % ord(c) for c in chunk)
-    stream.write('"\n')
-  stream.write(';\n')
-
-  stream.write('const size_t k%s_size = %d;\n' % (variable_name, len(data)))
-
-
 def ToJavaStringLiteral(codepoint_list):
   """Returns string literal with surrogate pair and emoji support."""
   if isinstance(codepoint_list, int):

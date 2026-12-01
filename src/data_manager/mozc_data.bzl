@@ -328,7 +328,7 @@ def mozc_dataset(
         outs = ["collocation.data"],
         cmd = (
             "$(location //rewriter:gen_collocation_data_main) " +
-            "--collocation_data=$< --output=$@ --binary_mode --error_rate=%f" % _get_collocation_error_rate(tag)
+            "--collocation_data=$< --output=$@ --error_rate=%f" % _get_collocation_error_rate(tag)
         ),
         tools = ["//rewriter:gen_collocation_data_main"],
     )
@@ -339,7 +339,7 @@ def mozc_dataset(
         outs = ["collocation_suppression.data"],
         cmd = (
             "$(location //rewriter:gen_collocation_suppression_data_main) " +
-            "--suppression_data=$< --output=$@ --binary_mode"
+            "--suppression_data=$< --output=$@"
         ),
         tools = ["//rewriter:gen_collocation_suppression_data_main"],
     )
@@ -385,8 +385,7 @@ def mozc_dataset(
             "$(location //prediction:gen_suggestion_filter_main) " +
             "--input=$(location " + suggestion_filter_src + ") " +
             "--safe_list_files=\"" + ",".join(["$(location %s)" % s for s in suggestion_filter_safe_def_srcs]) + "\" " +
-            "--output=$@ " +
-            "--header=false "
+            "--output=$@"
         ),
         tools = ["//prediction:gen_suggestion_filter_main"],
     )

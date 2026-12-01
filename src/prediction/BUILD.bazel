@@ -645,7 +645,6 @@ mozc_cc_binary(
         "//data_manager:__subpackages__",
     ],
     deps = [
-        "//base:codegen_bytearray_stream",
         "//base:file_stream",
         "//base:init_mozc",
         "//base:multifile",

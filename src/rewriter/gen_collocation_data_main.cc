@@ -27,33 +27,30 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-// Converts collocation text file into existence filter header file.
+// Converts collocation text file into existence filter data file.
 // input format:
 // <collocation1>
 // <collocation2>
 // ...
 //
 // example:
-// ./gen_collocation_data_main.cc --collocation_data=collocation.txt
-// > embedded_collocation_data.h
+// ./gen_collocation_data_main --collocation_data=collocation.txt
+// --output=collocation.data
 
 #include <ios>
-#include <iostream>
-#include <memory>
-#include <ostream>
 #include <string>
 #include <vector>
 
 #include "absl/flags/flag.h"
+#include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "base/file_stream.h"
 #include "base/init_mozc.h"
 #include "rewriter/gen_existence_data.h"
 
 ABSL_FLAG(std::string, collocation_data, "", "collocation data text");
-ABSL_FLAG(std::string, output, "", "output file name (default: stdout)");
+ABSL_FLAG(std::string, output, "", "output file name");
 ABSL_FLAG(double, error_rate, 0.00001, "error rate");
-ABSL_FLAG(bool, binary_mode, false, "outputs binary file");
 
 namespace mozc {
 namespace {
@@ -69,25 +66,10 @@ void Convert() {
     entries.push_back(line);
   }
 
-  std::unique_ptr<std::ostream> ofs_ptr;
-  std::ostream* ofs = &std::cout;
-  if (!absl::GetFlag(FLAGS_output).empty()) {
-    if (absl::GetFlag(FLAGS_binary_mode)) {
-      ofs_ptr = std::make_unique<OutputFileStream>(
-          absl::GetFlag(FLAGS_output), std::ios::out | std::ios::binary);
-    } else {
-      ofs_ptr = std::make_unique<OutputFileStream>(absl::GetFlag(FLAGS_output));
-    }
-    ofs = ofs_ptr.get();
-  }
-
-  if (absl::GetFlag(FLAGS_binary_mode)) {
-    OutputExistenceBinary(entries, ofs, absl::GetFlag(FLAGS_error_rate));
-  } else {
-    const std::string kNameSpace = "CollocationData";
-    OutputExistenceHeader(entries, kNameSpace, ofs,
-                          absl::GetFlag(FLAGS_error_rate));
-  }
+  CHECK(!absl::GetFlag(FLAGS_output).empty()) << "--output is required";
+  OutputFileStream ofs(absl::GetFlag(FLAGS_output),
+                       std::ios::out | std::ios::trunc | std::ios::binary);
+  OutputExistenceBinary(entries, &ofs, absl::GetFlag(FLAGS_error_rate));
 }
 }  // namespace
 }  // namespace mozc

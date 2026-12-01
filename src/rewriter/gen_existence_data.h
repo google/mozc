@@ -30,18 +30,13 @@
 #ifndef MOZC_REWRITER_GEN_EXISTENCE_DATA_H_
 #define MOZC_REWRITER_GEN_EXISTENCE_DATA_H_
 
-#include <iostream>
 #include <ostream>
 #include <string>
 
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 
 namespace mozc {
 
-void OutputExistenceHeader(absl::Span<const std::string> entries,
-                           absl::string_view data_namespace, std::ostream* ofs,
-                           double error_rate);
 void OutputExistenceBinary(absl::Span<const std::string> entries,
                            std::ostream* ofs, double error_rate);
 

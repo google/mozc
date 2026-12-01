@@ -125,41 +125,6 @@ mozc_cc_library(
 )
 
 mozc_cc_library(
-    name = "codegen_bytearray_stream",
-    srcs = ["codegen_bytearray_stream.cc"],
-    hdrs = ["codegen_bytearray_stream.h"],
-    tags = ["noandroid"],
-    target_compatible_with = mozc_select(
-        android = ["@platforms//:incompatible"],
-        default = [],
-    ),
-    visibility = ["//:__subpackages__"],
-    deps = [
-        "@com_google_absl//absl/base:core_headers",
-        "@com_google_absl//absl/strings",
-        "@com_google_absl//absl/strings:str_format",
-    ],
-)
-
-mozc_cc_test(
-    name = "codegen_bytearray_stream_test",
-    size = "small",
-    srcs = ["codegen_bytearray_stream_test.cc"],
-    tags = ["noandroid"],
-    target_compatible_with = mozc_select(
-        android = ["@platforms//:incompatible"],
-        default = [],
-    ),
-    visibility = ["//visibility:private"],
-    deps = [
-        ":codegen_bytearray_stream",
-        "//testing:gunit_main",
-        "@com_google_absl//absl/strings",
-        "@com_google_absl//absl/strings:str_format",
-    ],
-)
-
-mozc_cc_library(
     name = "hash",
     srcs = ["hash.cc"],
     hdrs = ["hash.h"],

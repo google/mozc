@@ -257,7 +257,6 @@ def ParseOptions():
   parser.add_option('--special_pos_file', dest='special_pos_file')
   parser.add_option('--use_1byte_cost', dest='use_1byte_cost')
   parser.add_option('--binary_output_file', dest='binary_output_file')
-  parser.add_option('--header_output_file', dest='header_output_file')
   return parser.parse_args()[0]
 
 
@@ -281,13 +280,6 @@ def main():
       os.makedirs(dirpath)
     with open(options.binary_output_file, 'wb') as stream:
       stream.write(binary)
-
-  if options.header_output_file:
-    dirpath = os.path.dirname(options.header_output_file)
-    if not os.path.exists(dirpath):
-      os.makedirs(dirpath)
-    with open(options.header_output_file, 'wb') as stream:
-      code_generator_util.WriteCppDataArray(binary, 'ConnectionData', stream)
 
 
 if __name__ == '__main__':

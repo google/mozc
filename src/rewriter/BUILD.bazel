@@ -1628,7 +1628,6 @@ mozc_cc_library(
     srcs = ["gen_existence_data.cc"],
     hdrs = ["gen_existence_data.h"],
     deps = [
-        "//base:codegen_bytearray_stream",
         "//storage:existence_filter",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/strings",
@@ -1649,6 +1648,7 @@ mozc_cc_binary(
         "//base:init_mozc",
         "@com_google_absl//absl/flags:flag",
         "@com_google_absl//absl/log",
+        "@com_google_absl//absl/log:check",
     ],
 )
 

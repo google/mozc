@@ -68,24 +68,6 @@ class CodeGeneratorUtilTest(absltest.TestCase):
         '"あ", 1, 1.50',
     )
 
-  def testWriteCppDataArray(self):
-    data = ('\x01\x23\x45\x67\x89\xAB\xCD\xEF' * 8 + '\x01\x23\x45\x67')
-
-    stream = io.StringIO()
-    code_generator_util.WriteCppDataArray(data, 'VariableName', stream)
-    self.assertEqual(
-        stream.getvalue(),
-        r"""const char kVariableName_data[] =
-"\x01\x23\x45\x67\x89\xAB\xCD\xEF\x01\x23\x45\x67\x89\xAB\xCD\xEF"
-"\x01\x23\x45\x67\x89\xAB\xCD\xEF\x01\x23\x45\x67\x89\xAB\xCD\xEF"
-"\x01\x23\x45\x67\x89\xAB\xCD\xEF\x01\x23\x45\x67\x89\xAB\xCD\xEF"
-"\x01\x23\x45\x67\x89\xAB\xCD\xEF\x01\x23\x45\x67\x89\xAB\xCD\xEF"
-"\x01\x23\x45\x67"
-;
-const size_t kVariableName_size = 68;
-""",
-    )
-
   def testToJavaStringLiteral(self):
     # None
     self.assertEqual(code_generator_util.ToJavaStringLiteral(None), 'null')

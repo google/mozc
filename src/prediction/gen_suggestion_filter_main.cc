@@ -29,7 +29,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <ios>
 #include <string>
 #include <vector>
@@ -38,7 +37,6 @@
 #include "absl/log/log.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
-#include "base/codegen_bytearray_stream.h"
 #include "base/file_stream.h"
 #include "base/init_mozc.h"
 #include "base/multifile.h"
@@ -47,9 +45,6 @@
 
 ABSL_FLAG(std::string, input, "", "per-line suggestion filter list");
 ABSL_FLAG(std::string, output, "", "output bloom filter");
-ABSL_FLAG(bool, header, true, "make header file instead of raw bloom filter");
-ABSL_FLAG(std::string, name, "SuggestionFilterData",
-          "name for variable name in the header file");
 ABSL_FLAG(std::string, safe_list_files, "",
           "Comma separated files that contain safe word list. If specified, "
           "retries filter generation with different parameters until these "
@@ -138,7 +133,7 @@ ExistenceFilterBuilder SetupFilter(
 }  // namespace
 
 // read per-line word list and generate
-// bloom filter in raw byte array or header file format
+// bloom filter in raw byte array format
 int main(int argc, char** argv) {
   mozc::InitMozc(argv[0], &argc, &argv);
 
@@ -169,18 +164,10 @@ int main(int argc, char** argv) {
   LOG(INFO) << "writing bloomfilter: " << absl::GetFlag(FLAGS_output);
   const std::string buf = filter.SerializeAsString();
 
-  if (absl::GetFlag(FLAGS_header)) {
-    mozc::OutputFileStream ofs(absl::GetFlag(FLAGS_output));
-    mozc::CodeGenByteArrayOutputStream codegen_stream(ofs);
-    codegen_stream.OpenVarDef(absl::GetFlag(FLAGS_name));
-    codegen_stream.write(buf.data(), buf.size());
-    codegen_stream.CloseVarDef();
-  } else {
-    mozc::OutputFileStream ofs(
-        absl::GetFlag(FLAGS_output),
-        std::ios::out | std::ios::trunc | std::ios::binary);
-    ofs.write(buf.data(), buf.size());
-  }
+  mozc::OutputFileStream ofs(
+      absl::GetFlag(FLAGS_output),
+      std::ios::out | std::ios::trunc | std::ios::binary);
+  ofs.write(buf.data(), buf.size());
 
   return 0;
 }
