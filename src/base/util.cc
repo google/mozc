@@ -100,14 +100,9 @@ namespace {
 
 template <typename T>
 void AppendUtf8CharsImpl(absl::string_view str, std::vector<T>& output) {
-  const char* begin = str.data();
-  const char* const end = str.data() + str.size();
-  while (begin < end) {
-    const size_t mblen = strings::OneCharLen(begin);
-    output.emplace_back(begin, mblen);
-    begin += mblen;
+  for (const absl::string_view ch : Utf8AsChars(str)) {
+    output.emplace_back(ch);
   }
-  DCHECK_EQ(begin, end);
 }
 
 }  // namespace
