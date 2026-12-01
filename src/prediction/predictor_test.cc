@@ -42,6 +42,7 @@
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "composer/composer.h"
+#include "composer/table.h"
 #include "config/config_handler.h"
 #include "converter/attribute.h"
 #include "data_manager/testing/mock_data_manager.h"
@@ -171,7 +172,8 @@ class MixedDecodingPredictorTest : public ::testing::Test {
 
     request_ = std::make_unique<commands::Request>();
     request_test_util::FillMobileRequest(request_.get());
-    composer_ = std::make_unique<composer::Composer>(*request_, *config_);
+    composer_ = std::make_unique<composer::Composer>(
+        composer::Table::GetSharedDefaultTable(), *request_, *config_);
 
     auto modules = engine::ModulesPresetBuilder()
                        .PresetDictionary(std::make_unique<MockDictionary>())
@@ -262,7 +264,8 @@ class PredictorTest : public ::testing::Test {
     config::ConfigHandler::GetDefaultConfig(config_.get());
 
     request_ = std::make_unique<commands::Request>();
-    composer_ = std::make_unique<composer::Composer>(*request_, *config_);
+    composer_ = std::make_unique<composer::Composer>(
+        composer::Table::GetSharedDefaultTable(), *request_, *config_);
     auto modules = engine::ModulesPresetBuilder()
                        .PresetDictionary(std::make_unique<MockDictionary>())
                        .Build(std::make_unique<testing::MockDataManager>());
@@ -536,7 +539,8 @@ TEST_F(MixedDecodingPredictorTest, MixCandidates) {
 
     predictor_results[0].value = "dic_value";
     history_results[0].value = "history_value";
-    history_results[0].attributes |= prediction::WEAK_USER_HISTORY_PREDICTION;
+    history_results[0].attributes |=
+        converter::Attribute::WEAK_USER_HISTORY_PREDICTION;
     std::vector<Result> mixed_results =
         predict(std::move(predictor_results), std::move(history_results));
 
@@ -557,7 +561,8 @@ TEST_F(MixedDecodingPredictorTest, DemoteWeakUserHistoryTest) {
       results[i].value = absl::StrCat(i);
     }
     for (const int i : index) {
-      results[i].attributes |= prediction::WEAK_USER_HISTORY_PREDICTION;
+      results[i].attributes |=
+          converter::Attribute::WEAK_USER_HISTORY_PREDICTION;
     }
     PredictorTestPeer::DemoteWeakUserHistory(convreq, absl::MakeSpan(results));
     std::vector<absl::string_view> v;
@@ -601,7 +606,7 @@ TEST_F(MixedDecodingPredictorTest, MixCandidatesWithWeakUserHistoryTest) {
     history_results[1].value = "今日は言った";
     history_results[1].attributes |=
         (converter::Attribute::USER_HISTORY_PREDICTION |
-         prediction::WEAK_USER_HISTORY_PREDICTION);
+         converter::Attribute::WEAK_USER_HISTORY_PREDICTION);
 
     std::vector<Result> dictionary_results(2);
     dictionary_results[0].key = "きょうは";
@@ -632,7 +637,7 @@ TEST_F(MixedDecodingPredictorTest, MixCandidatesWithWeakUserHistoryTest) {
     history_results[0].value = "今日は駅に行った";
     history_results[0].attributes |=
         (converter::Attribute::USER_HISTORY_PREDICTION |
-         prediction::WEAK_USER_HISTORY_PREDICTION);
+         converter::Attribute::WEAK_USER_HISTORY_PREDICTION);
 
     std::vector<Result> dictionary_results(2);
     dictionary_results[0].key = "きょうはえきに";

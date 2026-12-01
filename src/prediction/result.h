@@ -112,15 +112,22 @@ enum [[deprecated(
 // to verify the exact expected prediction types while ignoring other behavioral
 // attributes to keep test assertions consistent and robust.
 constexpr uint32_t kPredictionTypesMaskForTesting =
-    PredictionType::UNIGRAM | PredictionType::BIGRAM |
-    PredictionType::REALTIME | PredictionType::SUFFIX |
-    PredictionType::ENGLISH | PredictionType::TYPING_CORRECTION |
-    PredictionType::PREFIX | PredictionType::NUMBER |
-    PredictionType::SINGLE_KANJI | PredictionType::TYPING_COMPLETION |
-    PredictionType::POST_CORRECTION | PredictionType::SUPPLEMENTAL_MODEL |
-    PredictionType::WEAK_USER_HISTORY_PREDICTION |
-    PredictionType::REALTIME_TOP | PredictionType::KEY_EXPANDED_IN_DICTIONARY |
-    PredictionType::DISABLE_RESCORING;
+    ::mozc::converter::Attribute::UNIGRAM |
+    ::mozc::converter::Attribute::BIGRAM |
+    ::mozc::converter::Attribute::REALTIME_CONVERSION |
+    ::mozc::converter::Attribute::SUFFIX_DICTIONARY |
+    ::mozc::converter::Attribute::ENGLISH |
+    ::mozc::converter::Attribute::TYPING_CORRECTION |
+    ::mozc::converter::Attribute::PARTIALLY_KEY_CONSUMED |
+    ::mozc::converter::Attribute::NUMBER |
+    ::mozc::converter::Attribute::SINGLE_KANJI |
+    ::mozc::converter::Attribute::TYPING_COMPLETION |
+    ::mozc::converter::Attribute::POST_CORRECTION |
+    ::mozc::converter::Attribute::SUPPLEMENTAL_MODEL |
+    ::mozc::converter::Attribute::WEAK_USER_HISTORY_PREDICTION |
+    ::mozc::converter::Attribute::REALTIME_TOP |
+    ::mozc::converter::Attribute::KEY_EXPANDED_IN_DICTIONARY |
+    ::mozc::converter::Attribute::DISABLE_RESCORING;
 // Bitfield to store a set of PredictionType.
 using PredictionTypes = uint32_t;
 

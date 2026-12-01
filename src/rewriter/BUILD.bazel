@@ -849,6 +849,7 @@ mozc_cc_test(
         ":rewriter_interface",
         ":unicode_rewriter",
         "//composer",
+        "//composer:table",
         "//converter:attribute",
         "//converter:segments",
         "//engine",

@@ -70,7 +70,7 @@ class FlatConcurrentCache {
 
   bool Lookup(const Key& key, Value* value) const {
     auto [hash, bucket] = GetBucket(key);
-    SpinLockHolder l(&bucket->mu);
+    SpinLockHolder l(bucket->mu);
     if (int i = bucket->FindIndex(key, hash, equal_); i != -1) {
       *value = bucket->value[i];
       bucket->UpdateClock(i);
@@ -83,7 +83,7 @@ class FlatConcurrentCache {
   template <typename V>
   void Insert(const Key& key, V&& value) {
     auto [hash, bucket] = GetBucket(key);
-    SpinLockHolder l(&bucket->mu);
+    SpinLockHolder l(bucket->mu);
 
     // Update the value when key is found.
     if (int i = bucket->FindIndex(key, hash, equal_); i != -1) {
@@ -102,7 +102,7 @@ class FlatConcurrentCache {
 
   void Clear() {
     for (size_t i = 0; i < num_buckets_; ++i) {
-      SpinLockHolder l(&buckets_[i].mu);
+      SpinLockHolder l(buckets_[i].mu);
       buckets_[i].Clear();
     }
   }
@@ -111,7 +111,7 @@ class FlatConcurrentCache {
   void ForEach(const Functor& functor) const {
     for (size_t i = 0; i < num_buckets_; ++i) {
       const Bucket& bucket = buckets_[i];
-      SpinLockHolder l(&bucket.mu);
+      SpinLockHolder l(bucket.mu);
       for (int j = 0; j < bucket.num; ++j) {
         functor(bucket.key[j], bucket.value[j]);
       }

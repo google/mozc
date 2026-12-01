@@ -487,6 +487,7 @@ mozc_cc_test(
         ":result",
         ":user_history_predictor",
         "//composer",
+        "//composer:table",
         "//config:config_handler",
         "//converter:attribute",
         "//data_manager/testing:mock_data_manager",

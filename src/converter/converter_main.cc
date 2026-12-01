@@ -56,6 +56,7 @@
 #include "base/protobuf/text_format.h"
 #include "base/system_util.h"
 #include "composer/composer.h"
+#include "composer/table.h"
 #include "config/config_handler.h"
 #include "converter/attribute.h"
 #include "converter/candidate.h"
@@ -275,7 +276,8 @@ class ConverterMain {
         request_(std::move(request)),
         config_(std::move(config)),
         converter_(engine_->GetConverter()),
-        composer_(request_, config_) {}
+        composer_(composer::Table::GetSharedDefaultTable(), request_, config_) {
+  }
 
   void LoadSupplementalModel(std::string path);
   void RunLoop();

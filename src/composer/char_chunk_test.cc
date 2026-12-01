@@ -221,21 +221,24 @@ TEST(CharChunkTest, AddInput_EmptyOutput) {
 }
 
 TEST(CharChunkTest, GetLength) {
-  CharChunk chunk1(Transliterators::CONVERSION_STRING);
+  CharChunk chunk1(Transliterators::CONVERSION_STRING,
+                   Table::GetSharedDefaultTable());
   chunk1.set_conversion("ね");
   chunk1.set_pending("");
   chunk1.set_raw("ne");
   EXPECT_EQ(chunk1.GetLength(Transliterators::CONVERSION_STRING), 1);
   EXPECT_EQ(chunk1.GetLength(Transliterators::RAW_STRING), 2);
 
-  CharChunk chunk2(Transliterators::CONVERSION_STRING);
+  CharChunk chunk2(Transliterators::CONVERSION_STRING,
+                   Table::GetSharedDefaultTable());
   chunk2.set_conversion("っと");
   chunk2.set_pending("");
   chunk2.set_raw("tto");
   EXPECT_EQ(chunk2.GetLength(Transliterators::CONVERSION_STRING), 2);
   EXPECT_EQ(chunk2.GetLength(Transliterators::RAW_STRING), 3);
 
-  CharChunk chunk3(Transliterators::CONVERSION_STRING);
+  CharChunk chunk3(Transliterators::CONVERSION_STRING,
+                   Table::GetSharedDefaultTable());
   chunk3.set_conversion("が");
   chunk3.set_pending("");
   chunk3.set_raw("ga");
@@ -1300,8 +1303,10 @@ TEST(CharChunkTest, Issue2990253) {
 
 TEST(CharChunkTest, Combine) {
   {
-    CharChunk lhs(Transliterators::CONVERSION_STRING);
-    CharChunk rhs(Transliterators::CONVERSION_STRING);
+    CharChunk lhs(Transliterators::CONVERSION_STRING,
+                  Table::GetSharedDefaultTable());
+    CharChunk rhs(Transliterators::CONVERSION_STRING,
+                  Table::GetSharedDefaultTable());
     lhs.set_ambiguous("LA");
     lhs.set_conversion("LC");
     lhs.set_pending("LP");
@@ -1320,8 +1325,10 @@ TEST(CharChunkTest, Combine) {
   }
 
   {  // lhs' ambiguous is empty.
-    CharChunk lhs(Transliterators::CONVERSION_STRING);
-    CharChunk rhs(Transliterators::CONVERSION_STRING);
+    CharChunk lhs(Transliterators::CONVERSION_STRING,
+                  Table::GetSharedDefaultTable());
+    CharChunk rhs(Transliterators::CONVERSION_STRING,
+                  Table::GetSharedDefaultTable());
 
     lhs.set_ambiguous("");
     lhs.set_conversion("LC");
@@ -1341,8 +1348,10 @@ TEST(CharChunkTest, Combine) {
   }
 
   {  // rhs' ambiguous is empty.
-    CharChunk lhs(Transliterators::CONVERSION_STRING);
-    CharChunk rhs(Transliterators::CONVERSION_STRING);
+    CharChunk lhs(Transliterators::CONVERSION_STRING,
+                  Table::GetSharedDefaultTable());
+    CharChunk rhs(Transliterators::CONVERSION_STRING,
+                  Table::GetSharedDefaultTable());
 
     lhs.set_ambiguous("LA");
     lhs.set_conversion("LC");
@@ -1991,7 +2000,8 @@ TEST(CharChunkTest, Copy) {
   EXPECT_EQ(copy.ambiguous(), src.ambiguous());
   EXPECT_EQ(copy.attributes(), src.attributes());
 
-  CharChunk assigned(Transliterators::HALF_ASCII);
+  CharChunk assigned(Transliterators::HALF_ASCII,
+                     Table::GetSharedDefaultTable());
   assigned = src;
   EXPECT_EQ(assigned.transliterator(), src.transliterator());
   EXPECT_TRUE(src.table_for_testing() == assigned.table_for_testing());
