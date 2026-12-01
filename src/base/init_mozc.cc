@@ -70,17 +70,17 @@ LONG CALLBACK ExitProcessExceptionFilter(EXCEPTION_POINTERS* ExceptionInfo) {
   ::ExitProcess(static_cast<UINT>(-1));
   return EXCEPTION_EXECUTE_HANDLER;
 }
+#endif  // _WIN32
 
 void SetUnhandledExceptionFilterForWindows() {
+#ifdef _WIN32
   // InitMozc() is supposed to be used for code generator or other programs
   // which are not included in the production code. In these code, we don't
   // want to show any error messages when exceptions are raised. This is
   // important to keep our continuous build stable.
   ::SetUnhandledExceptionFilter(ExitProcessExceptionFilter);
-}
-#else  // _WIN32
-void SetUnhandledExceptionFilterForWindows() {}
 #endif  // _WIN32
+}
 
 std::string GetLogFilePathFromProgramName(absl::string_view program_name) {
   const std::string basename = program_name.empty()
@@ -109,9 +109,7 @@ void InitMozc(const char* arg0, int* argc, char*** argv) {
   absl::string_view program_name = (arg0 != nullptr ? arg0 : "");
   mozc::SystemUtil::SetProgramInvocationName(program_name);
 
-  if constexpr (port::IsWindows()) {
-    SetUnhandledExceptionFilterForWindows();
-  }
+  SetUnhandledExceptionFilterForWindows();
   ParseCommandLineFlags(*argc, *argv);
   RegisterLogFileSink(GetLogFilePathFromProgramName(program_name));
 }
