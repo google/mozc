@@ -929,7 +929,8 @@ constinit Char16BitMap kJisX0208OrAllowListedMap =
 // makes sense or not.
 bool IsJisX0208OrAllowListed(absl::string_view str) {
   for (const char32_t c : Utf8AsChars32(str)) {
-    if (!kJisX0208OrAllowListedMap.test(c)) {
+    if (c > 0xffff ||
+        !kJisX0208OrAllowListedMap.test(static_cast<char16_t>(c))) {
       return false;
     }
   }

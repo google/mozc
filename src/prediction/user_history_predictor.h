@@ -70,8 +70,7 @@ class UserHistoryPredictor : public PredictorInterface {
 
   std::vector<Result> Predict(const ConversionRequest& request) const override;
 
-  // TODO(taku): Make it a virtual method of PredictorInterface.
-  std::vector<Result> Convert(const ConversionRequest& request) const;
+  std::vector<Result> Convert(const ConversionRequest& request) const override;
 
   // Hook(s) for all mutable operations.
   void Finish(const ConversionRequest& request,

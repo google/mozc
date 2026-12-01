@@ -257,7 +257,7 @@ TEST(RealtimeDecoderTest, DecodeSuffix) {
                   !options.kana_modifier_insensitive_conversion &&
                   !options.use_actual_converter_for_realtime_conversion &&
                   options.bos_id == prefix_rid &&
-                  (prefix_rid > 0 == options.disable_prefix_penalty) &&
+                  ((prefix_rid > 0) == options.disable_prefix_penalty) &&
                   req.key() == results[0].key);
         })))
         .WillOnce(Return(results));

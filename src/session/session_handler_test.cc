@@ -214,7 +214,6 @@ class SessionHandlerTest : public SessionHandlerTestBase {
 };
 
 TEST_F(SessionHandlerTest, MaxSessionSizeTest) {
-  uint32_t expected_session_created_num = 0;
   const int32_t interval_time = 10;  // 10 sec
   absl::SetFlag(&FLAGS_create_session_min_interval, interval_time);
   ClockMock clock(absl::FromUnixSeconds(1000));
@@ -231,7 +230,6 @@ TEST_F(SessionHandlerTest, MaxSessionSizeTest) {
     for (size_t i = 0; i <= session_size; ++i) {
       uint64_t id = 0;
       EXPECT_TRUE(CreateSession(handler, &id));
-      ++expected_session_created_num;
       ids.push_back(id);
       clock.Advance(absl::Seconds(interval_time));
     }
@@ -254,7 +252,6 @@ TEST_F(SessionHandlerTest, MaxSessionSizeTest) {
     for (size_t i = 0; i < session_size; ++i) {
       uint64_t id = 0;
       EXPECT_TRUE(CreateSession(handler, &id));
-      ++expected_session_created_num;
       ids.push_back(id);
       clock.Advance(absl::Seconds(interval_time));
     }
@@ -269,7 +266,6 @@ TEST_F(SessionHandlerTest, MaxSessionSizeTest) {
     // Create new session
     uint64_t id = 0;
     EXPECT_TRUE(CreateSession(handler, &id));
-    ++expected_session_created_num;
 
     // the oldest id no longer exists
     EXPECT_FALSE(IsGoodSession(handler, oldest_id));

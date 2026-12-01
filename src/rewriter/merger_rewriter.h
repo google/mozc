@@ -59,7 +59,8 @@ class MergerRewriter : public RewriterInterface {
   }
 
   std::optional<ResizeSegmentsRequest> CheckResizeSegmentsRequest(
-      const ConversionRequest& request, const Segments& segments) const {
+      const ConversionRequest& request,
+      const Segments& segments) const override {
     if (segments.resized()) {
       return std::nullopt;
     }

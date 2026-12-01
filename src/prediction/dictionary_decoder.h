@@ -138,7 +138,6 @@ class DictionaryDecoder {
                                           std::vector<Result>* results) const;
 
  private:
-  const engine::Modules& modules_;
   const dictionary::DictionaryInterface& dictionary_;
   uint16_t kanji_number_id_ = 0;
   uint16_t zip_code_id_ = 0;

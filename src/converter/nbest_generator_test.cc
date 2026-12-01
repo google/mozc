@@ -526,7 +526,6 @@ TEST_F(NBestGeneratorTest, ParticleOmissionBonusTest) {
     Lattice lattice_without_bonus;
     lattice_without_bonus.SetKey("あんけーとひかえる");
 
-    int cost_without_bonus = 0;
     {
       const ConversionRequest request =
           ConversionRequestBuilder()
@@ -551,7 +550,6 @@ TEST_F(NBestGeneratorTest, ParticleOmissionBonusTest) {
       nbest_generator->SetCandidates(request.options(), "", 10, result_segment);
       ASSERT_GE(result_segment.candidates_size(), 1);
       EXPECT_EQ(result_segment.candidate(0).value, "アンケート");
-      cost_without_bonus = result_segment.candidate(0).cost;
     }
 
     int cost_bonus_2000 = 0;

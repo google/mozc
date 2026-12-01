@@ -81,7 +81,7 @@ class DictionaryGenerator {
                       dictionary::PosMatcher pos_matcher);
 
   DictionaryGenerator(DictionaryGenerator&&) = default;
-  DictionaryGenerator& operator=(DictionaryGenerator&&) = default;
+  DictionaryGenerator& operator=(DictionaryGenerator&&) = delete;
 
   // Add the token into the pool.
   const Token& AddToken(Token token);

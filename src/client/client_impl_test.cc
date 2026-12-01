@@ -159,7 +159,7 @@ class TestServerLauncher : public ServerLauncherInterface {
   }
 
   void set_mock_after_start_server(const commands::Output& mock_output) {
-    mock_output.SerializeToString(&response_);
+    ASSERT_TRUE(mock_output.SerializeToString(&response_));
   }
 
   void set_product_version_after_start_server(const absl::string_view version) {
@@ -203,12 +203,12 @@ class ClientImplTest : public testing::TestWithTempUserProfile {
 
   void SetMockOutput(const commands::Output& mock_output) {
     std::string response;
-    mock_output.SerializeToString(&response);
+    ASSERT_TRUE(mock_output.SerializeToString(&response));
     client_factory_->SetMockResponse(response);
   }
 
   void GetGeneratedInput(commands::Input* input) {
-    input->ParseFromString(client_factory_->GetGeneratedRequest());
+    ASSERT_TRUE(input->ParseFromString(client_factory_->GetGeneratedRequest()));
     if (input->type() != commands::Input::CREATE_SESSION) {
       ASSERT_TRUE(input->has_id());
     }
@@ -1006,7 +1006,7 @@ class SessionPlaybackTest : public ::testing::Test {
 
   void SetMockOutput(const commands::Output& mock_output) {
     std::string response;
-    mock_output.SerializeToString(&response);
+    ASSERT_TRUE(mock_output.SerializeToString(&response));
     ipc_client_factory_->SetMockResponse(response);
   }
 

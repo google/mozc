@@ -157,8 +157,11 @@ MATCHER_P(PreeditRectangleEq, rect, "") {
 MATCHER_P(OutputEq, expected, "") {
   std::string arg_str;
   std::string expected_str;
-  protobuf::TextFormat::PrintToString(expected, &expected_str);
-  protobuf::TextFormat::PrintToString(arg, &arg_str);
+  if (!protobuf::TextFormat::PrintToString(expected, &expected_str) ||
+      !protobuf::TextFormat::PrintToString(arg, &arg_str)) {
+    *result_listener << "Failed to print proto to string";
+    return false;
+  }
   if (arg_str != expected_str) {
     *result_listener << "The output does not match\n"
                      << "  expected: \n"

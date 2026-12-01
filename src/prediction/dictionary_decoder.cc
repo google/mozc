@@ -197,8 +197,7 @@ void GetPredictiveResultsForBigram(const DictionaryInterface& dictionary,
 }  // namespace
 
 DictionaryDecoder::DictionaryDecoder(const engine::Modules& modules)
-    : modules_(modules),
-      dictionary_(modules.GetDictionary()),
+    : dictionary_(modules.GetDictionary()),
       kanji_number_id_(modules.GetPosMatcher().GetKanjiNumberId()),
       zip_code_id_(modules.GetPosMatcher().GetZipcodeId()),
       unknown_id_(modules.GetPosMatcher().GetUnknownId()) {}

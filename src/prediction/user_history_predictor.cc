@@ -97,8 +97,6 @@ constexpr size_t kMaxStringLength = 1024;
 // Maximum size of next_entries
 constexpr size_t kMaxNextEntriesSize = 6;
 
-// Uses '\t' as a key/value delimiter
-constexpr absl::string_view kDelimiter = "\t";
 constexpr absl::string_view kEmojiDescription = "絵文字";
 
 // Spaces added as a prefix of NWP.

@@ -118,7 +118,7 @@ class MockRealtimeDecoder : public RealtimeDecoder {
   MOCK_METHOD(std::optional<Result>, DecodeSuffix,
               (const ConversionRequest& request, uint16_t prefix_rid,
                absl::string_view suffix),
-              (const.override));
+              (const, override));
 };
 
 }  // namespace
