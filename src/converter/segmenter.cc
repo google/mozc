@@ -86,8 +86,8 @@ absl::StatusOr<std::unique_ptr<Segmenter>> Segmenter::Create(
           "segmenter.cc: r_table entry exceeds r_num_elements");
     }
   }
-  return absl::WrapUnique(new Segmenter(l_num_elements, r_num_elements, l_table,
-                                        r_table, bitarray_data, boundary_data));
+  return absl::WrapUnique(new Segmenter(l_num_elements, l_table, r_table,
+                                        bitarray_data, boundary_data));
 }
 
 // static
@@ -100,13 +100,11 @@ absl::StatusOr<std::unique_ptr<Segmenter>> Segmenter::Create(
                 std::get<3>(data), std::get<4>(data), std::get<5>(data));
 }
 
-Segmenter::Segmenter(size_t l_num_elements, size_t r_num_elements,
-                     absl::Span<const uint16_t> l_table,
+Segmenter::Segmenter(size_t l_num_elements, absl::Span<const uint16_t> l_table,
                      absl::Span<const uint16_t> r_table,
                      absl::Span<const char> bitarray_data,
                      absl::Span<const uint16_t> boundary_data)
     : l_num_elements_(l_num_elements),
-      r_num_elements_(r_num_elements),
       l_table_(l_table),
       r_table_(r_table),
       bitarray_data_(bitarray_data),
