@@ -29,11 +29,10 @@
 
 #include "win32/tip/tip_ui_element_delegate.h"
 
-#include <atlbase.h>
-#include <atlstr.h>
 #include <msctf.h>
 #include <wil/com.h>
 #include <wil/resource.h>
+#include <windows.h>
 
 #include <cstddef>
 #include <memory>
@@ -59,7 +58,6 @@ namespace win32 {
 namespace tsf {
 namespace {
 
-using ::ATL::CStringW;
 using ::mozc::commands::CandidateList;
 using ::mozc::commands::Output;
 using ::mozc::commands::Status;
@@ -134,9 +132,12 @@ constexpr GUID KGuidIndicatorWindow = {
 #endif  // GOOGLE_JAPANESE_INPUT_BUILD
 
 wil::unique_bstr GetResourceString(UINT resource_id) {
-  CStringW str;
-  str.LoadStringW(TipDllModule::module_handle(), resource_id);
-  return MakeUniqueBSTR(std::wstring_view(str.GetBuffer(), str.GetLength()));
+  // LoadStringW returns a read-only pointer to the resource itself when the
+  // buffer size is 0.
+  const wchar_t* str = nullptr;
+  const int length = ::LoadStringW(TipDllModule::module_handle(), resource_id,
+                                   reinterpret_cast<wchar_t*>(&str), 0);
+  return MakeUniqueBSTR(length > 0 ? std::wstring_view(str, length) : L"");
 }
 
 class TipUiElementDelegateImpl final : public TipUiElementDelegate {
