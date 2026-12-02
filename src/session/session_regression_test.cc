@@ -600,4 +600,34 @@ TEST_F(SessionRegressionTest, DeleteCandidateFromHistory) {
   }
 }
 
+TEST_F(SessionRegressionTest,
+       CommitSegmentAfterSegmentFocusLeftOnMultiSegmentCandidate) {
+  commands::Request request;
+  request.mutable_decoder_experiment_params()
+      ->set_enable_multi_segment_candidate(true);
+  session_->SetRequest(request);
+
+  InitSessionToPrecomposition(session_.get());
+
+  commands::Command command;
+  InsertCharacterChars("1+1=", &command);
+
+  // Convert "1+1=" so CalculatorRewriter inserts "2" as a multi-segment
+  // candidate covering all conversion segments.
+  command.Clear();
+  ASSERT_TRUE(session_->Convert(&command));
+  ASSERT_EQ(GetComposition(command), "2");
+
+  // Move focus left (wrapping via SegmentFocusLast to the last underlying
+  // segment), then commit the first segment (e.g. ATOK Ctrl+N).
+  command.Clear();
+  ASSERT_TRUE(session_->SegmentFocusLeft(&command));
+
+  command.Clear();
+  ASSERT_TRUE(session_->CommitSegment(&command));
+  EXPECT_TRUE(command.output().has_result());
+  EXPECT_EQ(command.output().result().value(), "2");
+  EXPECT_FALSE(command.output().has_preedit());
+}
+
 }  // namespace mozc

@@ -60,7 +60,9 @@
 #include "converter/segments_matchers.h"
 #include "data_manager/testing/mock_data_manager.h"
 #include "engine/candidate_list.h"
+#include "engine/engine.h"
 #include "engine/engine_converter_interface.h"
+#include "engine/mock_data_engine_factory.h"
 #include "protocol/candidate_window.pb.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -160,6 +162,17 @@ class EngineConverterTest : public testing::TestWithTempUserProfile {
 
   static size_t GetSegmentIndex(const EngineConverter& converter) {
     return converter.segment_index_;
+  }
+
+  static void SetupConversionSegments(const Segments& segments,
+                                      EngineConverter* converter) {
+    CHECK(converter);
+    converter->segments_ = segments;
+    converter->segment_index_ = 0;
+    converter->state_ = EngineConverterInterface::CONVERSION;
+    converter->request_type_ = ConversionRequest::CONVERSION;
+    converter->UpdateCandidateList();
+    converter->InitializeSelectedCandidateIndices();
   }
 
   static bool IsCandidateListVisible(const EngineConverter& converter) {
@@ -4631,8 +4644,11 @@ TEST_F(EngineConverterTest, GetSegmentSpan_TruncatedWhenFocusIsInsideSpan) {
   EXPECT_EQ(GetSegmentIndex(converter), 1);
 
   // When segment_index_ is 1, GetSegmentSpan(0) has current_index(0) <
-  // focused_index(1) and 0 + 2 > 1, so span is truncated to 1 - 0 = 1 (L1633).
-  EXPECT_EQ(GetSegmentSpan(converter, 0), 1);
+  // focused_index(1) and 0 + 2 > 1, which violates the invariant (DFATAL in
+  // debug builds) and falls back to truncating the span to 1 - 0 = 1 in
+  // release builds.
+  EXPECT_DEBUG_DEATH(EXPECT_EQ(GetSegmentSpan(converter, 0), 1),
+                     "segment_index_");
   // GetSegmentSpan for current and later segments should return their normal
   // counts.
   EXPECT_EQ(GetSegmentSpan(converter, 1), 2);
@@ -4964,6 +4980,126 @@ TEST_F(EngineConverterTest, CommitHeadToFocusedSegmentsMultiSegmentCandidate) {
   converter.FillOutput(*composer_, &output);
   EXPECT_EQ(output.result().value(), "ここで履物を");
   EXPECT_EQ(output.result().key(), "ここではきものを");
+}
+
+TEST_F(EngineConverterTest, CommitFirstSegmentMultiSegmentWhenLaterFocused) {
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
+                       MockDataEngineFactory::Create());
+  request_->mutable_decoder_experiment_params()
+      ->set_enable_multi_segment_candidate(true);
+  EngineConverter converter(engine->GetConverter(), request_, config_);
+
+  // Convert "1+1=" so CalculatorRewriter inserts "2" as a multi-segment
+  // candidate covering all conversion segments.
+  composer_->InsertCharacterPreedit("1+1=");
+  ASSERT_TRUE(converter.Convert(*composer_));
+  ASSERT_GT(GetSegments(converter).conversion_segments_size(), 1);
+  ASSERT_EQ(GetSegments(converter).conversion_segment(0).candidate(0).value,
+            "2");
+
+  // Moving focus left from segment 0 wraps via SegmentFocusLast, which must
+  // stay on segment 0 because candidate(0) covers all conversion segments.
+  converter.SegmentFocusLeft();
+  EXPECT_EQ(GetSegmentIndex(converter), 0);
+
+  commands::Context context;
+  size_t consumed_key_size = 0;
+  converter.CommitFirstSegment(*composer_, context, &consumed_key_size);
+  EXPECT_FALSE(converter.IsActive());
+
+  commands::Output output;
+  converter.FillOutput(*composer_, &output);
+  EXPECT_EQ(output.result().value(), "2");
+  EXPECT_EQ(output.result().key(), "1+1=");
+}
+
+TEST_F(EngineConverterTest, SegmentFocusLastRespectsTrailingMultiSegment) {
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
+                       MockDataEngineFactory::Create());
+  EngineConverter converter(engine->GetConverter(), request_, config_);
+
+  Segments segments;
+  Segment* seg0 = segments.add_segment();
+  seg0->set_key("きょう");
+  converter::Candidate* cand0 = seg0->push_back_candidate();
+  cand0->value = "今日";
+  cand0->key = "きょう";
+
+  Segment* seg1 = segments.add_segment();
+  seg1->set_key("は");
+  converter::Candidate* cand1 = seg1->push_back_candidate();
+  cand1->value = "は良い";
+  cand1->key = "はいい";
+  cand1->converted_segment_count = 2;
+
+  Segment* seg2 = segments.add_segment();
+  seg2->set_key("いい");
+  converter::Candidate* cand2 = seg2->push_back_candidate();
+  cand2->value = "良い";
+  cand2->key = "いい";
+
+  composer_->InsertCharacterPreedit("きょうはいい");
+  SetupConversionSegments(segments, &converter);
+
+  // SegmentFocusLast must land on the start of the last logical segment (1),
+  // not inside its multi-segment span (2).
+  converter.SegmentFocusLast();
+  EXPECT_EQ(GetSegmentIndex(converter), 1);
+
+  commands::Context context;
+  size_t consumed_key_size = 0;
+  converter.CommitHeadToFocusedSegments(*composer_, context,
+                                        &consumed_key_size);
+  EXPECT_FALSE(converter.IsActive());
+
+  commands::Output output;
+  converter.FillOutput(*composer_, &output);
+  EXPECT_EQ(output.result().value(), "今日は良い");
+  EXPECT_EQ(output.result().key(), "きょうはいい");
+}
+
+TEST_F(EngineConverterTest, ResizeTrailingSegmentPreservesFixedFirstSegment) {
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
+                       MockDataEngineFactory::Create());
+  request_->mutable_decoder_experiment_params()
+      ->set_enable_multi_segment_candidate(true);
+  EngineConverter converter(engine->GetConverter(), request_, config_);
+
+  composer_->InsertCharacterPreedit("1+1=");
+  ASSERT_TRUE(converter.Convert(*composer_));
+  ASSERT_GT(GetSegments(converter).conversion_segments_size(), 1);
+  ASSERT_EQ(GetSegments(converter).conversion_segment(0).candidate(0).value,
+            "2");
+
+  // Select a single-segment candidate on segment 0, then move focus right so
+  // segment 0 becomes FIXED_VALUE and focus is at segment 1.
+  const Segment& seg0 = GetSegments(converter).conversion_segment(0);
+  int single_seg_cand_id = -1;
+  for (size_t i = 0; i < seg0.candidates_size(); ++i) {
+    if (seg0.candidate(i).effective_converted_segment_count() == 1) {
+      single_seg_cand_id = static_cast<int>(i);
+      break;
+    }
+  }
+  ASSERT_GE(single_seg_cand_id, 0);
+  converter.CandidateMoveToId(single_seg_cand_id, *composer_);
+  converter.SegmentFocusRight();
+  ASSERT_EQ(GetSegmentIndex(converter), 1);
+
+  // Resizing segment 1 must not re-insert a multi-segment candidate at
+  // segment 0's candidate(0).
+  converter.SegmentWidthExpand(*composer_);
+  EXPECT_EQ(GetSegments(converter)
+                .conversion_segment(0)
+                .candidate(0)
+                .effective_converted_segment_count(),
+            1);
+
+  commands::Context context;
+  size_t consumed_key_size = 0;
+  converter.CommitFirstSegment(*composer_, context, &consumed_key_size);
+  EXPECT_TRUE(converter.IsActive());
+  EXPECT_GT(consumed_key_size, 0);
 }
 
 }  // namespace engine

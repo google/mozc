@@ -1024,8 +1024,16 @@ void EngineConverter::SegmentFocusRight() {
 }
 
 void EngineConverter::SegmentFocusLast() {
-  const size_t r_edge = segments_.conversion_segments_size() - 1;
-  SegmentFocusInternal(r_edge);
+  // With multi-segment candidates, the last logical segment's start index is
+  // not necessarily `segments_.conversion_segments_size() - 1`. Traverse from
+  // the beginning using segment spans to find the start index of the last
+  // logical segment.
+  size_t last = 0;
+  for (size_t i = 0; i < segments_.conversion_segments_size();
+       i += GetSegmentSpan(i)) {
+    last = i;
+  }
+  SegmentFocusInternal(last);
 }
 
 void EngineConverter::SegmentFocusLeft() {
@@ -1665,8 +1673,11 @@ const converter::Candidate& EngineConverter::GetSelectedCandidate(
 size_t EngineConverter::GetSegmentSpan(const size_t segment_index) const {
   const converter::Candidate& candidate = GetSelectedCandidate(segment_index);
   const size_t count = candidate.effective_converted_segment_count();
-  if (segment_index < segment_index_ &&
-      segment_index + count > segment_index_) {
+  if (segment_index < segment_index_ && segment_index + count > segment_index_)
+      [[unlikely]] {
+    LOG(DFATAL) << "segment_index_ (" << segment_index_
+                << ") falls inside segment " << segment_index << "'s span ("
+                << count << ")";
     return segment_index_ - segment_index;
   }
   return count;
