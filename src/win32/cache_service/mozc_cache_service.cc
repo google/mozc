@@ -28,12 +28,10 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #ifdef _WIN32
+// clang-format off
 #include <windows.h>
-#if !defined(NDEBUG)
-#include <atlbase.h>
-#include <atlstr.h>  // for CString
-#endif               // !NDEBUG
 #include <psapi.h>
+// clang-format on
 #include <wil/resource.h>
 
 #include <algorithm>
@@ -41,6 +39,7 @@
 #include <string>
 #include <string_view>
 
+#include "absl/log/log.h"
 #include "base/system_util.h"
 #include "base/win32/wide_char.h"
 #include "base/win32/winmain.h"  // use WinMain
@@ -50,19 +49,8 @@ namespace mozc::win32 {
 namespace {
 HANDLE g_stop_event = nullptr;
 
-#if defined(NDEBUG)
-#define LOG_WIN32_ERROR(message)
-#else  // NDEBUG
-template <size_t num_elements>
-void LogMessageImpl(const wchar_t (&file)[num_elements], int line,
-                    const wchar_t* message, int error_no) {
-  ATL::CString buffer;
-  buffer.Format(_T("%s (%d): %s (error: %d)\n"), file, line, message, error_no);
-  ::OutputDebugString(buffer);
-}
 #define LOG_WIN32_ERROR(message) \
-  LogMessageImpl(_T(__FILE__), __LINE__, message, ::GetLastError())
-#endif  // NDEBUG
+  DLOG(ERROR) << message << " (error: " << ::GetLastError() << ")"
 
 std::wstring GetMappedFileNameByAddress(LPVOID address) {
   wchar_t path[MAX_PATH];
