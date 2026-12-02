@@ -30,7 +30,6 @@
 #include "base/win32/win_sandbox.h"
 
 #include <aclapi.h>
-#include <atlsecurity.h>
 #include <sddl.h>
 #include <wil/resource.h>
 #include <windows.h>
@@ -1293,39 +1292,66 @@ wil::unique_process_handle WinSandbox::GetRestrictedTokenHandleForImpersonation(
 bool WinSandbox::EnsureAllApplicationPackagesPermisssion(
     std::wstring_view file_name, AppContainerVisibilityType type) {
   // Get "All Application Packages" group SID.
-  const ATL::CSid all_application_packages(
-      Sid(WinBuiltinAnyPackageSid).GetPSID());
+  Sid all_application_packages(WinBuiltinAnyPackageSid);
 
-  const std::wstring w_file_name(file_name);
+  std::wstring w_file_name(file_name);
 
   // Get current DACL (Discretionary Access Control List) of |file_name|.
-  ATL::CDacl dacl;
-  if (!ATL::AtlGetDacl(w_file_name.c_str(), SE_FILE_OBJECT, &dacl)) {
+  // |dacl| points to the inside of |security_descriptor|.
+  PACL dacl = nullptr;
+  wil::unique_hlocal_security_descriptor security_descriptor;
+  if (::GetNamedSecurityInfoW(w_file_name.c_str(), SE_FILE_OBJECT,
+                              DACL_SECURITY_INFORMATION, nullptr, nullptr,
+                              &dacl, nullptr,
+                              security_descriptor.put()) != ERROR_SUCCESS) {
+    return false;
+  }
+  if (dacl == nullptr) {
     return false;
   }
 
   const ACCESS_MASK desired_mask = GetAccessMask(type);
 
   // Check if the desired ACE is already specified or not.
-  for (UINT i = 0; i < dacl.GetAceCount(); ++i) {
-    ATL::CSid ace_sid;
-    ACCESS_MASK access_mask = 0;
-    BYTE ace_type = 0;
-    dacl.GetAclEntry(i, &ace_sid, &access_mask, &ace_type);
-    if (ace_sid == all_application_packages &&
-        ace_type == ACCESS_ALLOWED_ACE_TYPE &&
-        (access_mask & desired_mask) == desired_mask) {
+  for (DWORD i = 0; i < dacl->AceCount; ++i) {
+    void* ace = nullptr;
+    if (!::GetAce(dacl, i, &ace)) {
+      continue;
+    }
+    if (static_cast<const ACE_HEADER*>(ace)->AceType !=
+        ACCESS_ALLOWED_ACE_TYPE) {
+      continue;
+    }
+    auto* allowed_ace = static_cast<ACCESS_ALLOWED_ACE*>(ace);
+    if (::EqualSid(&allowed_ace->SidStart,
+                   all_application_packages.GetPSID()) &&
+        (allowed_ace->Mask & desired_mask) == desired_mask) {
       // This is the desired ACE.  There is nothing to do.
       return true;
     }
   }
 
   // We are here because there is no desired ACE.  Hence we do add it.
-  if (!dacl.AddAllowedAce(all_application_packages, desired_mask,
-                          ACCESS_ALLOWED_ACE_TYPE)) {
+  EXPLICIT_ACCESSW explicit_access = {
+      .grfAccessPermissions = desired_mask,
+      .grfAccessMode = GRANT_ACCESS,
+      .grfInheritance = NO_INHERITANCE,
+      .Trustee =
+          {
+              .TrusteeForm = TRUSTEE_IS_SID,
+              .TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP,
+              .ptstrName = reinterpret_cast<wchar_t*>(
+                  all_application_packages.GetPSID()),
+          },
+  };
+  wil::unique_hlocal_ptr<ACL> new_dacl;
+  if (::SetEntriesInAclW(1, &explicit_access, dacl, wil::out_param(new_dacl)) !=
+      ERROR_SUCCESS) {
     return false;
   }
-  return ATL::AtlSetDacl(w_file_name.c_str(), SE_FILE_OBJECT, dacl);
+  return ::SetNamedSecurityInfoW(w_file_name.data(), SE_FILE_OBJECT,
+                                 DACL_SECURITY_INFORMATION, nullptr, nullptr,
+                                 new_dacl.get(), nullptr) == ERROR_SUCCESS;
 }
 
 }  // namespace mozc
