@@ -49,6 +49,7 @@ load("@rules_cc//cc:cc_import.bzl", "cc_import")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:cc_test.bzl", "cc_test")
 load("@rules_cc//cc:objc_library.bzl", "objc_library")
+load("@rules_python//python:defs.bzl", "py_binary", "py_library")
 load("@windows_sdk//:windows_sdk_rules.bzl", "windows_resource")
 load(
     "//:config.bzl",
@@ -58,7 +59,7 @@ load(
     "MACOS_MIN_OS_VER",
 )
 load("//bazel:run_build_tool.bzl", "mozc_run_build_tool")
-load("//bazel:stubs.bzl", "pytype_strict_binary", "pytype_strict_library", "register_extension_info")
+load("//bazel:stubs.bzl", "register_extension_info")
 
 # Tags aliases for build filtering.
 MOZC_TAGS = struct(
@@ -583,7 +584,12 @@ register_extension_info(
 
 def mozc_py_library(name, srcs, srcs_version = "PY3", **kwargs):
     """py_library wrapper generating import-modified python scripts for iOS."""
-    pytype_strict_library(
+    if "pytype_deps" in kwargs:
+        kwargs["pyi_deps"] = kwargs.pop("pytype_deps")
+    if "pytype_srcs" in kwargs:
+        kwargs["pyi_srcs"] = kwargs.pop("pytype_srcs")
+    kwargs.setdefault("type_checking", True)
+    py_library(
         name = name,
         srcs = srcs,
         srcs_version = srcs_version,
@@ -601,12 +607,17 @@ def mozc_py_binary(name, srcs, python_version = "PY3", srcs_version = "PY3", tes
     To use this rule, corresponding mozc_py_library needs to be defined to
     generate iOS sources.
     """
-    pytype_strict_binary(
+    if "pytype_deps" in kwargs:
+        kwargs["pyi_deps"] = kwargs.pop("pytype_deps")
+    if "pytype_srcs" in kwargs:
+        kwargs["pyi_srcs"] = kwargs.pop("pytype_srcs")
+    kwargs.setdefault("type_checking", True)
+    py_binary(
         name = name,
         srcs = srcs,
         python_version = python_version,
         srcs_version = srcs_version,
-        test_lib = test_lib,
+        test_library = test_lib,
         # This main specifier is required because, without it, py_binary expects
         # that the file name of source containing main() is name.py.
         main = srcs[0],

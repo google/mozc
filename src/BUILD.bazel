@@ -240,11 +240,11 @@ bzl_library(
     deps = [
         ":config_bzl",
         "//bazel:run_build_tool_bzl",
-        "//bazel:stubs.bzl",
         "//devtools/build_cleaner/skylark:build_defs_lib",
         "@bazel_skylib//rules:select_file",
         "@build_bazel_rules_apple//apple:macos",
         "@rules_cc//cc:core_rules",
+        "@rules_python//python:defs.bzl",
     ],
 )
 
