@@ -42,7 +42,6 @@
 #include "absl/synchronization/notification.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
-#include "base/clock.h"
 #include "base/clock_mock.h"
 #include "base/file/temp_dir.h"
 #include "base/file_util.h"
@@ -139,10 +138,10 @@ TEST_F(ConfigHandlerTest, SetMetadata) {
   auto make_Config_with_clock = [](int seconds, bool incognito) {
     Config input = ConfigHandler::DefaultConfig();
     input.set_incognito_mode(incognito);
-    ClockMock clock(absl::FromUnixSeconds(seconds));
-    Clock::SetClockForUnitTest(&clock);
-    ConfigHandler::SetConfig(input);
-    Clock::SetClockForUnitTest(nullptr);
+    {
+      ScopedClockMock clock(absl::FromUnixSeconds(seconds));
+      ConfigHandler::SetConfig(input);
+    }
     return ConfigHandler::GetCopiedConfig();
   };
 
@@ -184,15 +183,12 @@ TEST_F(ConfigHandlerTest, SetConfig_IdentityCheck) {
   input.set_verbose_level(2);
 #endif  // NDEBUG
 
-  ClockMock clock1(absl::FromUnixSeconds(1000));
-
-  Clock::SetClockForUnitTest(&clock1);
+  ScopedClockMock clock(absl::FromUnixSeconds(1000));
   ConfigHandler::SetConfig(input);
   std::shared_ptr<const config::Config> output1 =
       ConfigHandler::GetSharedConfig();
 
-  ClockMock clock2(absl::FromUnixSeconds(1001));
-  Clock::SetClockForUnitTest(&clock2);
+  clock->SetTime(absl::FromUnixSeconds(1001));
   ConfigHandler::SetConfig(input);
   std::shared_ptr<const config::Config> output2 =
       ConfigHandler::GetSharedConfig();
@@ -201,7 +197,6 @@ TEST_F(ConfigHandlerTest, SetConfig_IdentityCheck) {
   // GetSharedConfig() must return the identical (including metadata!) config.
   // This also means no actual storage write access happened.
   EXPECT_EQ(absl::StrCat(*output1), absl::StrCat(*output2));
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(ConfigHandlerTest, ConfigFileNameConfig) {

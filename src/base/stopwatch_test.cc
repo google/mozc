@@ -29,10 +29,7 @@
 
 #include "base/stopwatch.h"
 
-#include <memory>
-
 #include "absl/time/time.h"
-#include "base/clock.h"
 #include "base/clock_mock.h"
 #include "testing/gunit.h"
 
@@ -40,17 +37,10 @@ namespace mozc {
 
 class StopwatchTest : public testing::Test {
  protected:
-  void SetUp() override {
-    clock_mock_ = std::make_unique<ClockMock>(absl::UnixEpoch());
-    // 1GHz (Accuracy = 1ns)
-    Clock::SetClockForUnitTest(clock_mock_.get());
-  }
-
-  void TearDown() override { Clock::SetClockForUnitTest(nullptr); }
-
   void Advance(absl::Duration duration) { clock_mock_->Advance(duration); }
 
-  std::unique_ptr<ClockMock> clock_mock_;
+  // 1GHz (Accuracy = 1ns)
+  ScopedClockMock clock_mock_{absl::UnixEpoch()};
 };
 
 TEST_F(StopwatchTest, MultipleGetElapsedMillisecondsTest) {

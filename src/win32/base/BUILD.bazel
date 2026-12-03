@@ -193,7 +193,6 @@ mozc_cc_test(
     deps = [
         ":indicator_visibility_tracker",
         ":keyboard",
-        "//base:clock",
         "//base:clock_mock",
         "//testing:gunit_main",
         "@com_google_absl//absl/time",

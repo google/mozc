@@ -45,7 +45,6 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "absl/time/time.h"
-#include "base/clock.h"
 #include "base/clock_mock.h"
 #include "base/port.h"
 #include "config/config_handler.h"
@@ -177,16 +176,10 @@ class SessionHandlerTest : public SessionHandlerTestBase {
 
   void SetUp() override {
     SessionHandlerTestBase::SetUp();
-    Clock::SetClockForUnitTest(nullptr);
 
     std::unique_ptr<Engine> engine = Engine::CreateEngine();
     engine->SetAlwaysWaitForTesting(true);
     handler_ = std::make_unique<SessionHandler>(std::move(engine));
-  }
-
-  void TearDown() override {
-    Clock::SetClockForUnitTest(nullptr);
-    SessionHandlerTestBase::TearDown();
   }
 
   void ClearState() override {
@@ -216,8 +209,7 @@ class SessionHandlerTest : public SessionHandlerTestBase {
 TEST_F(SessionHandlerTest, MaxSessionSizeTest) {
   const int32_t interval_time = 10;  // 10 sec
   absl::SetFlag(&FLAGS_create_session_min_interval, interval_time);
-  ClockMock clock(absl::FromUnixSeconds(1000));
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(absl::FromUnixSeconds(1000));
 
   // The oldest item is removed
   const size_t session_size = 3;
@@ -231,7 +223,7 @@ TEST_F(SessionHandlerTest, MaxSessionSizeTest) {
       uint64_t id = 0;
       EXPECT_TRUE(CreateSession(handler, &id));
       ids.push_back(id);
-      clock.Advance(absl::Seconds(interval_time));
+      clock->Advance(absl::Seconds(interval_time));
     }
 
     for (int i = static_cast<int>(ids.size() - 1); i >= 0; --i) {
@@ -253,7 +245,7 @@ TEST_F(SessionHandlerTest, MaxSessionSizeTest) {
       uint64_t id = 0;
       EXPECT_TRUE(CreateSession(handler, &id));
       ids.push_back(id);
-      clock.Advance(absl::Seconds(interval_time));
+      clock->Advance(absl::Seconds(interval_time));
     }
 
     absl::BitGen urbg;
@@ -270,8 +262,6 @@ TEST_F(SessionHandlerTest, MaxSessionSizeTest) {
     // the oldest id no longer exists
     EXPECT_FALSE(IsGoodSession(handler, oldest_id));
   }
-
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(SessionHandlerTest, CreateSession_ConfigTest) {
@@ -317,8 +307,7 @@ TEST_F(SessionHandlerTest, CreateSessionMinIntervalTest) {
   constexpr absl::Duration kIntervalTime = absl::Seconds(10);
   absl::SetFlag(&FLAGS_create_session_min_interval,
                 absl::ToInt64Seconds(kIntervalTime));
-  ClockMock clock(absl::FromUnixSeconds(1000));
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(absl::FromUnixSeconds(1000));
 
   SessionHandler handler(CreateMockDataEngine());
 
@@ -326,19 +315,16 @@ TEST_F(SessionHandlerTest, CreateSessionMinIntervalTest) {
   EXPECT_TRUE(CreateSession(handler, &id));
   EXPECT_FALSE(CreateSession(handler, &id));
 
-  clock.Advance(kIntervalTime - absl::Seconds(1));
+  clock->Advance(kIntervalTime - absl::Seconds(1));
   EXPECT_FALSE(CreateSession(handler, &id));
 
-  clock.Advance(absl::Seconds(1));
+  clock->Advance(absl::Seconds(1));
   EXPECT_TRUE(CreateSession(handler, &id));
-
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(SessionHandlerTest, CreateSessionNegativeIntervalTest) {
   absl::SetFlag(&FLAGS_create_session_min_interval, 0);
-  ClockMock clock(absl::FromTimeT(1000));
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(absl::FromTimeT(1000));
 
   SessionHandler handler(CreateMockDataEngine());
 
@@ -346,38 +332,32 @@ TEST_F(SessionHandlerTest, CreateSessionNegativeIntervalTest) {
   EXPECT_TRUE(CreateSession(handler, &id));
 
   // A user can modify their system clock.
-  clock.Advance(-absl::Seconds(1));
+  clock->Advance(-absl::Seconds(1));
   EXPECT_TRUE(CreateSession(handler, &id));
-
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(SessionHandlerTest, LastCreateSessionTimeoutTest) {
   constexpr absl::Duration kTimeout = absl::Seconds(10);
   absl::SetFlag(&FLAGS_last_create_session_timeout,
                 absl::ToInt64Seconds(kTimeout));
-  ClockMock clock(absl::FromUnixSeconds(1000));
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(absl::FromUnixSeconds(1000));
 
   SessionHandler handler(CreateMockDataEngine());
 
   uint64_t id = 0;
   EXPECT_TRUE(CreateSession(handler, &id));
 
-  clock.Advance(kTimeout);
+  clock->Advance(kTimeout);
   EXPECT_TRUE(CleanUp(handler, id));
 
   // the session is removed by server
   EXPECT_FALSE(IsGoodSession(handler, id));
-
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(SessionHandlerTest, LastCommandTimeoutTest) {
   const int32_t timeout = 10;  // 10 sec
   absl::SetFlag(&FLAGS_last_command_timeout, timeout);
-  ClockMock clock(absl::FromUnixSeconds(1000));
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(absl::FromUnixSeconds(1000));
 
   SessionHandler handler(CreateMockDataEngine());
 
@@ -387,11 +367,9 @@ TEST_F(SessionHandlerTest, LastCommandTimeoutTest) {
   EXPECT_TRUE(CleanUp(handler, id));
   EXPECT_TRUE(IsGoodSession(handler, id));
 
-  clock.Advance(absl::Seconds(timeout));
+  clock->Advance(absl::Seconds(timeout));
   EXPECT_TRUE(CleanUp(handler, id));
   EXPECT_FALSE(IsGoodSession(handler, id));
-
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(SessionHandlerTest, ShutdownTest) {
@@ -449,10 +427,8 @@ TEST_F(SessionHandlerTest, ElapsedTimeTest) {
 
   uint64_t id = 0;
 
-  ClockMock clock(absl::FromUnixSeconds(1000));
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(absl::FromUnixSeconds(1000));
   EXPECT_TRUE(CreateSession(handler, &id));
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(SessionHandlerTest, ConfigTest) {

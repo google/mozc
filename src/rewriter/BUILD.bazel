@@ -155,7 +155,6 @@ mozc_cc_test(
     deps = [
         ":number_rewriter",
         ":user_segment_history_rewriter",
-        "//base:clock",
         "//base:clock_mock",
         "//base:file_util",
         "//base:number_util",
@@ -266,7 +265,6 @@ mozc_cc_test(
     deps = [
         ":date_rewriter",
         ":rewriter_interface",
-        "//base:clock",
         "//base:clock_mock",
         "//base:util",
         "//composer",

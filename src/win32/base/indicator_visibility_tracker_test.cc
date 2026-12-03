@@ -30,7 +30,6 @@
 #include "win32/base/indicator_visibility_tracker.h"
 
 #include "absl/time/time.h"
-#include "base/clock.h"
 #include "base/clock_mock.h"
 #include "testing/gunit.h"
 #include "win32/base/keyboard.h"
@@ -44,16 +43,10 @@ constexpr VirtualKey kAKey = VirtualKey::FromVirtualKey('A');
 
 class IndicatorVisibilityTrackerTest : public testing::Test {
  protected:
-  IndicatorVisibilityTrackerTest() : clock_mock_(absl::UnixEpoch()) {
-    Clock::SetClockForUnitTest(&clock_mock_);
-  }
-
-  virtual void TearDown() { Clock::SetClockForUnitTest(nullptr); }
-
-  void Advance(absl::Duration d) { clock_mock_.Advance(d); }
+  void Advance(absl::Duration d) { clock_mock_->Advance(d); }
 
  private:
-  ClockMock clock_mock_;
+  ScopedClockMock clock_mock_{absl::UnixEpoch()};
 };
 
 TEST_F(IndicatorVisibilityTrackerTest, BasicTest) {

@@ -41,7 +41,6 @@
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/time/time.h"
-#include "base/clock.h"
 #include "base/clock_mock.h"
 #include "base/container/tuple.h"
 #include "base/file_util.h"
@@ -150,8 +149,6 @@ class UserSegmentHistoryRewriterTest : public testing::TestWithTempUserProfile {
     }
     CharacterFormManager::GetCharacterFormManager()->ReloadConfig(*config_);
     CharacterFormManager::GetCharacterFormManager()->ClearHistory();
-
-    Clock::SetClockForUnitTest(nullptr);
   }
 
   void TearDown() override {
@@ -481,8 +478,7 @@ TEST_F(UserSegmentHistoryRewriterTest, SequenceTest) {
 
   rewriter->Clear();
 
-  ClockMock clock(absl::UnixEpoch());
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(absl::UnixEpoch());
 
   {
     const ConversionRequest convreq = CreateConversionRequest();
@@ -496,7 +492,7 @@ TEST_F(UserSegmentHistoryRewriterTest, SequenceTest) {
     rewriter->Finish(convreq, segments);  // learn "candidate2"
 
     // Next timestamp of learning should be newer than previous learning.
-    clock.Advance(absl::Seconds(1));
+    clock->Advance(absl::Seconds(1));
 
     InitSegments(&segments, 2);
     segments.mutable_segment(0)->move_candidate(2, 0);
@@ -516,7 +512,7 @@ TEST_F(UserSegmentHistoryRewriterTest, SequenceTest) {
     EXPECT_EQ(segments.segment(1).candidate(0).value, "candidate3");
     rewriter->Finish(convreq, segments);  // learn "candidate3"
 
-    clock.Advance(absl::Seconds(1));
+    clock->Advance(absl::Seconds(1));
 
     InitSegments(&segments, 3);
     segments.mutable_segment(0)->move_candidate(2, 0);
@@ -540,7 +536,7 @@ TEST_F(UserSegmentHistoryRewriterTest, SequenceTest) {
     EXPECT_EQ(segments.segment(2).candidate(0).value, "candidate2");
     rewriter->Finish(convreq, segments);  // learn "candidate2"
 
-    clock.Advance(absl::Seconds(1));
+    clock->Advance(absl::Seconds(1));
 
     InitSegments(&segments, 4);
     segments.mutable_segment(0)->move_candidate(2, 0);
@@ -561,8 +557,6 @@ TEST_F(UserSegmentHistoryRewriterTest, SequenceTest) {
     EXPECT_EQ(segments.segment(3).candidate(0).value, "candidate2");
     // 2 3 0 1 4 ..
   }
-
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(UserSegmentHistoryRewriterTest, DupTest) {
@@ -572,8 +566,7 @@ TEST_F(UserSegmentHistoryRewriterTest, DupTest) {
 
   rewriter->Clear();
 
-  ClockMock clock(absl::UnixEpoch());
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(absl::UnixEpoch());
 
   {
     const ConversionRequest convreq = CreateConversionRequest();
@@ -593,7 +586,7 @@ TEST_F(UserSegmentHistoryRewriterTest, DupTest) {
     segments.mutable_segment(0)->mutable_candidate(0)->attributes |=
         converter::Attribute::RERANKED;
     segments.mutable_segment(0)->set_segment_type(Segment::FIXED_VALUE);
-    clock.Advance(absl::Seconds(1));
+    clock->Advance(absl::Seconds(1));
     rewriter->Finish(convreq, segments);
     InitSegments(&segments, 1);
     rewriter->Rewrite(convreq, &segments);
@@ -605,7 +598,7 @@ TEST_F(UserSegmentHistoryRewriterTest, DupTest) {
     segments.mutable_segment(0)->mutable_candidate(0)->attributes |=
         converter::Attribute::RERANKED;
     segments.mutable_segment(0)->set_segment_type(Segment::FIXED_VALUE);
-    clock.Advance(absl::Seconds(1));
+    clock->Advance(absl::Seconds(1));
     rewriter->Finish(convreq, segments);
     InitSegments(&segments, 1);
     rewriter->Rewrite(convreq, &segments);
@@ -614,8 +607,6 @@ TEST_F(UserSegmentHistoryRewriterTest, DupTest) {
     EXPECT_EQ(segments.segment(0).candidate(1).value, "candidate3");
     EXPECT_EQ(segments.segment(0).candidate(2).value, "candidate4");
   }
-
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(UserSegmentHistoryRewriterTest, LearningType) {
@@ -1740,8 +1731,7 @@ TEST_F(UserSegmentHistoryRewriterTest, Regression2459519) {
 
   rewriter->Clear();
 
-  ClockMock clock(absl::UnixEpoch());
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(absl::UnixEpoch());
 
   const ConversionRequest convreq = CreateConversionRequest();
   InitSegments(&segments, 1);
@@ -1760,7 +1750,7 @@ TEST_F(UserSegmentHistoryRewriterTest, Regression2459519) {
   segments.mutable_segment(0)->mutable_candidate(0)->attributes |=
       converter::Attribute::RERANKED;
   segments.mutable_segment(0)->set_segment_type(Segment::FIXED_VALUE);
-  clock.Advance(absl::Seconds(1));
+  clock->Advance(absl::Seconds(1));
   rewriter->Finish(convreq, segments);
 
   InitSegments(&segments, 1);
@@ -1772,15 +1762,13 @@ TEST_F(UserSegmentHistoryRewriterTest, Regression2459519) {
   segments.mutable_segment(0)->mutable_candidate(0)->attributes |=
       converter::Attribute::RERANKED;
   segments.mutable_segment(0)->set_segment_type(Segment::FIXED_VALUE);
-  clock.Advance(absl::Seconds(1));
+  clock->Advance(absl::Seconds(1));
   rewriter->Finish(convreq, segments);
 
   InitSegments(&segments, 1);
   rewriter->Rewrite(convreq, &segments);
   EXPECT_EQ(segments.segment(0).candidate(0).value, "candidate2");
   EXPECT_EQ(segments.segment(0).candidate(1).value, "candidate0");
-
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(UserSegmentHistoryRewriterTest, Regression2459520) {
@@ -1870,8 +1858,7 @@ TEST_F(UserSegmentHistoryRewriterTest, RandomTest) {
   std::unique_ptr<UserSegmentHistoryRewriter> rewriter(
       CreateUserSegmentHistoryRewriter());
 
-  ClockMock clock(absl::UnixEpoch());
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(absl::UnixEpoch());
 
   rewriter->Clear();
   absl::BitGen gen;
@@ -1889,10 +1876,8 @@ TEST_F(UserSegmentHistoryRewriterTest, RandomTest) {
     InitSegments(&segments, 1);
     rewriter->Rewrite(convreq, &segments);
     EXPECT_EQ(segments.segment(0).candidate(0).value, expected);
-    clock.Advance(absl::Seconds(1));  // update LRU timer
+    clock->Advance(absl::Seconds(1));  // update LRU timer
   }
-
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(UserSegmentHistoryRewriterTest, PromotionWithWidthInvariantKey) {
@@ -2546,13 +2531,12 @@ TEST_F(UserSegmentHistoryRewriterModeTest, MultiCandidateRerank) {
       CreateUserSegmentHistoryRewriter());
   rewriter->Clear();
 
-  ClockMock clock(absl::UnixEpoch());
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(absl::UnixEpoch());
 
   // Learn candidate2 and then candidate3 for the same key. Both have the same
   // score ("S"), so both are promoted within kScoreGap by default.
   Learn(rewriter.get(), 1, 0, 2);
-  clock.Advance(absl::Seconds(1));
+  clock->Advance(absl::Seconds(1));
   Learn(rewriter.get(), 1, 0, 3);
 
   {
@@ -2576,8 +2560,6 @@ TEST_F(UserSegmentHistoryRewriterModeTest, MultiCandidateRerank) {
     EXPECT_EQ(segments.segment(0).candidate(2).value, "candidate1");
     EXPECT_EQ(segments.segment(0).candidate(3).value, "candidate2");
   }
-
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(UserSegmentHistoryRewriterModeTest, MetaCandidateScoring) {

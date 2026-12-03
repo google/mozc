@@ -903,7 +903,6 @@ mozc_cc_test(
     size = "small",
     srcs = ["stopwatch_test.cc"],
     deps = [
-        ":clock",
         ":clock_mock",
         ":stopwatch",
         "//testing:gunit_main",

@@ -69,7 +69,6 @@ mozc_cc_test(
     data = ["//data/test/config:config_test_data"],
     deps = [
         ":config_handler",
-        "//base:clock",
         "//base:clock_mock",
         "//base:file_util",
         "//base:port",

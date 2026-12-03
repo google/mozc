@@ -37,7 +37,6 @@
 #include <vector>
 
 #include "absl/strings/string_view.h"
-#include "base/clock.h"
 #include "base/clock_mock.h"
 #include "base/util.h"
 #include "composer/composer.h"
@@ -141,8 +140,7 @@ struct InvokeCallbackWithUserDictionaryToken {
 class DateRewriterTest : public testing::TestWithTempUserProfile {};
 
 TEST_F(DateRewriterTest, DateRewriteTest) {
-  ClockMock mock_clock(ParseTimeOrDie("2011-04-18T15:06:31Z"));
-  Clock::SetClockForUnitTest(&mock_clock);
+  ScopedClockMock mock_clock(ParseTimeOrDie("2011-04-18T15:06:31Z"));
 
   DateRewriter rewriter;
   Segments segments;
@@ -298,8 +296,6 @@ TEST_F(DateRewriterTest, DateRewriteTest) {
                     ValueAndDescAre("Candidate1", ""),
                 }));
   }
-
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(DateRewriterTest, ADToERA) {
@@ -1133,8 +1129,7 @@ TEST_F(DateRewriterTest, ConsecutiveDigitsInsertPositionWithHistory) {
 }
 
 TEST_F(DateRewriterTest, ExtraDateFormatTest) {
-  ClockMock clock(ParseTimeOrDie("2011-04-18T15:06:31Z"));
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(ParseTimeOrDie("2011-04-18T15:06:31Z"));
 
   MockDictionary dictionary;
   EXPECT_CALL(dictionary,
@@ -1166,12 +1161,10 @@ TEST_F(DateRewriterTest, ExtraDateFormatTest) {
                   ValueAndDescAre("平成23年4月18日", kDesc),
                   ValueAndDescAre("月曜日", kDesc),
               }));
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(DateRewriterTest, ExtraDateFormatTest2) {
-  ClockMock clock(ParseTimeOrDie("2011-04-18T15:06:31Z"));
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(ParseTimeOrDie("2011-04-18T15:06:31Z"));
 
   MockDictionary dictionary;
   // {HOUR} and {MINUTE} are also available for the date format.
@@ -1205,12 +1198,10 @@ TEST_F(DateRewriterTest, ExtraDateFormatTest2) {
                   ValueAndDescAre("平成23年4月18日", kDesc),
                   ValueAndDescAre("月曜日", kDesc),
               }));
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(DateRewriterTest, ExtraTimeFormatTest) {
-  ClockMock clock(ParseTimeOrDie("2011-04-18T15:06:31Z"));
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(ParseTimeOrDie("2011-04-18T15:06:31Z"));
 
   MockDictionary dictionary;
   EXPECT_CALL(dictionary,
@@ -1238,12 +1229,10 @@ TEST_F(DateRewriterTest, ExtraTimeFormatTest) {
                   ValueAndDescAre("15_06", kDesc),  // Custom format
                   ValueAndDescAre("2011/04/18 15:06", kDesc),
               }));
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(DateRewriterTest, ExtraTimeFormatTest2) {
-  ClockMock clock(ParseTimeOrDie("2011-04-18T15:06:31Z"));
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(ParseTimeOrDie("2011-04-18T15:06:31Z"));
 
   MockDictionary dictionary;
   // kExtraDateFormatKey (i.e. DATE_FORMAT) is not used for time format.
@@ -1272,12 +1261,10 @@ TEST_F(DateRewriterTest, ExtraTimeFormatTest2) {
                   ValueAndDescAre("2011_04_18_15_06", kDesc),  // Custom format
                   ValueAndDescAre("2011/04/18 15:06", kDesc),
               }));
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 TEST_F(DateRewriterTest, ExtraFormatSyntaxTest) {
-  ClockMock clock(ParseTimeOrDie("2011-04-18T15:06:31Z"));
-  Clock::SetClockForUnitTest(&clock);
+  ScopedClockMock clock(ParseTimeOrDie("2011-04-18T15:06:31Z"));
 
   auto syntax_test = [](const absl::string_view input,
                         const absl::string_view output) {
@@ -1312,7 +1299,6 @@ TEST_F(DateRewriterTest, ExtraFormatSyntaxTest) {
   // If the format is empty, it is ignored.
   // "2011/04/18" is the default first conversion.
   syntax_test("", "2011/04/18");
-  Clock::SetClockForUnitTest(nullptr);
 }
 
 struct RewriteAdSegment {
