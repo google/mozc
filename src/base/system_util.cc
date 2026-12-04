@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <utility>
 
 #include "absl/base/no_destructor.h"
 #include "absl/log/check.h"
@@ -134,6 +135,7 @@ class UserProfileDirectoryImpl final {
 
   std::string GetDir();
   void SetDir(const std::string& dir);
+  std::string ExchangeDir(absl::string_view dir);
 
  private:
   friend class absl::NoDestructor<UserProfileDirectoryImpl>;
@@ -168,6 +170,11 @@ std::string UserProfileDirectoryImpl::GetDir() {
 void UserProfileDirectoryImpl::SetDir(const std::string& dir) {
   absl::MutexLock l(mutex_);
   dir_ = dir;
+}
+
+std::string UserProfileDirectoryImpl::ExchangeDir(absl::string_view dir) {
+  absl::MutexLock l(mutex_);
+  return std::exchange(dir_, std::string(dir));
 }
 
 std::string UserProfileDirectoryImpl::GetUserProfileDirectory() const {
@@ -277,6 +284,11 @@ std::string SystemUtil::GetLoggingDirectory() {
 
 void SystemUtil::SetUserProfileDirectory(const std::string& path) {
   UserProfileDirectoryImpl::GetInstance()->SetDir(path);
+}
+
+std::string SystemUtil::ExchangeUserProfileDirectoryForTesting(
+    absl::string_view path) {
+  return UserProfileDirectoryImpl::GetInstance()->ExchangeDir(path);
 }
 
 #ifdef _WIN32

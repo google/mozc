@@ -411,8 +411,6 @@ mozc_cc_test(
     tags = ["manual"],
     deps = [
         ":engine",
-        "//base:system_util",
-        "//base/file:temp_dir",
         "//data_manager",
         "//data_manager/oss:oss_data_manager",
         "//data_manager/testing:mock_data_manager",

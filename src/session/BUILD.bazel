@@ -576,8 +576,6 @@ mozc_cc_test(
     deps = [
         ":random_keyevents_generator",
         ":session_handler_tool",
-        "//base:system_util",
-        "//base/file:temp_dir",
         "//config:config_handler",
         "//engine",
         "//engine:oss_engine_factory",

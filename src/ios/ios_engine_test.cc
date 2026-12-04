@@ -33,9 +33,7 @@
 #include <string>
 
 #include "base/config_file_stream.h"
-#include "base/file/temp_dir.h"
 #include "base/file_stream.h"
-#include "base/system_util.h"
 #include "client/character_renderability.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -48,8 +46,7 @@ namespace ios {
 namespace {
 
 TEST(IosEngineTest, ImportUserDictionary) {
-  TempDirectory temp_dir = testing::MakeTempDirectoryOrDie();
-  SystemUtil::SetUserProfileDirectory(temp_dir.path());
+  const testing::ScopedTempUserProfile temp_profile;
 
   const std::string data_file_path = testing::GetSourceFileOrDie(
       {"data_manager", "testing", "mock_mozc.data"});

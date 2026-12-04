@@ -69,8 +69,6 @@ mozc_cc_test(
         ":ios_engine",
         "//base:config_file_stream",
         "//base:file_stream",
-        "//base:system_util",
-        "//base/file:temp_dir",
         "//client:character_renderability",
         "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",

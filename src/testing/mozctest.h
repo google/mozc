@@ -84,6 +84,23 @@ TempDirectory MakeTempDirectoryOrDie();
 // Creates and returns a new unique TempFile in TempDirectory::Default().
 TempFile MakeTempFileOrDie();
 
+// Sets the user profile directory to a unique temporary directory during its
+// lifetime, and restores the previous setting when destroyed.
+class ScopedTempUserProfile {
+ public:
+  ScopedTempUserProfile();
+  ScopedTempUserProfile(const ScopedTempUserProfile&) = delete;
+  ScopedTempUserProfile& operator=(const ScopedTempUserProfile&) = delete;
+  ~ScopedTempUserProfile();
+
+  const std::string& path() const { return temp_dir_.path(); }
+  void set_keep(bool keep) { temp_dir_.set_keep(keep); }
+
+ private:
+  TempDirectory temp_dir_;
+  std::string original_dir_;
+};
+
 // A test base fixture class for tests that use the user profile directory.
 // During the construction, it sets the user profile directory to a unique
 // temporary directory. The temporary directory will be deleted as the end of
@@ -92,11 +109,11 @@ TempFile MakeTempFileOrDie();
 // ::testing::Test.
 class TestWithTempUserProfile : public ::testing::Test {
  protected:
-  TestWithTempUserProfile();
+  TestWithTempUserProfile() = default;
   ~TestWithTempUserProfile() override;
 
  private:
-  TempDirectory temp_dir_;
+  ScopedTempUserProfile temp_user_profile_;
 };
 
 }  // namespace testing

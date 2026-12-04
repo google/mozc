@@ -68,6 +68,12 @@ class SystemUtil {
   // build but available from those tests.
   static void SetUserProfileDirectory(const std::string& path);
 
+  // Atomically replaces the cached user profile directory and returns the
+  // previous override (or empty string if unset), without initializing the
+  // default user profile directory on disk.
+  static std::string ExchangeUserProfileDirectoryForTesting(
+      absl::string_view path);
+
   // return the directory name where the mozc server exist.
   static std::string GetServerDirectory();
 

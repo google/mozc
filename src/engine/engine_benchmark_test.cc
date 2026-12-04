@@ -52,8 +52,6 @@
 
 #include "absl/log/check.h"
 #include "absl/status/statusor.h"
-#include "base/file/temp_dir.h"
-#include "base/system_util.h"
 #include "data_manager/data_manager.h"
 #include "data_manager/oss/oss_data_manager.h"
 #include "data_manager/testing/mock_data_manager.h"
@@ -68,8 +66,7 @@ namespace engine {
 using ::testing::Return;
 
 void BM_InitEngineWithMockData(benchmark::State& state) {
-  TempDirectory tempdir = testing::MakeTempDirectoryOrDie();
-  SystemUtil::SetUserProfileDirectory(tempdir.path());
+  const testing::ScopedTempUserProfile temp_profile;
 
   for (auto s : state) {
     {
@@ -88,8 +85,7 @@ void BM_InitEngineWithMockData(benchmark::State& state) {
 BENCHMARK(BM_InitEngineWithMockData);
 
 void BM_InitOssDataManager(benchmark::State& state) {
-  TempDirectory tempdir = testing::MakeTempDirectoryOrDie();
-  SystemUtil::SetUserProfileDirectory(tempdir.path());
+  const testing::ScopedTempUserProfile temp_profile;
 
   for (auto s : state) {
     {
@@ -104,8 +100,7 @@ void BM_InitOssDataManager(benchmark::State& state) {
 BENCHMARK(BM_InitOssDataManager);
 
 void BM_InitEngineWithOssData(benchmark::State& state) {
-  TempDirectory tempdir = testing::MakeTempDirectoryOrDie();
-  SystemUtil::SetUserProfileDirectory(tempdir.path());
+  const testing::ScopedTempUserProfile temp_profile;
 
   for (auto s : state) {
     {
@@ -122,8 +117,7 @@ void BM_InitEngineWithOssData(benchmark::State& state) {
 BENCHMARK(BM_InitEngineWithOssData);
 
 void BM_InitDataManagerWithOssFile(benchmark::State& state) {
-  TempDirectory tempdir = testing::MakeTempDirectoryOrDie();
-  SystemUtil::SetUserProfileDirectory(tempdir.path());
+  const testing::ScopedTempUserProfile temp_profile;
 
   const std::string data_path =
       testing::GetSourceFileOrDie({"data_manager", "oss", "mozc.data"});
@@ -143,8 +137,7 @@ void BM_InitDataManagerWithOssFile(benchmark::State& state) {
 BENCHMARK(BM_InitDataManagerWithOssFile);
 
 void BM_InitEngineWithOssFile(benchmark::State& state) {
-  TempDirectory tempdir = testing::MakeTempDirectoryOrDie();
-  SystemUtil::SetUserProfileDirectory(tempdir.path());
+  const testing::ScopedTempUserProfile temp_profile;
 
   const std::string data_path =
       testing::GetSourceFileOrDie({"data_manager", "oss", "mozc.data"});
@@ -167,8 +160,7 @@ void BM_InitEngineWithOssFile(benchmark::State& state) {
 BENCHMARK(BM_InitEngineWithOssFile);
 
 void BM_InitEngineOnly(benchmark::State& state) {
-  TempDirectory tempdir = testing::MakeTempDirectoryOrDie();
-  SystemUtil::SetUserProfileDirectory(tempdir.path());
+  const testing::ScopedTempUserProfile temp_profile;
 
   const std::string data_path =
       testing::GetSourceFileOrDie({"data_manager", "oss", "mozc.data"});

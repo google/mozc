@@ -134,16 +134,20 @@ TempFile MakeTempFileOrDie() {
   return *std::move(result);
 }
 
-TestWithTempUserProfile::TestWithTempUserProfile()
-    : temp_dir_(MakeTempDirectoryOrDie()) {
-  SystemUtil::SetUserProfileDirectory(temp_dir_.path());
+ScopedTempUserProfile::ScopedTempUserProfile()
+    : temp_dir_(MakeTempDirectoryOrDie()),
+      original_dir_(SystemUtil::ExchangeUserProfileDirectoryForTesting(
+          temp_dir_.path())) {}
+
+ScopedTempUserProfile::~ScopedTempUserProfile() {
+  SystemUtil::ExchangeUserProfileDirectoryForTesting(original_dir_);
 }
 
 TestWithTempUserProfile::~TestWithTempUserProfile() {
   if (HasFailure()) {
     LOG(INFO) << "Test failed. The temp profile directory will not be deleted: "
-              << temp_dir_.path();
-    temp_dir_.set_keep(true);
+              << temp_user_profile_.path();
+    temp_user_profile_.set_keep(true);
   }
 }
 

@@ -33,6 +33,7 @@
 #include <string>
 
 #include "base/file/temp_dir.h"
+#include "base/file_util.h"
 #include "base/system_util.h"
 #include "testing/gmock.h"
 #include "testing/gunit.h"
@@ -63,6 +64,26 @@ TEST(MozcTestTest, MakeTempDirectoryOrDie) {
 TEST(MozcTestTest, MakeTempFileOrDie) {
   TempFile temp_file = MakeTempFileOrDie();
   EXPECT_THAT(temp_file.path(), Not(IsEmpty()));
+}
+
+TEST(MozcTestTest, ScopedTempUserProfile) {
+  ScopedTempUserProfile outer;
+  EXPECT_THAT(outer.path(), Not(IsEmpty()));
+  EXPECT_TRUE(FileUtil::DirectoryExists(outer.path()).ok());
+  EXPECT_EQ(SystemUtil::GetUserProfileDirectory(), outer.path());
+
+  std::string inner_path;
+  {
+    ScopedTempUserProfile inner;
+    inner_path = inner.path();
+    EXPECT_THAT(inner_path, Not(IsEmpty()));
+    EXPECT_NE(inner_path, outer.path());
+    EXPECT_TRUE(FileUtil::DirectoryExists(inner_path).ok());
+    EXPECT_EQ(SystemUtil::GetUserProfileDirectory(), inner_path);
+  }
+
+  EXPECT_EQ(SystemUtil::GetUserProfileDirectory(), outer.path());
+  EXPECT_FALSE(FileUtil::DirectoryExists(inner_path).ok());
 }
 
 class TestWithTempUserProfileTest : public TestWithTempUserProfile {};
