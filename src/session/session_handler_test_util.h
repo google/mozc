@@ -34,6 +34,7 @@
 
 #include <cstdint>
 
+#include "absl/flags/reflection.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "session/session_handler.h"
@@ -68,13 +69,8 @@ class SessionHandlerTestBase : public ::mozc::testing::TestWithTempUserProfile {
   virtual void ClearState();
 
  private:
+  absl::FlagSaver flag_saver_;
   config::Config config_backup_;
-  int32_t flags_max_session_size_backup_;
-  int32_t flags_create_session_min_interval_backup_;
-  int32_t flags_watch_dog_interval_backup_;
-  int32_t flags_last_command_timeout_backup_;
-  int32_t flags_last_create_session_timeout_backup_;
-  bool flags_restricted_backup_;
 };
 
 }  // namespace testing

@@ -144,6 +144,7 @@ mozc_cc_test(
         "//testing:gunit_main",
         "//testing:mozctest",
         "@com_google_absl//absl/flags:flag",
+        "@com_google_absl//absl/flags:reflection",
         "@com_google_absl//absl/log:check",
     ],
 )
@@ -211,7 +212,7 @@ mozc_cc_library(
         "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",
         "//testing:mozctest",
-        "@com_google_absl//absl/flags:flag",
+        "@com_google_absl//absl/flags:reflection",
     ],
 )
 
@@ -551,10 +552,7 @@ mozc_cc_test(
         "//request:request_test_util",
         "//testing:gunit_main",
         "//testing:mozctest",
-        "@com_google_absl//absl/base:no_destructor",
-        "@com_google_absl//absl/container:flat_hash_map",
         "@com_google_absl//absl/flags:flag",
-        "@com_google_absl//absl/flags:reflection",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/status",
         "@com_google_absl//absl/status:statusor",
@@ -589,6 +587,7 @@ mozc_cc_test(
         "//testing:gunit_main",
         "//testing:mozctest",
         "@com_google_absl//absl/flags:flag",
+        "@com_google_absl//absl/flags:reflection",
         "@com_google_absl//absl/log:check",
         "@com_google_absl//absl/status:statusor",
     ],

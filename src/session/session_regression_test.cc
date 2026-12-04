@@ -38,6 +38,7 @@
 
 #include "absl/flags/declare.h"
 #include "absl/flags/flag.h"
+#include "absl/flags/reflection.h"
 #include "absl/log/check.h"
 #include "base/port.h"
 #include "composer/key_parser.h"
@@ -87,7 +88,6 @@ void InitSessionToPrecomposition(session::Session* session) {
 class SessionRegressionTest : public testing::TestWithTempUserProfile {
  protected:
   void SetUp() override {
-    orig_use_history_rewriter_ = absl::GetFlag(FLAGS_use_history_rewriter);
     absl::SetFlag(&FLAGS_use_history_rewriter, true);
 
     // Note: engine must be created after setting all the flags, as it
@@ -110,8 +110,6 @@ class SessionRegressionTest : public testing::TestWithTempUserProfile {
     config::Config config;
     config::ConfigHandler::GetDefaultConfig(&config);
     config::ConfigHandler::SetConfig(config);
-
-    absl::SetFlag(&FLAGS_use_history_rewriter, orig_use_history_rewriter_);
   }
 
   bool SendKey(const std::string& key, commands::Command* command) {
@@ -166,7 +164,7 @@ class SessionRegressionTest : public testing::TestWithTempUserProfile {
   }
 
   const testing::MockDataManager data_manager_;
-  bool orig_use_history_rewriter_;
+  absl::FlagSaver flag_saver_;
   std::unique_ptr<SessionHandler> handler_;
   std::unique_ptr<session::Session> session_;
   config::Config config_;

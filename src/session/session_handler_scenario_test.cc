@@ -35,7 +35,6 @@
 
 #include "absl/flags/declare.h"
 #include "absl/flags/flag.h"
-#include "absl/flags/reflection.h"
 #include "absl/log/log.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
@@ -65,7 +64,6 @@ using ::testing::WithParamInterface;
 class SessionHandlerScenarioTestBase : public SessionHandlerTestBase {
  protected:
   void SetUp() override {
-    flagsaver_ = std::make_unique<absl::FlagSaver>();
     // Make sure to include history rewriter for testing.
     absl::SetFlag(&FLAGS_use_history_rewriter, true);
     // Note that singleton Config instance is backed up and restored
@@ -80,11 +78,9 @@ class SessionHandlerScenarioTestBase : public SessionHandlerTestBase {
   void TearDown() override {
     handler_.reset();
     SessionHandlerTestBase::TearDown();
-    flagsaver_.reset(nullptr);
   }
 
   std::unique_ptr<SessionHandlerInterpreter> handler_;
-  std::unique_ptr<absl::FlagSaver> flagsaver_;
 };
 
 class SessionHandlerScenarioTest : public SessionHandlerScenarioTestBase,

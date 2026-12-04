@@ -49,6 +49,7 @@
 
 #include "absl/flags/declare.h"
 #include "absl/flags/flag.h"
+#include "absl/flags/reflection.h"
 #include "absl/log/check.h"
 #include "absl/status/statusor.h"
 #include "base/file/temp_dir.h"
@@ -88,20 +89,16 @@ class Fixture {
  private:
   void SetUp() {
     SystemUtil::SetUserProfileDirectory(temp_profile_dir_.path());
-    use_history_rewriter_flag_backup_ =
-        absl::GetFlag(FLAGS_use_history_rewriter);
     absl::SetFlag(&FLAGS_use_history_rewriter, true);
     config_backup_ = ConfigHandler::GetSharedConfig();
   }
 
   void TearDown() {
     ConfigHandler::SetConfig(*config_backup_);
-    absl::SetFlag(&FLAGS_use_history_rewriter,
-                  use_history_rewriter_flag_backup_);
   }
 
   TempDirectory temp_profile_dir_;
-  bool use_history_rewriter_flag_backup_;
+  absl::FlagSaver flag_saver_;
   std::shared_ptr<const Config> config_backup_;
 };
 

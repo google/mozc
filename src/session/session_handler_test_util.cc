@@ -31,8 +31,6 @@
 
 #include <cstdint>
 
-#include "absl/flags/declare.h"
-#include "absl/flags/flag.h"
 #include "base/config_file_stream.h"
 #include "base/file_util.h"
 #include "config/character_form_manager.h"
@@ -40,13 +38,6 @@
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "session/session_handler.h"
-
-ABSL_DECLARE_FLAG(int32_t, max_session_size);
-ABSL_DECLARE_FLAG(int32_t, create_session_min_interval);
-ABSL_DECLARE_FLAG(int32_t, watch_dog_interval);
-ABSL_DECLARE_FLAG(int32_t, last_command_timeout);
-ABSL_DECLARE_FLAG(int32_t, last_create_session_timeout);
-ABSL_DECLARE_FLAG(bool, restricted);
 
 namespace mozc {
 namespace session {
@@ -100,16 +91,6 @@ bool IsGoodSession(SessionHandler* handler, uint64_t id) {
 }
 
 void SessionHandlerTestBase::SetUp() {
-  flags_max_session_size_backup_ = absl::GetFlag(FLAGS_max_session_size);
-  flags_create_session_min_interval_backup_ =
-      absl::GetFlag(FLAGS_create_session_min_interval);
-  flags_watch_dog_interval_backup_ = absl::GetFlag(FLAGS_watch_dog_interval);
-  flags_last_command_timeout_backup_ =
-      absl::GetFlag(FLAGS_last_command_timeout);
-  flags_last_create_session_timeout_backup_ =
-      absl::GetFlag(FLAGS_last_create_session_timeout);
-  flags_restricted_backup_ = absl::GetFlag(FLAGS_restricted);
-
   config_backup_ = ConfigHandler::GetCopiedConfig();
   ClearState();
 }
@@ -117,16 +98,6 @@ void SessionHandlerTestBase::SetUp() {
 void SessionHandlerTestBase::TearDown() {
   ClearState();
   ConfigHandler::SetConfig(config_backup_);
-
-  absl::SetFlag(&FLAGS_max_session_size, flags_max_session_size_backup_);
-  absl::SetFlag(&FLAGS_create_session_min_interval,
-                flags_create_session_min_interval_backup_);
-  absl::SetFlag(&FLAGS_watch_dog_interval, flags_watch_dog_interval_backup_);
-  absl::SetFlag(&FLAGS_last_command_timeout,
-                flags_last_command_timeout_backup_);
-  absl::SetFlag(&FLAGS_last_create_session_timeout,
-                flags_last_create_session_timeout_backup_);
-  absl::SetFlag(&FLAGS_restricted, flags_restricted_backup_);
 }
 
 void SessionHandlerTestBase::ClearState() {
