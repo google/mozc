@@ -30,7 +30,7 @@
 """Stub build rules."""
 
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
-load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
+load("@rules_python//python:defs.bzl", "py_test")
 
 def android_cc_test(name, cc_test_name, **kwargs):
     # 'foo_test' and 'foo_test_android' are identical for OSS yet.
@@ -58,15 +58,6 @@ def jspb_proto_library(**kwargs):
 
 def py2and3_test(**kwargs):
     py_test(**kwargs)
-    pass
-
-def pytype_strict_library(**kwargs):
-    py_library(**kwargs)
-    pass
-
-def pytype_strict_binary(test_lib = True, **kwargs):
-    _ignore = test_lib  # @unused
-    py_binary(**kwargs)
     pass
 
 def register_extension_info(**kwargs):

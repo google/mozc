@@ -584,11 +584,7 @@ register_extension_info(
 
 def mozc_py_library(name, srcs, srcs_version = "PY3", **kwargs):
     """py_library wrapper generating import-modified python scripts for iOS."""
-    if "pytype_deps" in kwargs:
-        kwargs["pyi_deps"] = kwargs.pop("pytype_deps")
-    if "pytype_srcs" in kwargs:
-        kwargs["pyi_srcs"] = kwargs.pop("pytype_srcs")
-    kwargs.setdefault("type_checking", True)
+
     py_library(
         name = name,
         srcs = srcs,
@@ -607,17 +603,13 @@ def mozc_py_binary(name, srcs, python_version = "PY3", srcs_version = "PY3", tes
     To use this rule, corresponding mozc_py_library needs to be defined to
     generate iOS sources.
     """
-    if "pytype_deps" in kwargs:
-        kwargs["pyi_deps"] = kwargs.pop("pytype_deps")
-    if "pytype_srcs" in kwargs:
-        kwargs["pyi_srcs"] = kwargs.pop("pytype_srcs")
-    kwargs.setdefault("type_checking", True)
+
+    _ignore = test_lib  # @unused
     py_binary(
         name = name,
         srcs = srcs,
         python_version = python_version,
         srcs_version = srcs_version,
-        test_library = test_lib,
         # This main specifier is required because, without it, py_binary expects
         # that the file name of source containing main() is name.py.
         main = srcs[0],
