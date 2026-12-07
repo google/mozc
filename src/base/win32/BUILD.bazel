@@ -134,8 +134,11 @@ mozc_cc_test(
     tags = MOZC_TAGS.WIN_ONLY,
     target_compatible_with = ["@platforms//os:windows"],
     deps = [
+        ":wide_char",
         ":win_sandbox",
+        "//base/file:temp_dir",
         "//testing:gunit_main",
+        "//testing:mozctest",
         "@com_google_absl//absl/types:span",
         "@com_microsoft_wil//:wil",
     ],
