@@ -71,6 +71,7 @@ mozc_win32_cc_prod_binary(
         "//win32/base:tsf_registrar",
         "//win32/base:uninstall_helper",
         "//win32/cache_service:cache_service_manager",
+        "@com_google_absl//absl/log",
         "@com_google_absl//absl/strings",
     ],
 )
