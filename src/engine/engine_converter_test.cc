@@ -1687,8 +1687,9 @@ TEST_F(EngineConverterTest, CommitConvertedBracketPairText) {
 }
 
 TEST_F(EngineConverterTest, CommitPreedit) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
+                       MockDataEngineFactory::Create());
+  EngineConverter converter(engine->GetConverter(), request_, config_);
 
   std::vector<int> expected_indices;
   EXPECT_SELECTED_CANDIDATE_INDICES_EQ(converter, expected_indices);
@@ -1720,8 +1721,9 @@ TEST_F(EngineConverterTest, CommitPreedit) {
 }
 
 TEST_F(EngineConverterTest, CommitPreeditBracketPairText) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
+                       MockDataEngineFactory::Create());
+  EngineConverter converter(engine->GetConverter(), request_, config_);
 
   std::vector<int> expected_indices;
   EXPECT_SELECTED_CANDIDATE_INDICES_EQ(converter, expected_indices);
@@ -2461,8 +2463,9 @@ TEST_F(EngineConverterTest, SuppressSuggestionOnPasswordField) {
 }
 
 TEST_F(EngineConverterTest, AppendCandidateList) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
+                       MockDataEngineFactory::Create());
+  EngineConverter converter(engine->GetConverter(), request_, config_);
   SetState(EngineConverterInterface::CONVERSION, &converter);
   converter.set_use_cascading_window(true);
   Segments segments;
@@ -2528,8 +2531,9 @@ TEST_F(EngineConverterTest, AppendCandidateList) {
 }
 
 TEST_F(EngineConverterTest, AppendCandidateListForRequestTypes) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
+                       MockDataEngineFactory::Create());
+  EngineConverter converter(engine->GetConverter(), request_, config_);
   SetState(EngineConverterInterface::SUGGESTION, &converter);
   Segments segments;
 
@@ -3322,8 +3326,9 @@ TEST_F(EngineConverterTest, DeleteCandidateFromHistory) {
 }
 
 TEST_F(EngineConverterTest, CommitHead) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
+                       MockDataEngineFactory::Create());
+  EngineConverter converter(engine->GetConverter(), request_, config_);
   composer_->InsertCharacterPreedit(kChars_Aiueo);
 
   size_t committed_size;
@@ -3857,8 +3862,9 @@ TEST_F(EngineConverterTest, ReconstructHistoryByPrecedingText) {
 TEST_F(EngineConverterTest, CandidatePageSize) {
   constexpr size_t kPageSize = 3;
   request_->set_candidate_page_size(kPageSize);
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
+                       MockDataEngineFactory::Create());
+  EngineConverter converter(engine->GetConverter(), request_, config_);
   EXPECT_EQ(GetCandidateList(converter).page_size(), kPageSize);
 }
 
