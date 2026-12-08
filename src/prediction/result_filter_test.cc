@@ -54,6 +54,16 @@ TEST(ResultFilterTest, GetMissSpelledPosition) {
   EXPECT_EQ(GetMissSpelledPosition("おーすとりらあ", "オーストラリア"), 4);
   EXPECT_EQ(GetMissSpelledPosition("おーすとりあ", "おーすとらりあ"), 4);
   EXPECT_EQ(GetMissSpelledPosition("じきそうしょう", "時期尚早"), 7);
+  EXPECT_EQ(GetMissSpelledPosition("ざびっく", "ザ・ビッグ"), 3);
+  EXPECT_EQ(GetMissSpelledPosition("ざびっぐ", "ザ・ビッグ"), 4);
+  EXPECT_EQ(GetMissSpelledPosition("ざ・びっく", "ザ・ビッグ"), 4);
+  EXPECT_EQ(GetMissSpelledPosition("どんきーほーて", "ドン・キホーテ"), 3);
+  EXPECT_EQ(GetMissSpelledPosition("びっくさんだーまうんてん",
+                                   "ビッグサンダー・マウンテン"),
+            2);
+  EXPECT_EQ(GetMissSpelledPosition("くりすぴーくりーむどーなっつ",
+                                   "クリスピー・クリーム・ドーナツ"),
+            12);
 }
 
 TEST(ResultFilterTest, RemoveRedundantResultsTest) {

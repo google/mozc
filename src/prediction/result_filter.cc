@@ -39,7 +39,9 @@
 
 #include "absl/container/flat_hash_set.h"
 #include "absl/log/check.h"
+#include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
+#include "absl/strings/str_replace.h"
 #include "absl/strings/string_view.h"
 #include "base/strings/japanese.h"
 #include "base/strings/unicode.h"
@@ -250,10 +252,15 @@ uint32_t ResultFilter::SelectSuggestionFilterStrategies(
 
 size_t GetMissSpelledPosition(const absl::string_view key,
                               const absl::string_view value) {
-  const std::string hiragana_value = japanese::KatakanaToHiragana(value);
+  std::string hiragana_value = japanese::KatakanaToHiragana(value);
   // value is mixed type. return true if key == request_key.
   if (Util::GetScriptType(hiragana_value) != Util::HIRAGANA) {
     return Util::CharsLen(key);
+  }
+  // Ignore middle dots in `value` when `key` has no middle dot so that
+  // dotless keys report the actual typo position rather than the middle dot.
+  if (!absl::StrContains(key, "・")) {
+    absl::StrReplaceAll({{"・", ""}}, &hiragana_value);
   }
 
   // Find the first position of character where miss spell occurs.
