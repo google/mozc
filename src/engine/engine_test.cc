@@ -59,18 +59,14 @@ class SupplementalModelForTesting : public engine::SupplementalModelInterface {
     return true;
   }
 
-  void ClearOldModels() override { ++clear_old_models_count_; }
-
   void ClearCache() override { ++clear_cache_count_; }
 
   int load_async_count() const { return load_async_count_; }
-  int clear_old_models_count() const { return clear_old_models_count_; }
   int clear_cache_count() const { return clear_cache_count_; }
   const EngineReloadRequest& last_request() const { return last_request_; }
 
  private:
   int load_async_count_ = 0;
-  int clear_old_models_count_ = 0;
   int clear_cache_count_ = 0;
   EngineReloadRequest last_request_;
 };
@@ -209,7 +205,6 @@ TEST_F(EngineTest, SupplementalModelReloadTest) {
   // Requests sent while converter_ is nullptr are deferred, keeping the latest.
   EXPECT_TRUE(engine_->SendSupplementalModelReloadRequest(mock_request_));
   EXPECT_TRUE(engine_->SendSupplementalModelReloadRequest(oss_request_));
-  engine_->ClearOldSupplementalModels();
 
   auto supplemental_model = std::make_unique<SupplementalModelForTesting>();
   const SupplementalModelForTesting* supplemental_model_ptr =
@@ -231,8 +226,6 @@ TEST_F(EngineTest, SupplementalModelReloadTest) {
   EXPECT_EQ(supplemental_model_ptr->load_async_count(), 2);
   EXPECT_EQ(supplemental_model_ptr->last_request().file_path(),
             mock_request_.file_path());
-  engine_->ClearOldSupplementalModels();
-  EXPECT_EQ(supplemental_model_ptr->clear_old_models_count(), 1);
   EXPECT_EQ(supplemental_model_ptr->clear_cache_count(), 0);
   EXPECT_TRUE(engine_->Sync());
   EXPECT_EQ(supplemental_model_ptr->clear_cache_count(), 1);

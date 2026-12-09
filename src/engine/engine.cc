@@ -188,10 +188,4 @@ bool Engine::SendSupplementalModelReloadRequest(
   return true;
 }
 
-void Engine::ClearOldSupplementalModels() {
-  if (converter_) {
-    converter_->modules().GetSupplementalModel().ClearOldModels();
-  }
-}
-
 }  // namespace mozc
