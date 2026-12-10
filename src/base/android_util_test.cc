@@ -30,9 +30,13 @@
 #include "base/android_util.h"
 
 #include <cstddef>
+#include <sstream>
 #include <string>
+#include <vector>
 
 #include "base/port.h"
+#include "base/thread.h"
+#include "testing/gmock.h"
 #include "testing/gunit.h"
 #include "testing/test_peer.h"
 
@@ -40,6 +44,7 @@ namespace mozc {
 
 class AndroidUtilTestPeer : public testing::TestPeer<AndroidUtil> {
  public:
+  PEER_STATIC_METHOD(LoadProperties);
   PEER_STATIC_METHOD(ParseLine);
 };
 
@@ -109,6 +114,45 @@ TEST(AndroidUtilTest, ParseLine_invalid) {
     const char* testcase = testcases[i];
     SCOPED_TRACE(testcase);
     EXPECT_FALSE(AndroidUtilTestPeer::ParseLine(testcase, lhs, rhs));
+  }
+}
+
+TEST(AndroidUtilTest, LoadProperties) {
+  std::istringstream iss(
+      "# comment\n"
+      "\n"
+      "invalid_line\n"
+      "ro.product.model=Pixel\r\n"
+      "  ro.build.version.release=15\n"
+      "ro.product.model=DuplicateIgnored\n"
+      "key.with.eq=a=b=c\n");
+  EXPECT_THAT(AndroidUtilTestPeer::LoadProperties(iss),
+              ::testing::UnorderedElementsAre(
+                  ::testing::Pair("ro.product.model", "Pixel"),
+                  ::testing::Pair("ro.build.version.release", "15"),
+                  ::testing::Pair("key.with.eq", "a=b=c")));
+}
+
+TEST(AndroidUtilTest, LoadPropertiesEmptyStream) {
+  std::istringstream iss("");
+  EXPECT_THAT(AndroidUtilTestPeer::LoadProperties(iss), ::testing::IsEmpty());
+}
+
+TEST(AndroidUtilTest, GetSystemPropertyConcurrent) {
+  constexpr int kNumThreads = 8;
+  std::vector<Thread> threads;
+  threads.reserve(kNumThreads);
+  for (int i = 0; i < kNumThreads; ++i) {
+    threads.emplace_back([i] {
+      const std::string fallback = (i % 2 == 0) ? "FAIL" : "FAIL2";
+      for (int j = 0; j < 100; ++j) {
+        EXPECT_EQ(AndroidUtil::GetSystemProperty("INVALID_KEY", fallback),
+                  fallback);
+      }
+    });
+  }
+  for (Thread& thread : threads) {
+    thread.Join();
   }
 }
 

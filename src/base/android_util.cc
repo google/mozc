@@ -31,19 +31,17 @@
 
 #include <cstddef>
 #include <fstream>
-#include <optional>
+#include <istream>
 #include <string>
+#include <utility>
 
-#include "absl/base/const_init.h"
 #include "absl/base/no_destructor.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/strings/ascii.h"
 #include "absl/strings/string_view.h"
-#include "absl/synchronization/mutex.h"
 
 namespace {
 constexpr char kBuildPropPath[] = "/system/build.prop";
-constinit absl::Mutex sys_prop_mutex(absl::kConstInit);
 }  // namespace
 
 namespace mozc {
@@ -51,36 +49,34 @@ namespace mozc {
 // static
 std::string AndroidUtil::GetSystemProperty(absl::string_view key,
                                            absl::string_view default_value) {
-  static absl::NoDestructor<
-      absl::flat_hash_map<std::string, std::optional<std::string>>>
-      property_cache;
-  absl::MutexLock lock(sys_prop_mutex);
-  auto [it, inserted] = property_cache->try_emplace(key);
-  if (inserted) {
-    it->second = GetPropertyFromFile(key);
+  static const absl::NoDestructor<absl::flat_hash_map<std::string, std::string>>
+      properties([] {
+        std::ifstream ifs(kBuildPropPath);
+        if (!ifs) {
+          return absl::flat_hash_map<std::string, std::string>();
+        }
+        return AndroidUtil::LoadProperties(ifs);
+      }());
+  if (const auto it = properties->find(key); it != properties->end()) {
+    return it->second;
   }
-  return it->second.has_value() ? *it->second : std::string(default_value);
+  return std::string(default_value);
 }
 
 // static
-std::optional<std::string> AndroidUtil::GetPropertyFromFile(
-    absl::string_view key) {
-  std::ifstream ifs(kBuildPropPath);
-  if (!ifs) {
-    return std::nullopt;
-  }
+absl::flat_hash_map<std::string, std::string> AndroidUtil::LoadProperties(
+    std::istream& is) {
+  absl::flat_hash_map<std::string, std::string> properties;
   std::string line;
   std::string lhs;
   std::string rhs;
-  while (std::getline(ifs, line)) {
+  while (std::getline(is, line)) {
     if (!AndroidUtil::ParseLine(line, lhs, rhs)) {
       continue;
     }
-    if (key == lhs) {
-      return rhs;
-    }
+    properties.try_emplace(std::move(lhs), std::move(rhs));
   }
-  return std::nullopt;
+  return properties;
 }
 
 // Valid line's format : /[ \t]*([^#=][^=]*)=([^\r\n]*)[\r\n]*/

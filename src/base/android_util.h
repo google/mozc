@@ -30,9 +30,10 @@
 #ifndef MOZC_BASE_ANDROID_UTIL_H_
 #define MOZC_BASE_ANDROID_UTIL_H_
 
-#include <optional>
+#include <istream>
 #include <string>
 
+#include "absl/container/flat_hash_map.h"
 #include "absl/strings/string_view.h"
 
 namespace mozc {
@@ -67,9 +68,10 @@ class AndroidUtil {
  private:
   friend class AndroidUtilTestPeer;
 
-  // Reads the property's value from the file system, or returns std::nullopt
-  // on failure (e.g. file system error or non-existent property name).
-  static std::optional<std::string> GetPropertyFromFile(absl::string_view key);
+  // Reads all valid key-value pairs from `is`. When duplicate keys appear,
+  // the first value is retained.
+  static absl::flat_hash_map<std::string, std::string> LoadProperties(
+      std::istream& is);
 
   // Parses `line` into a key (`lhs`) and value (`rhs`) and returns true.
   // If `line` is malformed, returns false without modifying `lhs` and `rhs`.
