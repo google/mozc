@@ -38,11 +38,9 @@
 #include <utility>
 
 #include "absl/base/no_destructor.h"
-#include "absl/base/thread_annotations.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
 #include "absl/strings/string_view.h"
-#include "absl/synchronization/mutex.h"
 #include "absl/time/time.h"
 #include "base/clock.h"
 #include "base/config_file_stream.h"
@@ -150,7 +148,8 @@ class ConfigHandlerImpl final {
  public:
   ConfigHandlerImpl()
       :  // <user_profile>/config1.db
-        filename_(absl::StrFormat("%s%d.db", kFileNamePrefix, kConfigVersion)),
+        filename_(std::make_shared<const std::string>(
+            absl::StrFormat("%s%d.db", kFileNamePrefix, kConfigVersion))),
         default_config_(std::make_shared<Config>(CreateDefaultConfig())) {
     Reload();
   }
@@ -161,20 +160,18 @@ class ConfigHandlerImpl final {
   void SetConfig(Config config);
   void Reload();
 
-  void SetConfigFileName(absl::string_view filename)
-      ABSL_LOCKS_EXCLUDED(mutex_);
+  void SetConfigFileName(absl::string_view filename);
 
-  std::string GetConfigFileName() const ABSL_LOCKS_EXCLUDED(mutex_);
+  std::string GetConfigFileName() const;
 
  private:
   void SetConfigInternal(std::shared_ptr<Config> config);
 
-  std::string filename_ ABSL_GUARDED_BY(mutex_);
+  AtomicSharedPtr<const std::string> filename_;
   std::atomic<uint64_t> config_hash_ = 0;   // hash of final config.
   std::atomic<uint64_t> content_hash_ = 0;  // hash w/o metadata.
   AtomicSharedPtr<Config> config_;
   std::shared_ptr<const Config> default_config_;
-  mutable absl::Mutex mutex_;
 };
 
 ConfigHandlerImpl* GetConfigHandlerImpl() {
@@ -267,17 +264,13 @@ void ConfigHandlerImpl::Reload() {
 }
 
 void ConfigHandlerImpl::SetConfigFileName(const absl::string_view filename) {
-  {
-    absl::WriterMutexLock lock(mutex_);
-    MOZC_VLOG(1) << "set new config file name: " << filename;
-    filename_ = filename;
-  }
+  MOZC_VLOG(1) << "set new config file name: " << filename;
+  filename_.store(std::make_shared<const std::string>(filename));
   Reload();
 }
 
 std::string ConfigHandlerImpl::GetConfigFileName() const {
-  absl::ReaderMutexLock lock(mutex_);
-  return filename_;
+  return *filename_.load();
 }
 }  // namespace
 

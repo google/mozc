@@ -448,6 +448,49 @@ TEST_F(ConfigHandlerTest, GetSharedConfig) {
   EXPECT_EQ(config3, config4);
 }
 
+TEST_F(ConfigHandlerTest, ConcurrentSetAndGetConfigFileName) {
+  TempDirectory temp_dir = testing::MakeTempDirectoryOrDie();
+  const std::array<std::string, 2> filenames = {
+      FileUtil::JoinPath(temp_dir.path(), "config_a.db"),
+      FileUtil::JoinPath(temp_dir.path(), "config_b.db"),
+  };
+  for (const std::string& filename : filenames) {
+    ConfigHandler::SetConfigFileNameForTesting(filename);
+    ConfigHandler::SetConfig(ConfigHandler::DefaultConfig());
+  }
+
+  absl::Notification cancel;
+  std::vector<Thread> writers;
+  for (int i = 0; i < 2; ++i) {
+    writers.emplace_back([&cancel, &filenames, i] {
+      int idx = i;
+      while (!cancel.HasBeenNotified()) {
+        ConfigHandler::SetConfigFileNameForTesting(filenames[idx]);
+        idx = 1 - idx;
+      }
+    });
+  }
+
+  std::vector<Thread> readers;
+  for (int i = 0; i < 2; ++i) {
+    readers.emplace_back([&cancel, &filenames] {
+      while (!cancel.HasBeenNotified()) {
+        const std::string name = ConfigHandler::GetConfigFileNameForTesting();
+        EXPECT_TRUE(name == filenames[0] || name == filenames[1]);
+      }
+    });
+  }
+
+  absl::SleepFor(absl::Milliseconds(100));
+  cancel.Notify();
+  for (auto& writer : writers) {
+    writer.Join();
+  }
+  for (auto& reader : readers) {
+    reader.Join();
+  }
+}
+
 }  // namespace
 }  // namespace config
 }  // namespace mozc
