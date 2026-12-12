@@ -63,6 +63,7 @@ mozc_cc_test(
         ":codec",
         ":token_decode_iterator",
         ":words_info",
+        "//base:bits",
         "//base:random",
         "//base:util",
         "//base/container:arena",
@@ -84,6 +85,7 @@ mozc_cc_library(
     deps = [
         ":codec",
         ":words_info",
+        "//base:bits",
         "//base:japanese_util",
         "//dictionary:dictionary_token",
         "//storage/louds:louds_trie",
@@ -126,6 +128,7 @@ mozc_cc_test(
     deps = [
         ":token_array",
         ":token_array_builder",
+        "//base:bits",
         "//testing:gunit_main",
         "@com_google_absl//absl/strings:string_view",
         "@com_google_absl//absl/types:span",
@@ -210,6 +213,7 @@ mozc_cc_library(
         ":codec",
         ":token_array_builder",
         ":words_info",
+        "//base:bits",
         "//base:file_stream",
         "//base:file_util",
         "//base:japanese_util",

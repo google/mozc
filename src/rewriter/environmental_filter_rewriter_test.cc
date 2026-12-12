@@ -40,6 +40,7 @@
 #include "absl/container/btree_map.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
+#include "base/bits.h"
 #include "base/container/serialized_string_array.h"
 #include "base/port.h"
 #include "base/text_normalizer.h"
@@ -156,8 +157,8 @@ class TestEmojiData {
     // Create token array.
     for (const EmojiData& data : kTestEmojiList) {
       token_array_.push_back(0);
-      token_array_.push_back(string_index[data.emoji]);
-      token_array_.push_back(data.unicode_version);
+      token_array_.push_back(HostToLittle<uint32_t>(string_index[data.emoji]));
+      token_array_.push_back(HostToLittle<uint32_t>(data.unicode_version));
       token_array_.push_back(0);
       token_array_.push_back(0);
       token_array_.push_back(0);

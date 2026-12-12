@@ -64,7 +64,9 @@ TEST(BitsTest, LoadUnaligned) {
   }
 
   {
-    std::vector<uint16_t> vec = {0x1234, 0x5678, 0x9abc, 0xdef0};
+    std::vector<uint16_t> vec = {
+        HostToLittle(uint16_t{0x1234}), HostToLittle(uint16_t{0x5678}),
+        HostToLittle(uint16_t{0x9abc}), HostToLittle(uint16_t{0xdef0})};
     auto iter = vec.begin();
     EXPECT_EQ(HostToNet(LoadUnalignedAdvance<uint32_t>(iter)), 0x34127856);
     EXPECT_EQ(HostToNet(LoadUnalignedAdvance<uint32_t>(iter)), 0xbc9af0de);
@@ -83,7 +85,7 @@ TEST(BitsTest, StoreAndLoadUnaligned) {
   absl::c_fill(buf, 0xff);
   auto iter =
       StoreUnaligned<uint32_t>(HostToLittle(0x31415926), buf.begin() + 5);
-  EXPECT_EQ(LoadUnaligned<uint32_t>(buf.begin() + 5), 0x31415926);
+  EXPECT_EQ(LittleToHost(LoadUnaligned<uint32_t>(buf.begin() + 5)), 0x31415926);
   EXPECT_THAT(buf, ElementsAre(0xff, 0xff, 0xff, 0xff, 0xff, 0x26, 0x59, 0x41,
                                0x31, 0xff, 0xff, 0xff));
   EXPECT_EQ(std::distance(buf.begin(), iter), 5 + sizeof(uint32_t));

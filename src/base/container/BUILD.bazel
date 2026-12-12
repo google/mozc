@@ -58,6 +58,7 @@ mozc_cc_test(
 mozc_cc_library(
     name = "bitarray",
     hdrs = ["bitarray.h"],
+    deps = ["//base:bits"],
 )
 
 mozc_cc_test(

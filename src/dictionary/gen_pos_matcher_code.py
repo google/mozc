@@ -78,7 +78,7 @@ def OutputPosMatcherHeader(pos_matcher, output):
   def _GenerateGetMethod(rule_name, index):
     return (
         '  constexpr uint16_t Get%(rule_name)sId() const {\n'
-        '    return size_t{%(index)d} < data_.size() ? data_[%(index)d] : 0;\n'
+        '    return size_t{%(index)d} < data_.size() ? LittleToHost(data_[%(index)d]) : 0;\n'
         '  }'
         % {
             'rule_name': rule_name,

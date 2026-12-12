@@ -73,6 +73,7 @@ class UsageRewriter : public RewriterInterface {
  private:
   friend class UsageRewriterTestPeer;
 
+  // The fields are stored little-endian; read them through LittleToHost().
   struct UsageDictItem {
     uint32_t usage_id = 0;
     uint32_t key_index = 0;

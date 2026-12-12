@@ -34,6 +34,7 @@
 #include <cstdint>
 
 #include "absl/types/span.h"
+#include "base/bits.h"
 
 namespace mozc::dictionary {
 
@@ -130,7 +131,7 @@ constexpr bool PosMatcher::VerifyData(absl::Span<const uint16_t> data) {
   }
   size_t expected_pos = kMinHeaderSize;
   for (size_t i = 0; i < kLidTableSize; ++i) {
-    if (data[kLidTableSize + i] != expected_pos) {
+    if (LittleToHost(data[kLidTableSize + i]) != expected_pos) {
       return false;
     }
     size_t pos = expected_pos;
@@ -154,12 +155,13 @@ constexpr bool PosMatcher::IsRuleInTable(const size_t index,
   if (offset_index >= data_.size()) {
     return false;
   }
-  for (size_t pos = data_[offset_index];
+  // kRangeTableSentinel (0xFFFF) reads the same in either byte order.
+  for (size_t pos = LittleToHost(data_[offset_index]);
        pos < data_.size() && data_[pos] != kRangeTableSentinel; pos += 2) {
     if (pos + 1 >= data_.size()) {
       return false;
     }
-    if (id >= data_[pos] && id <= data_[pos + 1]) {
+    if (id >= LittleToHost(data_[pos]) && id <= LittleToHost(data_[pos + 1])) {
       return true;
     }
   }

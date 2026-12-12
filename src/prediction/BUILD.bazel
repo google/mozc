@@ -550,6 +550,7 @@ mozc_cc_test(
     srcs = ["zero_query_dict_test.cc"],
     deps = [
         ":zero_query_dict",
+        "//base:bits",
         "//base/container:serialized_string_array",
         "//testing:gunit_main",
         "@com_google_absl//absl/strings",
