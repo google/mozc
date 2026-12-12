@@ -57,7 +57,7 @@ def jspb_proto_library(**kwargs):
     pass
 
 def py2and3_test(**kwargs):
-    py_test(**kwargs)
+    py_test(**({"type_checking": False} | kwargs))
     pass
 
 def register_extension_info(**kwargs):
