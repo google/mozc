@@ -115,10 +115,11 @@ absl::StatusOr<Metadata> ParseMetadata(const char* connection_data,
         " bytes expected.  Bytes: '", data, "' (", connection_size, " bytes)"));
   }
   Metadata metadata;
-  metadata.magic = LoadUnaligned<uint16_t>(connection_data);
-  metadata.resolution = LoadUnaligned<uint16_t>(connection_data + 2);
-  metadata.rsize = LoadUnaligned<uint16_t>(connection_data + 4);
-  metadata.lsize = LoadUnaligned<uint16_t>(connection_data + 6);
+  metadata.magic = LittleToHost(LoadUnaligned<uint16_t>(connection_data));
+  metadata.resolution =
+      LittleToHost(LoadUnaligned<uint16_t>(connection_data + 2));
+  metadata.rsize = LittleToHost(LoadUnaligned<uint16_t>(connection_data + 4));
+  metadata.lsize = LittleToHost(LoadUnaligned<uint16_t>(connection_data + 6));
 
   if (metadata.magic != kConnectorMagicNumber) {
     return absl::FailedPreconditionError(absl::StrCat(
@@ -179,8 +180,8 @@ std::optional<uint16_t> Connector::Row::GetValue(uint16_t index,
       value = kInvalidCost;
     }
   } else {
-    value =
-        LoadUnaligned<uint16_t>(&values_[sizeof(uint16_t) * value_position]);
+    value = LittleToHost(
+        LoadUnaligned<uint16_t>(&values_[sizeof(uint16_t) * value_position]));
   }
   return value;
 }
@@ -271,11 +272,12 @@ absl::Status Connector::Init(absl::string_view connection_data) {
     // |ptr| points to here now.  Every uint8_t[] block needs to be aligned at
     // 32-bit boundary.
     VALIDATE_SIZE(ptr, 2, "Compact bits size of row ", i, "/", rsize);
-    const uint16_t compact_bits_size = LoadUnaligned<uint16_t>(ptr);
+    const uint16_t compact_bits_size =
+        LittleToHost(LoadUnaligned<uint16_t>(ptr));
     ptr += 2;
 
     VALIDATE_SIZE(ptr, 2, "Values size of row ", i, "/", rsize);
-    const uint16_t values_size = LoadUnaligned<uint16_t>(ptr);
+    const uint16_t values_size = LittleToHost(LoadUnaligned<uint16_t>(ptr));
     ptr += 2;
 
     VALIDATE_SIZE(ptr, chunk_bits_size, "Chunk bits of row ", i, "/", rsize);
@@ -395,7 +397,7 @@ int Connector::LookupCost(uint16_t rid, uint16_t lid) const {
   }
   std::optional<uint16_t> value = rows_[rid].GetValue(lid, use_1byte_value_);
   if (!value.has_value()) {
-    return default_cost_[rid];
+    return LittleToHost(default_cost_[rid]);
   }
   // kInvalidCost is stored as is regardless of the resolution, so it must not
   // be scaled.

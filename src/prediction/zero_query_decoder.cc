@@ -298,7 +298,7 @@ void ZeroQueryDecoder::GetZeroQueryCandidatesForKey(
   };
 
   for (const ZeroQueryEntry& entry : entries) {
-    if (entry.type != ZERO_QUERY_EMOJI) {
+    if (ZeroQueryDict::type(entry) != ZERO_QUERY_EMOJI) {
       add_entry(entry);
       continue;
     }

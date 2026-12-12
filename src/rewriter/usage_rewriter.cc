@@ -88,10 +88,10 @@ UsageRewriter::UsageRewriter(absl::string_view base_conjugation_suffix_data,
     }
     const size_t conj_index_offset =
         static_cast<size_t>(token.conjugation_id) * sizeof(uint32_t);
-    const uint32_t suffix_begin = LoadUnaligned<uint32_t>(
-        conjugation_index_data.data() + conj_index_offset);
-    const uint32_t suffix_end = LoadUnaligned<uint32_t>(
-        conjugation_index_data.data() + conj_index_offset + sizeof(uint32_t));
+    const uint32_t suffix_begin = LittleToHost(LoadUnaligned<uint32_t>(
+        conjugation_index_data.data() + conj_index_offset));
+    const uint32_t suffix_end = LittleToHost(LoadUnaligned<uint32_t>(
+        conjugation_index_data.data() + conj_index_offset + sizeof(uint32_t)));
     if (suffix_begin > suffix_end || suffix_end > num_conj_suffix) {
       continue;
     }
@@ -99,10 +99,10 @@ UsageRewriter::UsageRewriter(absl::string_view base_conjugation_suffix_data,
     const absl::string_view value = string_array_[token.value_index];
     for (size_t i = suffix_begin; i < suffix_end; ++i) {
       const size_t suffix_offset = 2 * i * sizeof(uint32_t);
-      const uint32_t value_suffix_idx = LoadUnaligned<uint32_t>(
-          conjugation_suffix_data.data() + suffix_offset);
-      const uint32_t key_suffix_idx = LoadUnaligned<uint32_t>(
-          conjugation_suffix_data.data() + suffix_offset + sizeof(uint32_t));
+      const uint32_t value_suffix_idx = LittleToHost(LoadUnaligned<uint32_t>(
+          conjugation_suffix_data.data() + suffix_offset));
+      const uint32_t key_suffix_idx = LittleToHost(LoadUnaligned<uint32_t>(
+          conjugation_suffix_data.data() + suffix_offset + sizeof(uint32_t)));
       const absl::string_view key_suffix = string_array_[key_suffix_idx];
       const absl::string_view value_suffix = string_array_[value_suffix_idx];
       const StrPair key_value1(absl::StrCat(key, key_suffix),
@@ -172,7 +172,8 @@ UsageRewriter::LookupUnmatchedUsageHeuristically(
     return nullptr;
   }
   // Check result key part is a prefix of the content_key.
-  const absl::string_view key = string_array_[itr->second->key_index];
+  const absl::string_view key =
+      string_array_[LittleToHost(itr->second->key_index)];
   if (candidate.content_key.starts_with(key)) {
     return itr->second;
   }
@@ -247,8 +248,8 @@ bool UsageRewriter::Rewrite(const ConversionRequest& request,
             uint64_t{2} * token->conjugation_id * sizeof(uint32_t);
         if (base_suffix_offset + sizeof(uint32_t) <=
             base_conjugation_suffix_data_.size()) {
-          const uint32_t suffix_idx = LoadUnaligned<uint32_t>(
-              base_conjugation_suffix_data_.data() + base_suffix_offset);
+          const uint32_t suffix_idx = LittleToHost(LoadUnaligned<uint32_t>(
+              base_conjugation_suffix_data_.data() + base_suffix_offset));
           value_suffix = string_array_[suffix_idx];
         }
         candidate->usage_title.assign(string_array_[token->value_index].data(),

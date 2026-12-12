@@ -1348,6 +1348,7 @@ mozc_cc_binary(
     srcs = ["gen_usage_rewriter_dictionary_main.cc"],
     visibility = ["//data_manager:__subpackages__"],
     deps = [
+        "//base:bits",
         "//base:file_stream",
         "//base:init_mozc",
         "//base/container:serialized_string_array",

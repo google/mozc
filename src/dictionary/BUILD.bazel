@@ -484,6 +484,7 @@ mozc_cc_library(
     textual_hdrs = [":pos_matcher_impl"],
     visibility = ["//:__subpackages__"],
     deps = [
+        "//base:bits",
         "@com_google_absl//absl/base:core_headers",
         "@com_google_absl//absl/types:span",
     ],
