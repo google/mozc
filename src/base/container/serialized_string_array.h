@@ -128,9 +128,6 @@ class const_iterator {
 // array, in such a way that no deserialization is required at runtime, which is
 // different from protobuf's repeated string field.
 //
-// * Prerequisite
-// Little endian is assumed.
-//
 // * Serialized data creation
 // To create a binary image, use SerializedStringArray::SerializeToBuffer() or
 // build_tools/serialized_string_array_builder.py.
@@ -211,7 +208,7 @@ class SerializedStringArray {
     if (data_.size() < sizeof(uint32_t)) [[unlikely]] {
       return 0;
     }
-    return LoadUnaligned<uint32_t>(data_.data());
+    return LittleToHost(LoadUnaligned<uint32_t>(data_.data()));
   }
 
   value_type operator[](size_t i) const { return DataAt(data_.data(), i); }
@@ -261,17 +258,17 @@ class SerializedStringArray {
   }
 
   static uint64_t OffsetAt(const char* data, uint32_t index) {
-    return LoadUnaligned<uint32_t>(data +
-                                   static_cast<size_t>(EntryByteOffset(index)));
+    return LittleToHost(LoadUnaligned<uint32_t>(
+        data + static_cast<size_t>(EntryByteOffset(index))));
   }
 
   static uint64_t LengthAt(const char* data, uint32_t index) {
-    return LoadUnaligned<uint32_t>(
-        data + static_cast<size_t>(EntryByteOffset(index)) + sizeof(uint32_t));
+    return LittleToHost(LoadUnaligned<uint32_t>(
+        data + static_cast<size_t>(EntryByteOffset(index)) + sizeof(uint32_t)));
   }
 
   static absl::string_view DataAt(const char* data, size_t index) {
-    if (data == nullptr || index >= LoadUnaligned<uint32_t>(data))
+    if (data == nullptr || index >= LittleToHost(LoadUnaligned<uint32_t>(data)))
         [[unlikely]] {
       return absl::string_view();
     }

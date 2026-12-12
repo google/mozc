@@ -218,7 +218,8 @@ int SimpleSuccinctBitVectorIndex::Rank1(int n) const {
   if (n % 32 > 0) {
     const int offset = 4 * (n / 32);
     const int shift = 32 - n % 32;
-    result += std::popcount(LoadUnaligned<uint32_t>(data_ + offset) << shift);
+    result += std::popcount(
+        LittleToHost(LoadUnaligned<uint32_t>(data_ + offset)) << shift);
   }
 
   return result;
@@ -260,7 +261,7 @@ int SimpleSuccinctBitVectorIndex::Select0(int n) const {
 
   // Select the n-th 0-bit in the word: clear the lowest (n - 1) 1-bits of the
   // inverted word, then the target position is the number of trailing zeros.
-  uint32_t word = ~LoadUnaligned<uint32_t>(ptr);
+  uint32_t word = ~LittleToHost(LoadUnaligned<uint32_t>(ptr));
   for (; n > 1; --n) {
     word &= word - 1;
   }
@@ -298,7 +299,7 @@ int SimpleSuccinctBitVectorIndex::Select1(int n) const {
 
   // Select the n-th 1-bit in the word: clear the lowest (n - 1) 1-bits, then
   // the target position is the number of trailing zeros.
-  uint32_t word = LoadUnaligned<uint32_t>(ptr);
+  uint32_t word = LittleToHost(LoadUnaligned<uint32_t>(ptr));
   for (; n > 1; --n) {
     word &= word - 1;
   }

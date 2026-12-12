@@ -82,6 +82,7 @@ mozc_cc_library(
     deps = [
         ":codec",
         ":words_info",
+        "//base:bits",
         "//base:japanese_util",
         "//dictionary:dictionary_token",
         "//storage/louds:louds_trie",
@@ -155,6 +156,7 @@ mozc_cc_library(
     deps = [
         ":codec",
         ":words_info",
+        "//base:bits",
         "//base:file_stream",
         "//base:file_util",
         "//base:japanese_util",

@@ -30,7 +30,6 @@
 #include "data_manager/serialized_dictionary.h"
 
 #include <algorithm>
-#include <bit>
 #include <cstdint>
 #include <cstring>
 #include <istream>
@@ -113,8 +112,6 @@ std::pair<absl::string_view, absl::string_view> SerializedDictionary::Compile(
     const std::map<std::string, TokenList>& dic,
     std::unique_ptr<uint32_t[]>* output_token_array_buf,
     std::unique_ptr<uint32_t[]>* output_string_array_buf) {
-  static_assert(std::endian::native == std::endian::little);
-
   // Build a mapping from string to its index in a serialized string array.
   // Note that duplicate keys share the same index, so data is slightly
   // compressed.
@@ -151,13 +148,13 @@ std::pair<absl::string_view, absl::string_view> SerializedDictionary::Compile(
         const uint32_t desc_index = string_index[token_ptr->description];
         const uint32_t adddesc_index =
             string_index[token_ptr->additional_description];
-        iter = StoreUnaligned<uint32_t>(key_index, iter);
-        iter = StoreUnaligned<uint32_t>(value_index, iter);
-        iter = StoreUnaligned<uint32_t>(desc_index, iter);
-        iter = StoreUnaligned<uint32_t>(adddesc_index, iter);
-        iter = StoreUnaligned<uint16_t>(token_ptr->lid, iter);
-        iter = StoreUnaligned<uint16_t>(token_ptr->rid, iter);
-        iter = StoreUnaligned<uint16_t>(token_ptr->cost, iter);
+        iter = StoreUnaligned<uint32_t>(HostToLittle(key_index), iter);
+        iter = StoreUnaligned<uint32_t>(HostToLittle(value_index), iter);
+        iter = StoreUnaligned<uint32_t>(HostToLittle(desc_index), iter);
+        iter = StoreUnaligned<uint32_t>(HostToLittle(adddesc_index), iter);
+        iter = StoreUnaligned<uint16_t>(HostToLittle(token_ptr->lid), iter);
+        iter = StoreUnaligned<uint16_t>(HostToLittle(token_ptr->rid), iter);
+        iter = StoreUnaligned<uint16_t>(HostToLittle(token_ptr->cost), iter);
         iter = StoreUnaligned<uint16_t>(static_cast<uint16_t>(0), iter);
       }
     }
@@ -222,10 +219,11 @@ bool SerializedDictionary::VerifyData(absl::string_view token_array_data,
   for (size_t offset = 0; offset < token_array_data.size();
        offset += kTokenByteLength) {
     const char* ptr = token_array_data.data() + offset;
-    if (LoadUnaligned<uint32_t>(ptr) >= string_array.size() ||
-        LoadUnaligned<uint32_t>(ptr + 4) >= string_array.size() ||
-        LoadUnaligned<uint32_t>(ptr + 8) >= string_array.size() ||
-        LoadUnaligned<uint32_t>(ptr + 12) >= string_array.size()) {
+    if (LittleToHost(LoadUnaligned<uint32_t>(ptr)) >= string_array.size() ||
+        LittleToHost(LoadUnaligned<uint32_t>(ptr + 4)) >= string_array.size() ||
+        LittleToHost(LoadUnaligned<uint32_t>(ptr + 8)) >= string_array.size() ||
+        LittleToHost(LoadUnaligned<uint32_t>(ptr + 12)) >=
+            string_array.size()) {
       return false;
     }
   }

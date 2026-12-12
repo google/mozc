@@ -56,10 +56,13 @@ bool BitVectorBasedArray::Open(absl::Span<const uint8_t> image) {
     return false;
   }
   const uint8_t* ptr = image.data();
-  const uint32_t index_length = LoadUnalignedAdvance<uint32_t>(ptr);
-  const uint32_t base_length = LoadUnalignedAdvance<uint32_t>(ptr);
-  const uint32_t step_length = LoadUnalignedAdvance<uint32_t>(ptr);
-  const uint32_t padding = LoadUnalignedAdvance<uint32_t>(ptr);
+  const uint32_t index_length =
+      LittleToHost(LoadUnalignedAdvance<uint32_t>(ptr));
+  const uint32_t base_length =
+      LittleToHost(LoadUnalignedAdvance<uint32_t>(ptr));
+  const uint32_t step_length =
+      LittleToHost(LoadUnalignedAdvance<uint32_t>(ptr));
+  const uint32_t padding = LittleToHost(LoadUnalignedAdvance<uint32_t>(ptr));
 
   // SimpleSuccinctBitVectorIndex computes bit counts as `8 * length_` in `int`,
   // reads bit vectors in 4-byte words, and evaluates `chunk_size_ * 8 *

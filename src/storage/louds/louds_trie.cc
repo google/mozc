@@ -81,10 +81,13 @@ bool LoudsTrie::Open(absl::Span<const uint8_t> image,
     return false;
   }
   const uint8_t* ptr = image.data();
-  const uint32_t louds_size = LoadUnalignedAdvance<uint32_t>(ptr);
-  const uint32_t terminal_size = LoadUnalignedAdvance<uint32_t>(ptr);
-  const uint32_t num_character_bits = LoadUnalignedAdvance<uint32_t>(ptr);
-  const uint32_t edge_character_size = LoadUnalignedAdvance<uint32_t>(ptr);
+  const uint32_t louds_size = LittleToHost(LoadUnalignedAdvance<uint32_t>(ptr));
+  const uint32_t terminal_size =
+      LittleToHost(LoadUnalignedAdvance<uint32_t>(ptr));
+  const uint32_t num_character_bits =
+      LittleToHost(LoadUnalignedAdvance<uint32_t>(ptr));
+  const uint32_t edge_character_size =
+      LittleToHost(LoadUnalignedAdvance<uint32_t>(ptr));
 
   // SimpleSuccinctBitVectorIndex computes bit counts as `8 * length_` in `int`,
   // reads bit vectors in 4-byte words, and evaluates `chunk_size_ * 8 *
