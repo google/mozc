@@ -456,13 +456,6 @@ NumberRewriter::NumberRewriter(absl::string_view counter_suffix_data,
 
 NumberRewriter::~NumberRewriter() = default;
 
-int NumberRewriter::capability(const ConversionRequest& request) const {
-  if (request.request().mixed_conversion()) {
-    return RewriterInterface::ALL;
-  }
-  return RewriterInterface::CONVERSION;
-}
-
 bool NumberRewriter::Rewrite(const ConversionRequest& request,
                              Segments* segments) const {
   DCHECK(segments);

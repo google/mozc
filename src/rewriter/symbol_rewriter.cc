@@ -431,13 +431,6 @@ SymbolRewriter::SymbolRewriter(absl::string_view token_array_data,
                                                        string_array_data);
 }
 
-int SymbolRewriter::capability(const ConversionRequest& request) const {
-  if (request.request().mixed_conversion()) {
-    return RewriterInterface::ALL;
-  }
-  return RewriterInterface::CONVERSION;
-}
-
 bool SymbolRewriter::Rewrite(const ConversionRequest& request,
                              Segments* segments) const {
   if (!request.config().use_symbol_conversion()) {

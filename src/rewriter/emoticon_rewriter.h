@@ -45,7 +45,9 @@ class EmoticonRewriter : public RewriterInterface {
   EmoticonRewriter(absl::string_view token_array_data,
                    absl::string_view string_array_data);
 
-  int capability(const ConversionRequest& request) const override;
+  int capability(const ConversionRequest& request) const override {
+    return MixedConversionCapability(request);
+  }
 
   bool Rewrite(const ConversionRequest& request,
                Segments* segments) const override;

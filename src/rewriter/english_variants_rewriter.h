@@ -37,10 +37,10 @@
 #include "converter/candidate.h"
 #include "converter/segments.h"
 #include "dictionary/pos_matcher.h"
+#include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
 
 namespace mozc {
-class ConversionRequest;
 
 class EnglishVariantsRewriter : public RewriterInterface {
  public:
@@ -48,7 +48,9 @@ class EnglishVariantsRewriter : public RewriterInterface {
       : pos_matcher_(pos_matcher) {}
   ~EnglishVariantsRewriter() override = default;
 
-  int capability(const ConversionRequest& request) const override;
+  int capability(const ConversionRequest& request) const override {
+    return MixedConversionCapability(request);
+  }
 
   bool Rewrite(const ConversionRequest& request,
                Segments* segments) const override;

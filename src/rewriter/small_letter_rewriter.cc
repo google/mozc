@@ -234,13 +234,6 @@ std::optional<std::string> GetValue(absl::string_view key) {
 }
 }  // namespace
 
-int SmallLetterRewriter::capability(const ConversionRequest& request) const {
-  if (request.request().mixed_conversion()) {
-    return RewriterInterface::ALL;
-  }
-  return RewriterInterface::CONVERSION;
-}
-
 std::optional<RewriterInterface::ResizeSegmentsRequest>
 SmallLetterRewriter::CheckResizeSegmentsRequest(
     const ConversionRequest& request, const Segments& segments) const {

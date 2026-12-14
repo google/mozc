@@ -30,19 +30,10 @@
 #include "rewriter/remove_redundant_candidate_rewriter.h"
 
 #include "converter/segments.h"
-#include "protocol/commands.pb.h"
 #include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
 
 namespace mozc {
-
-int RemoveRedundantCandidateRewriter::capability(
-    const ConversionRequest& request) const {
-  if (request.request().mixed_conversion()) {
-    return RewriterInterface::ALL;
-  }
-  return RewriterInterface::NOT_AVAILABLE;
-}
 
 bool RemoveRedundantCandidateRewriter::Rewrite(const ConversionRequest& request,
                                                Segments* segments) const {

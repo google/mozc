@@ -36,11 +36,11 @@
 #include "absl/strings/string_view.h"
 #include "converter/segments.h"
 #include "data_manager/serialized_dictionary.h"
+#include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
 
 namespace mozc {
 
-class ConversionRequest;
 class ConverterInterface;
 
 class SymbolRewriter : public RewriterInterface {
@@ -49,7 +49,9 @@ class SymbolRewriter : public RewriterInterface {
                  absl::string_view string_array_data);
   ~SymbolRewriter() override = default;
 
-  int capability(const ConversionRequest& request) const override;
+  int capability(const ConversionRequest& request) const override {
+    return MixedConversionCapability(request);
+  }
 
   std::optional<RewriterInterface::ResizeSegmentsRequest>
   CheckResizeSegmentsRequest(

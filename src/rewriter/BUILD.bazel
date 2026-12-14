@@ -50,6 +50,7 @@ mozc_cc_library(
     ],
     deps = [
         "//converter:segments",
+        "//protocol:commands_cc_proto",
         "//request:conversion_request",
     ],
 )
@@ -500,7 +501,6 @@ mozc_cc_library(
         "//base:version",
         "//converter:attribute",
         "//converter:segments",
-        "//protocol:commands_cc_proto",
         "//request:conversion_request",
         "@com_google_absl//absl/container:flat_hash_map",
         "@com_google_absl//absl/strings",
@@ -584,7 +584,6 @@ mozc_cc_library(
         "//converter:attribute",
         "//converter:segments",
         "//data_manager:serialized_dictionary",
-        "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",
         "//request:conversion_request",
         "@com_google_absl//absl/algorithm:container",
@@ -784,7 +783,6 @@ mozc_cc_library(
         "//base:util",
         "//converter:attribute",
         "//converter:segments",
-        "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",
         "//request:conversion_request",
         "//rewriter/calculator",
@@ -1323,7 +1321,6 @@ mozc_cc_library(
     deps = [
         ":rewriter_interface",
         "//converter:segments",
-        "//protocol:commands_cc_proto",
         "//request:conversion_request",
     ],
 )

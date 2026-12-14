@@ -243,14 +243,6 @@ bool EnglishVariantsRewriter::ExpandEnglishVariantsWithSegment(
   return modified;
 }
 
-int EnglishVariantsRewriter::capability(
-    const ConversionRequest& request) const {
-  if (request.request().mixed_conversion()) {
-    return RewriterInterface::ALL;
-  }
-  return RewriterInterface::CONVERSION;
-}
-
 bool EnglishVariantsRewriter::Rewrite(const ConversionRequest& request,
                                       Segments* segments) const {
   const commands::DecoderExperimentParams& params =

@@ -41,7 +41,9 @@ namespace mozc {
 // A rewriter which converts text to superscripts and subscripts.
 class SmallLetterRewriter : public RewriterInterface {
  public:
-  int capability(const ConversionRequest& request) const override;
+  int capability(const ConversionRequest& request) const override {
+    return MixedConversionCapability(request);
+  }
 
   std::optional<ResizeSegmentsRequest> CheckResizeSegmentsRequest(
       const ConversionRequest& request,

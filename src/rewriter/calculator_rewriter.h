@@ -35,21 +35,22 @@
 
 #include "absl/strings/string_view.h"
 #include "converter/segments.h"
+#include "request/conversion_request.h"
 #include "rewriter/calculator/calculator.h"
 #include "rewriter/rewriter_interface.h"
 
 namespace mozc {
 
 class CalculatorRewriterTest;
-class ConversionRequest;
-class ConversionRequest;
 class ConverterInterface;
 
 class CalculatorRewriter : public RewriterInterface {
  public:
   friend class CalculatorRewriterTest;
 
-  int capability(const ConversionRequest& request) const override;
+  int capability(const ConversionRequest& request) const override {
+    return MixedConversionCapability(request);
+  }
 
   std::optional<ResizeSegmentsRequest> CheckResizeSegmentsRequest(
       const ConversionRequest& request,

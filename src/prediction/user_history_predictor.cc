@@ -78,6 +78,7 @@
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
+#include "request/request_util.h"
 #include "transliteration/transliteration.h"
 
 namespace mozc::prediction {
@@ -114,10 +115,6 @@ constexpr absl::string_view kPunctuations[] = {"。", ".",  "、", ",",  "？",
                                                "?",  "！", "!",  "，", "．"};
 
 // Mixed conversion is enabled mainly on mobile device.
-bool IsMixedConversionEnabled(const ConversionRequest& request) {
-  return request.request().mixed_conversion();
-}
-
 bool IsZeroQuerySuggestionEnabled(const ConversionRequest& request) {
   return request.request().zero_query_suggestion();
 }
@@ -133,7 +130,7 @@ bool IsEmojiEntry(const UserHistoryPredictor::Entry& entry) {
 // Full sentence entry with low frequency should not be suggested.
 bool IsLowFreqFullSentenceEntry(const ConversionRequest& request,
                                 const UserHistoryPredictor::Entry& entry) {
-  return (IsMixedConversionEnabled(request) &&
+  return (request_util::IsMixedConversionEnabled(request) &&
           entry.inner_segment_boundary_size() >= 2 &&
           entry.suggestion_freq() <= 1);
 }
@@ -1180,7 +1177,7 @@ bool UserHistoryPredictor::LookupEntry(
 
   // For mobile, prefer exact match.
   const bool prefer_exact_match =
-      IsMixedConversionEnabled(request) || exact_match_only;
+      request_util::IsMixedConversionEnabled(request) || exact_match_only;
 
   left_last_access_time = entry.last_access_time();
   left_most_last_access_time =
@@ -1305,7 +1302,7 @@ bool UserHistoryPredictor::LookupEntry(
   }
 
   // For mobile or conversion mode, we don't generate joined result.
-  if (IsMixedConversionEnabled(request) || exact_match_only) {
+  if (request_util::IsMixedConversionEnabled(request) || exact_match_only) {
     return true;
   }
 
@@ -1840,7 +1837,8 @@ std::vector<Result> UserHistoryPredictor::MakeResults(
     }
     if (result_entry->attributes() & Attribute::WEAK_CANDIDATE) {
       result.attributes |= converter::Attribute::WEAK_USER_HISTORY_PREDICTION;
-    } else if (IsMixedConversionEnabled(request) && !request.key().empty() &&
+    } else if (request_util::IsMixedConversionEnabled(request) &&
+               !request.key().empty() &&
                result_entry->inner_segment_boundary_size() > 1) {
       // b/555130585: In mobile mixed conversion, demote multi-segment prefix
       // history candidates when input has not reached the last segment (e.g.,

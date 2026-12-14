@@ -109,10 +109,6 @@ bool IsZeroQueryEnabled(const ConversionRequest& request) {
   return request.request().zero_query_suggestion();
 }
 
-bool IsMixedConversionEnabled(const ConversionRequest& request) {
-  return request.request().mixed_conversion();
-}
-
 bool IsTypingCorrectionEnabled(const ConversionRequest& request) {
   return request.config().use_typing_correction();
 }
@@ -139,7 +135,7 @@ bool ShouldAggregateRealTimeConversionResults(
 
   return (request.request_type() == ConversionRequest::PARTIAL_SUGGESTION ||
           request.config().use_realtime_conversion() ||
-          IsMixedConversionEnabled(request));
+          request_util::IsMixedConversionEnabled(request));
 }
 
 bool IsZipCodeRequest(const absl::string_view key) {
@@ -223,7 +219,7 @@ std::vector<Result> DictionaryPredictor::Predict(
 
   // TODO(taku): Separate DesktopPredictor and MixedDecodingPredictor.
   std::vector<Result> results;
-  if (IsMixedConversionEnabled(request)) {
+  if (request_util::IsMixedConversionEnabled(request)) {
     results = AggregateResultsForMixedConversion(request);
     AppendResults(AggregateTypingCorrectedResultsForMixedConversion(request),
                   &results);
@@ -244,7 +240,8 @@ void DictionaryPredictor::RewriteResultsForPrediction(
   // Mixed conversion is the feature that mixes prediction and
   // conversion, meaning that results may include the candidates whose
   // key is exactly the same as the composition.  This mode is used in mobile.
-  const bool is_mixed_conversion = IsMixedConversionEnabled(request);
+  const bool is_mixed_conversion =
+      request_util::IsMixedConversionEnabled(request);
 
   if (is_mixed_conversion) {
     SetPredictionCostForMixedConversion(request, results);
@@ -258,7 +255,7 @@ void DictionaryPredictor::RewriteResultsForPrediction(
 
 std::vector<Result> DictionaryPredictor::AggregateResultsForMixedConversion(
     const ConversionRequest& request) const {
-  DCHECK(IsMixedConversionEnabled(request));
+  DCHECK(request_util::IsMixedConversionEnabled(request));
 
   std::vector<Result> results;
   absl::string_view key = request.key();
@@ -331,7 +328,7 @@ std::vector<Result> DictionaryPredictor::AggregateResultsForMixedConversion(
 
 std::vector<Result> DictionaryPredictor::AggregateResultsForDesktop(
     const ConversionRequest& request) const {
-  DCHECK(!IsMixedConversionEnabled(request));
+  DCHECK(!request_util::IsMixedConversionEnabled(request));
 
   std::vector<Result> results;
 
@@ -501,7 +498,8 @@ void DictionaryPredictor::AggregateUnigram(const ConversionRequest& request,
   if (request_util::IsLatinInputMode(request)) {
     // For SUGGESTION request in Desktop, We don't look up English words when
     // key length is one.
-    const bool is_mixed_conversion = IsMixedConversionEnabled(request);
+    const bool is_mixed_conversion =
+      request_util::IsMixedConversionEnabled(request);
     const int min_key_len =
         (is_mixed_conversion ||
          request.request_type() == ConversionRequest::PREDICTION)
@@ -581,7 +579,8 @@ size_t DictionaryPredictor::GetRealtimeCandidateMaxSize(
   max_size = std::min(max_size, size_limit);
   default_size = std::min(default_size, size_limit);
 
-  const bool mixed_conversion = IsMixedConversionEnabled(request);
+  const bool mixed_conversion =
+      request_util::IsMixedConversionEnabled(request);
   switch (request_type) {
     case ConversionRequest::PREDICTION:
       return mixed_conversion ? max_size : default_size;
@@ -992,7 +991,8 @@ void DictionaryPredictor::RemoveMissSpelledCandidates(
     return;
   }
 
-  const bool is_mixed_conversion = IsMixedConversionEnabled(request);
+  const bool is_mixed_conversion =
+      request_util::IsMixedConversionEnabled(request);
   const size_t request_key_len = Util::CharsLen(request.key());
 
   int spelling_correction_size = 5;

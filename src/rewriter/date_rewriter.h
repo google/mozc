@@ -66,7 +66,9 @@ class DateRewriter : public RewriterInterface {
   explicit DateRewriter(const dictionary::DictionaryInterface& dictionary)
       : dictionary_(&dictionary) {}
 
-  int capability(const ConversionRequest& request) const override;
+  int capability(const ConversionRequest& request) const override {
+    return MixedConversionCapability(request);
+  }
 
   std::optional<ResizeSegmentsRequest> CheckResizeSegmentsRequest(
       const ConversionRequest& request,

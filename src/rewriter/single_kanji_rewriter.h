@@ -51,7 +51,9 @@ class SingleKanjiRewriter : public RewriterInterface {
       const dictionary::SingleKanjiDictionary& single_kanji_dictionary);
   ~SingleKanjiRewriter() override;
 
-  int capability(const ConversionRequest& request) const override;
+  int capability(const ConversionRequest& request) const override {
+    return MixedConversionCapability(request);
+  }
 
   bool Rewrite(const ConversionRequest& request,
                Segments* segments) const override;

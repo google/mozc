@@ -47,7 +47,9 @@ class RemoveRedundantCandidateRewriter : public RewriterInterface {
   bool Rewrite(const ConversionRequest& request,
                Segments* segments) const override;
 
-  int capability(const ConversionRequest& request) const override;
+  int capability(const ConversionRequest& request) const override {
+    return MixedConversionCapability(request, NOT_AVAILABLE);
+  }
 };
 
 }  // namespace mozc

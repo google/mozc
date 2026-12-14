@@ -173,14 +173,6 @@ T13nPromotionRewriter::T13nPromotionRewriter() = default;
 
 T13nPromotionRewriter::~T13nPromotionRewriter() = default;
 
-int T13nPromotionRewriter::capability(const ConversionRequest& request) const {
-  if (request.request().mixed_conversion()) {  // For mobile
-    return RewriterInterface::ALL;
-  } else {
-    return RewriterInterface::NOT_AVAILABLE;
-  }
-}
-
 bool T13nPromotionRewriter::Rewrite(const ConversionRequest& request,
                                     Segments* segments) const {
   bool modified = false;

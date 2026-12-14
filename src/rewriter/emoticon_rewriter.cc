@@ -46,7 +46,6 @@
 #include "converter/candidate.h"
 #include "converter/segments.h"
 #include "data_manager/serialized_dictionary.h"
-#include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
@@ -204,13 +203,6 @@ bool EmoticonRewriter::RewriteCandidate(Segments* segments) const {
 EmoticonRewriter::EmoticonRewriter(absl::string_view token_array_data,
                                    absl::string_view string_array_data)
     : dic_(token_array_data, string_array_data) {}
-
-int EmoticonRewriter::capability(const ConversionRequest& request) const {
-  if (request.request().mixed_conversion()) {
-    return RewriterInterface::ALL;
-  }
-  return RewriterInterface::CONVERSION;
-}
 
 bool EmoticonRewriter::Rewrite(const ConversionRequest& request,
                                Segments* segments) const {

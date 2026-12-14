@@ -52,7 +52,9 @@ class NumberRewriter : public RewriterInterface {
   NumberRewriter& operator=(const NumberRewriter&) = delete;
   ~NumberRewriter() override;
 
-  int capability(const ConversionRequest& request) const override;
+  int capability(const ConversionRequest& request) const override {
+    return MixedConversionCapability(request);
+  }
 
   bool Rewrite(const ConversionRequest& request,
                Segments* segments) const override;

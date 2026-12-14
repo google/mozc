@@ -50,7 +50,9 @@ class TransliterationRewriter : public RewriterInterface {
   TransliterationRewriter& operator=(const TransliterationRewriter&) = delete;
   ~TransliterationRewriter() override = default;
 
-  int capability(const ConversionRequest& request) const override;
+  int capability(const ConversionRequest& request) const override {
+    return MixedConversionCapability(request);
+  }
 
   bool Rewrite(const ConversionRequest& request,
                Segments* segments) const override;

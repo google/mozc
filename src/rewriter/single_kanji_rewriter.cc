@@ -106,13 +106,6 @@ SingleKanjiRewriter::SingleKanjiRewriter(
 
 SingleKanjiRewriter::~SingleKanjiRewriter() = default;
 
-int SingleKanjiRewriter::capability(const ConversionRequest& request) const {
-  if (request.request().mixed_conversion()) {
-    return RewriterInterface::ALL;
-  }
-  return RewriterInterface::CONVERSION;
-}
-
 bool SingleKanjiRewriter::Rewrite(const ConversionRequest& request,
                                   Segments* segments) const {
   if (!request.config().use_single_kanji_conversion()) {

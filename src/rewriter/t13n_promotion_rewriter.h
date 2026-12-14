@@ -46,7 +46,9 @@ class T13nPromotionRewriter : public RewriterInterface {
   T13nPromotionRewriter();
   ~T13nPromotionRewriter() override;
 
-  int capability(const ConversionRequest& request) const override;
+  int capability(const ConversionRequest& request) const override {
+    return MixedConversionCapability(request, NOT_AVAILABLE);
+  }
   bool Rewrite(const ConversionRequest& request,
                Segments* segments) const override;
 };

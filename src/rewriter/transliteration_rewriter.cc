@@ -321,18 +321,6 @@ TransliterationRewriter::TransliterationRewriter(
     const dictionary::PosMatcher& pos_matcher)
     : unknown_id_(pos_matcher.GetUnknownId()) {}
 
-int TransliterationRewriter::capability(
-    const ConversionRequest& request) const {
-  // For mobile, mixed conversion is on.  In this case t13n rewrite should be
-  // triggered anytime.
-  if (request.request().mixed_conversion()) {
-    return RewriterInterface::ALL;
-  }
-
-  // Otherwise t13n rewrite is triggered only on conversion.
-  return RewriterInterface::CONVERSION;
-}
-
 bool TransliterationRewriter::AddRawNumberT13nCandidates(
     const ConversionRequest& request, Segments* segments) const {
   if (segments->conversion_segments_size() != 1) {

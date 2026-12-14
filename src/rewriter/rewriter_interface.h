@@ -36,6 +36,7 @@
 #include <optional>
 
 #include "converter/segments.h"
+#include "protocol/commands.pb.h"
 #include "request/conversion_request.h"
 
 namespace mozc {
@@ -157,6 +158,11 @@ class RewriterInterface {
 
  protected:
   RewriterInterface() = default;
+
+  static int MixedConversionCapability(const ConversionRequest& request,
+                                       int fallback = CONVERSION) {
+    return request.request().mixed_conversion() ? ALL : fallback;
+  }
 };
 
 }  // namespace mozc

@@ -49,6 +49,11 @@ inline bool IsAutoPartialSuggestionEnabled(
   return conversion_request.request().auto_partial_suggestion();
 }
 
+inline bool IsMixedConversionEnabled(
+    const ConversionRequest& conversion_request) {
+  return conversion_request.request().mixed_conversion();
+}
+
 inline bool ShouldFilterNoisyNumberCandidate(const ConversionOptions& options) {
   return options.create_partial_candidates;
 }

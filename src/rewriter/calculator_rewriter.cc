@@ -45,7 +45,6 @@
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
-#include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
 #include "rewriter/calculator/calculator.h"
@@ -56,13 +55,6 @@ namespace mozc {
 namespace {
 constexpr absl::string_view kDescription = "計算結果";
 }  // namespace
-
-int CalculatorRewriter::capability(const ConversionRequest& request) const {
-  if (request.request().mixed_conversion()) {
-    return RewriterInterface::ALL;
-  }
-  return RewriterInterface::CONVERSION;
-}
 
 std::optional<RewriterInterface::ResizeSegmentsRequest>
 CalculatorRewriter::CheckResizeSegmentsRequest(const ConversionRequest& request,

@@ -55,6 +55,7 @@
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
+#include "request/request_util.h"
 
 namespace mozc::prediction {
 namespace {
@@ -64,10 +65,6 @@ constexpr int kPredictionSizeForDesktop = 100;
 // On mixed conversion mode PREDICTION (including PARTIAL_PREDICTION) behaves
 // like as conversion so the limit is same as conversion's one.
 constexpr int kPredictionSizeForMixedConersion = 200;
-
-bool IsMixedConversionEnabled(const ConversionRequest& request) {
-  return request.request().mixed_conversion();
-}
 
 // Fills empty lid and rid of candidates with the candidates of the same value.
 void MaybeFillFallbackPos(absl::Span<Result> results) {
@@ -133,8 +130,9 @@ std::vector<Result> Predictor::Predict(const ConversionRequest& request) const {
 
   // TODO(taku): Introduces independent sub predictors for desktop and mixed
   // conversion.
-  return IsMixedConversionEnabled(request) ? PredictForMixedConversion(request)
-                                           : PredictForDesktop(request);
+  return request_util::IsMixedConversionEnabled(request)
+             ? PredictForMixedConversion(request)
+             : PredictForDesktop(request);
 }
 
 std::vector<Result> Predictor::Convert(const ConversionRequest& request) const {
@@ -184,7 +182,7 @@ bool Predictor::Reload() { return user_history_predictor_->Reload(); }
 
 std::vector<Result> Predictor::PredictForDesktop(
     const ConversionRequest& request) const {
-  DCHECK(!IsMixedConversionEnabled(request));
+  DCHECK(!request_util::IsMixedConversionEnabled(request));
 
   int prediction_size = kPredictionSizeForDesktop;
   if (request.request_type() == ConversionRequest::SUGGESTION) {
@@ -230,7 +228,7 @@ std::vector<Result> Predictor::PredictForDesktop(
 
 std::vector<Result> Predictor::PredictForMixedConversion(
     const ConversionRequest& request) const {
-  DCHECK(IsMixedConversionEnabled(request));
+  DCHECK(request_util::IsMixedConversionEnabled(request));
 
   // No distinction between SUGGESTION and PREDICTION in mixed conversion mode.
   // Always PREDICTION mode is used.

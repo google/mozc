@@ -1601,13 +1601,6 @@ bool DateRewriter::RewriteConsecutiveFourDigits(
   return results->size() > orig_size;
 }
 
-int DateRewriter::capability(const ConversionRequest& request) const {
-  if (request.request().mixed_conversion()) {
-    return RewriterInterface::ALL;
-  }
-  return RewriterInterface::CONVERSION;
-}
-
 namespace {
 std::string ConvertExtraFormat(const absl::string_view base) {
   // std::strftime format used by absl::FormatTime.

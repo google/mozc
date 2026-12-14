@@ -36,7 +36,6 @@
 #include "absl/container/flat_hash_map.h"
 #include "absl/strings/string_view.h"
 #include "converter/segments.h"
-#include "protocol/commands.pb.h"
 #include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
 
@@ -48,10 +47,7 @@ class VersionRewriter : public RewriterInterface {
   explicit VersionRewriter(absl::string_view data_version);
 
   int capability(const ConversionRequest& request) const override {
-    if (request.request().mixed_conversion()) {
-      return RewriterInterface::ALL;
-    }
-    return RewriterInterface::CONVERSION;
+    return MixedConversionCapability(request);
   }
 
   bool Rewrite(const ConversionRequest& request,
