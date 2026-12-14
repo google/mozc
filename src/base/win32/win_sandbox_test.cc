@@ -29,6 +29,7 @@
 
 #include "base/win32/win_sandbox.h"
 
+#include <aclapi.h>
 #include <wil/resource.h>
 #include <windows.h>
 
@@ -37,7 +38,10 @@
 #include <vector>
 
 #include "absl/types/span.h"
+#include "base/file/temp_dir.h"
+#include "base/win32/wide_char.h"
 #include "testing/gunit.h"
+#include "testing/mozctest.h"
 
 namespace mozc {
 namespace {
@@ -63,6 +67,51 @@ void VerifySidContained(absl::Span<const Sid> sids,
     }
   }
   ADD_FAILURE() << "Not found. Expected SID: " << expected_well_known_sid;
+}
+
+struct AllApplicationPackagesAces {
+  // The number of all the ACEs in the DACL.
+  DWORD total_ace_count = 0;
+  // The number of access-allowed ACEs for "ALL APPLICATION PACKAGES".
+  DWORD ace_count = 0;
+  // The union of access masks of such ACEs.
+  ACCESS_MASK mask = 0;
+};
+
+AllApplicationPackagesAces GetAllApplicationPackagesAces(
+    const std::wstring& file_name) {
+  AllApplicationPackagesAces result;
+  PACL dacl = nullptr;
+  wil::unique_hlocal_security_descriptor security_descriptor;
+  const DWORD error = ::GetNamedSecurityInfoW(
+      file_name.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr,
+      nullptr, &dacl, nullptr, security_descriptor.put());
+  EXPECT_EQ(error, ERROR_SUCCESS);
+  if (error != ERROR_SUCCESS || dacl == nullptr) {
+    return result;
+  }
+  EXPECT_TRUE(::IsValidAcl(dacl));
+  const Sid all_application_packages(WinBuiltinAnyPackageSid);
+  result.total_ace_count = dacl->AceCount;
+  for (DWORD i = 0; i < dacl->AceCount; ++i) {
+    void* ace = nullptr;
+    if (!::GetAce(dacl, i, &ace)) {
+      ADD_FAILURE() << "GetAce failed. index: " << i;
+      continue;
+    }
+    if (static_cast<const ACE_HEADER*>(ace)->AceType !=
+        ACCESS_ALLOWED_ACE_TYPE) {
+      continue;
+    }
+    auto* allowed_ace = static_cast<ACCESS_ALLOWED_ACE*>(ace);
+    if (!::EqualSid(&allowed_ace->SidStart,
+                    const_cast<SID*>(all_application_packages.GetPSID()))) {
+      continue;
+    }
+    ++result.ace_count;
+    result.mask |= allowed_ace->Mask;
+  }
+  return result;
 }
 
 TEST(WinSandboxTest, GetSidsToDisable) {
@@ -215,6 +264,58 @@ TEST(WinSandboxTest, GetSDDLForPrivateObject) {
             L"O:S-8"
             L"G:S-9"
             L"D:(A;;;;;OW)(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;S-8)");
+}
+
+TEST(WinSandboxTest, EnsureAllApplicationPackagesPermisssion) {
+  constexpr ACCESS_MASK kBaseMask =
+      FILE_READ_DATA | FILE_READ_EA | READ_CONTROL | SYNCHRONIZE;
+  constexpr ACCESS_MASK kProgramFilesMask = FILE_EXECUTE | kBaseMask;
+  constexpr ACCESS_MASK kConfigFileMask =
+      FILE_GENERIC_READ | FILE_READ_ATTRIBUTES | kBaseMask;
+
+  const TempFile temp_file = testing::MakeTempFileOrDie();
+  const std::wstring file_name = win32::Utf8ToWide(temp_file.path());
+
+  const AllApplicationPackagesAces initial =
+      GetAllApplicationPackagesAces(file_name);
+  ASSERT_GT(initial.total_ace_count, 0);
+  // This test assumes that files in the temporary directory are not visible
+  // from AppContainer by default.
+  ASSERT_EQ(initial.ace_count, 0);
+
+  // An ACE should be added while keeping existing ACEs.
+  EXPECT_TRUE(WinSandbox::EnsureAllApplicationPackagesPermisssion(
+      file_name, WinSandbox::AppContainerVisibilityType::kProgramFiles));
+  const AllApplicationPackagesAces first =
+      GetAllApplicationPackagesAces(file_name);
+  EXPECT_EQ(first.total_ace_count, initial.total_ace_count + 1);
+  EXPECT_EQ(first.ace_count, 1);
+  EXPECT_EQ(first.mask, kProgramFilesMask);
+
+  // Nothing should happen when the desired ACE already exists.
+  EXPECT_TRUE(WinSandbox::EnsureAllApplicationPackagesPermisssion(
+      file_name, WinSandbox::AppContainerVisibilityType::kProgramFiles));
+  const AllApplicationPackagesAces second =
+      GetAllApplicationPackagesAces(file_name);
+  EXPECT_EQ(second.total_ace_count, first.total_ace_count);
+  EXPECT_EQ(second.ace_count, 1);
+  EXPECT_EQ(second.mask, kProgramFilesMask);
+
+  // Missing access rights should be added.
+  EXPECT_TRUE(WinSandbox::EnsureAllApplicationPackagesPermisssion(
+      file_name, WinSandbox::AppContainerVisibilityType::kConfigFile));
+  const AllApplicationPackagesAces third =
+      GetAllApplicationPackagesAces(file_name);
+  EXPECT_EQ(third.mask & kConfigFileMask, kConfigFileMask);
+  EXPECT_EQ(third.mask & kProgramFilesMask, kProgramFilesMask);
+}
+
+TEST(WinSandboxTest, EnsureAllApplicationPackagesPermisssionForMissingFile) {
+  const TempDirectory temp_dir = testing::MakeTempDirectoryOrDie();
+  const std::wstring file_name =
+      win32::Utf8ToWide(temp_dir.path()) + L"\\does_not_exist";
+  EXPECT_FALSE(WinSandbox::EnsureAllApplicationPackagesPermisssion(
+      file_name, WinSandbox::AppContainerVisibilityType::kConfigFile));
 }
 
 }  // namespace
