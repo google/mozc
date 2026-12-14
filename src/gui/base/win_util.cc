@@ -31,7 +31,6 @@
 
 // clang-format off
 #include <windows.h>
-#include <atlbase.h>
 
 #include <knownfolders.h>
 #include <objectarray.h>
@@ -267,23 +266,19 @@ constexpr wchar_t kIMEHotKeyEntryData[] = L"3";
 
 // static
 bool WinUtil::GetIMEHotKeyDisabled() {
-  ATL::CRegKey key;
-  LONG result = key.Open(HKEY_CURRENT_USER, kIMEHotKeyEntryKey, KEY_READ);
+  // RegGetValueW always null-terminates the string.
+  wchar_t data[4] = {};
+  DWORD num_bytes = sizeof(data);
+  const LONG result = ::RegGetValueW(
+      HKEY_CURRENT_USER, kIMEHotKeyEntryKey, kIMEHotKeyEntryValue,
+      RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND, nullptr, data,
+      &num_bytes);
 
   // When the key doesn't exist, can return |false| as well.
   if (result != ERROR_SUCCESS) {
     return false;
   }
-
-  std::wstring data(3, 0);
-  ULONG num_chars = data.size() + 1;
-  result = key.QueryStringValue(kIMEHotKeyEntryValue, data.data(), &num_chars);
-  // Returned |num_char| includes null character.
-  if (result != ERROR_SUCCESS || num_chars > data.size()) {
-    return false;
-  }
-  data.erase(num_chars - 1);
-  return data == kIMEHotKeyEntryData;
+  return std::wstring_view(data) == kIMEHotKeyEntryData;
 }
 
 // static
@@ -294,31 +289,16 @@ bool WinUtil::SetIMEHotKeyDisabled(bool disabled) {
   }
 
   if (disabled) {
-    ATL::CRegKey key;
-    LONG result = key.Create(HKEY_CURRENT_USER, kIMEHotKeyEntryKey);
-    if (result != ERROR_SUCCESS) {
-      return false;
-    }
-
-    // set "3"
-    result = key.SetStringValue(kIMEHotKeyEntryValue, kIMEHotKeyEntryData);
-
+    // set "3". The key is created if it does not exist.
+    const LONG result = ::RegSetKeyValueW(
+        HKEY_CURRENT_USER, kIMEHotKeyEntryKey, kIMEHotKeyEntryValue, REG_SZ,
+        kIMEHotKeyEntryData, sizeof(kIMEHotKeyEntryData));
     return result == ERROR_SUCCESS;
   } else {
-    ATL::CRegKey key;
-    LONG result =
-        key.Open(HKEY_CURRENT_USER, kIMEHotKeyEntryKey, KEY_SET_VALUE | DELETE);
-    if (result == ERROR_FILE_NOT_FOUND) {
-      return true;  // default value will be used.
-    }
-
-    if (result != ERROR_SUCCESS) {
-      return false;
-    }
-
-    result = key.DeleteValue(kIMEHotKeyEntryValue);
-
-    return (result == ERROR_SUCCESS || result != ERROR_FILE_NOT_FOUND);
+    const LONG result = ::RegDeleteKeyValueW(
+        HKEY_CURRENT_USER, kIMEHotKeyEntryKey, kIMEHotKeyEntryValue);
+    // When the key or the value doesn't exist, the default value will be used.
+    return result == ERROR_SUCCESS || result == ERROR_FILE_NOT_FOUND;
   }
 }
 
