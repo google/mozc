@@ -31,8 +31,8 @@
 
 // clang-format off
 #include <windows.h>
-#include <atlbase.h>
 #include <msiquery.h>
+#include <tchar.h>
 #include <wow64apiset.h>
 // clang-format on
 
@@ -42,6 +42,7 @@
 #include <string>
 #include <vector>
 
+#include "absl/log/log.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "base/const.h"
@@ -64,10 +65,6 @@
 #include "win32/base/uninstall_helper.h"
 #include "win32/cache_service/cache_service_manager.h"
 #include "win32/custom_action/resource.h"
-
-#if !defined(NDEBUG)
-#include <atlstr.h>
-#endif  // !NDEBUG
 
 #ifdef _DEBUG
 #define DEBUG_BREAK_FOR_DEBUGGER()                                      \
@@ -172,12 +169,8 @@ bool WriteOmahaErrorById(int resource_id) {
 
 template <size_t num_elements>
 bool WriteOmahaError(const wchar_t (&function)[num_elements], int line) {
-#if !defined(NDEBUG)
-  ATL::CStringW log;
-  log.Format(L"%s: %s; %s(%d)", L"WriteOmahaError: ",
-             mozc::Version::GetMozcVersionW().c_str(), function, line);
-  ::OutputDebugStringW(log);
-#endif  // !defined(NDEBUG)
+  DLOG(INFO) << "WriteOmahaError: " << mozc::Version::GetMozcVersion() << "; "
+             << function << "(" << line << ")";
   const std::wstring& message =
       FormatMessageByResourceId(IDS_FORMAT_FUNCTION_AND_LINE, function, line);
   return OmahaUtil::WriteOmahaError(message, GetVersionHeader());

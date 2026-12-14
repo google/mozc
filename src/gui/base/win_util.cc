@@ -32,8 +32,6 @@
 // clang-format off
 #include <windows.h>
 #include <atlbase.h>
-#include <atlstr.h>
-#include <atlwin.h>
 
 #include <knownfolders.h>
 #include <objectarray.h>
@@ -51,6 +49,7 @@
 #include <string_view>
 
 #include "absl/log/log.h"
+#include "absl/strings/resize_and_overwrite.h"
 #include "base/system_util.h"
 #include "base/win32/com.h"
 #include "base/win32/hresult.h"
@@ -231,18 +230,21 @@ void WinUtil::ActivateWindow(uint32_t process_id) {
       0) {
     LOG(ERROR) << "Could not find the exsisting window.";
   }
-  const ATL::CWindow window(info.found_window_handle);
-  ATL::CStringW window_title_wide;
-  window.GetWindowTextW(window_title_wide);
-  LOG(INFO) << "A visible window found. hwnd: " << window.m_hWnd << ", title: "
-            << win32::WideToUtf8(
-                   std::wstring_view(window_title_wide.GetString(),
-                                     window_title_wide.GetLength()));
+  const HWND window = info.found_window_handle;
+  std::wstring window_title_wide;
+  absl::StringResizeAndOverwrite(
+      window_title_wide, ::GetWindowTextLengthW(window),
+      [window](wchar_t* buf, size_t size) -> size_t {
+        // buf[size] is writable for the terminating null.
+        return ::GetWindowTextW(window, buf, size + 1);
+      });
+  LOG(INFO) << "A visible window found. hwnd: " << window
+            << ", title: " << window_title_wide;
 
   // SetForegroundWindow API does not automatically restore the minimized
   // window. Use explicitly OpenIcon API in this case.
-  if (window.IsIconic()) {
-    if (::OpenIcon(window.m_hWnd) == FALSE) {
+  if (::IsIconic(window)) {
+    if (::OpenIcon(window) == FALSE) {
       LOG(ERROR) << "::OpenIcon() failed.";
     }
   }
@@ -252,7 +254,7 @@ void WinUtil::ActivateWindow(uint32_t process_id) {
   // http://msdn.microsoft.com/en-us/library/windows/desktop/ms633539.aspx
   // Never use AttachThreadInput API to work around this restriction.
   // http://blogs.msdn.com/b/oldnewthing/archive/2008/08/01/8795860.aspx
-  if (::SetForegroundWindow(window.m_hWnd) == FALSE) {
+  if (::SetForegroundWindow(window) == FALSE) {
     LOG(ERROR) << "::SetForegroundWindow() failed.";
   }
 }

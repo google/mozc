@@ -61,6 +61,7 @@ mozc_win32_cc_prod_binary(
         "//base:system_util",
         "//base/win32:wide_char",
         "//base/win32:winmain",
+        "@com_google_absl//absl/log",
         "@com_microsoft_wil//:wil",
     ],
 )
