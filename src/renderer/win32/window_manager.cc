@@ -30,6 +30,7 @@
 #include "renderer/win32/window_manager.h"
 
 #include <windows.h>
+#include <windowsx.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -255,10 +256,10 @@ void WindowManager::UpdateLayout(const commands::RendererCommand& command) {
   // Obtain the monitor's working area
   Rect working_area;
   {
-    CRect area;
-    if (GetWorkingAreaFromPoint(CPoint(target_point.x, target_point.y),
-                                &area)) {
-      working_area = Rect(area.left, area.top, area.Width(), area.Height());
+    RECT area = {};
+    if (GetWorkingAreaFromPoint(POINT{target_point.x, target_point.y}, &area)) {
+      working_area = Rect(area.left, area.top, area.right - area.left,
+                          area.bottom - area.top);
     }
   }
 
@@ -271,8 +272,9 @@ void WindowManager::UpdateLayout(const commands::RendererCommand& command) {
   {
     // Equating |exclusion_area| with |preedit_rect| generally works well and
     // makes most of users happy.
-    const CRect rect(candidate_layout.exclude_region());
-    const Rect preedit_rect(rect.left, rect.top, rect.Width(), rect.Height());
+    const RECT& rect = candidate_layout.exclude_region();
+    const Rect preedit_rect(rect.left, rect.top, rect.right - rect.left,
+                            rect.bottom - rect.top);
     const bool vertical = (LayoutManager::GetWritingDirection(app_info) ==
                            LayoutManager::VERTICAL_WRITING);
     // Sometimes |target_point| is set to the top-left of the exclusion area
@@ -428,15 +430,16 @@ void WindowManager::PreTranslateMessage(const MSG& message) {
   // one to determine if this WM_MOUSEMOVE is an artificial one or not.
   // If the coordinate is the same, this is an artificial WM_MOUSEMOVE.
   bool is_moving = true;
-  const CPoint cursor_pos_in_client_coords(GET_X_LPARAM(message.lParam),
-                                           GET_Y_LPARAM(message.lParam));
-  CPoint cursor_pos_in_logical_coords;
+  const POINT cursor_pos_in_client_coords = {GET_X_LPARAM(message.lParam),
+                                             GET_Y_LPARAM(message.lParam)};
+  POINT cursor_pos_in_logical_coords = {};
   if (layout_manager_->ClientPointToScreen(message.hwnd,
                                            cursor_pos_in_client_coords,
                                            &cursor_pos_in_logical_coords)) {
     // Since the renderer process is DPI-aware, we can safely use this
     // (logical) coordinates as if it is real (physical) screen coordinates.
-    if (cursor_pos_in_logical_coords == last_position_) {
+    if (cursor_pos_in_logical_coords.x == last_position_.x &&
+        cursor_pos_in_logical_coords.y == last_position_.y) {
       is_moving = false;
     }
     last_position_ = cursor_pos_in_logical_coords;

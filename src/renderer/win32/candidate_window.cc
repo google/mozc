@@ -30,7 +30,6 @@
 #include "renderer/win32/candidate_window.h"
 
 #include <atlbase.h>
-#include <atltypes.h>
 #include <atlwin.h>
 #include <wil/resource.h>
 #include <windows.h>
@@ -75,8 +74,8 @@ enum COLUMN_TYPE {
 // ------------------------------------------------------------------------
 // Utility functions
 // ------------------------------------------------------------------------
-CRect ToCRect(const Rect& rect) {
-  return CRect(rect.Left(), rect.Top(), rect.Right(), rect.Bottom());
+RECT ToRECT(const Rect& rect) {
+  return {rect.Left(), rect.Top(), rect.Right(), rect.Bottom()};
 }
 
 // Returns the smallest index of the given candidate list which satisfies
@@ -314,7 +313,7 @@ void CandidateWindow::OnGetMinMaxInfo(MINMAXINFO* min_max_info) {
   SetMsgHandled(TRUE);
 }
 
-void CandidateWindow::HandleMouseEvent(UINT nFlags, const CPoint& point,
+void CandidateWindow::HandleMouseEvent(UINT nFlags, const POINT& point,
                                        bool close_candidatewindow) {
   if (send_command_interface_ == nullptr) {
     LOG(ERROR) << "send_command_interface_ is nullptr";
@@ -327,8 +326,8 @@ void CandidateWindow::HandleMouseEvent(UINT nFlags, const CPoint& point,
     const commands::CandidateWindow::Candidate& candidate =
         candidate_window_->candidate(i);
 
-    const CRect rect = ToCRect(table_layout_->GetRowRect(i));
-    if (rect.PtInRect(point)) {
+    const RECT rect = ToRECT(table_layout_->GetRowRect(i));
+    if (::PtInRect(&rect, point)) {
       commands::SessionCommand command;
       if (close_candidatewindow) {
         command.set_type(commands::SessionCommand::SELECT_CANDIDATE);
@@ -343,15 +342,15 @@ void CandidateWindow::HandleMouseEvent(UINT nFlags, const CPoint& point,
   }
 }
 
-void CandidateWindow::OnLButtonDown(UINT nFlags, CPoint point) {
+void CandidateWindow::OnLButtonDown(UINT nFlags, POINT point) {
   HandleMouseEvent(nFlags, point, false);
 }
 
-void CandidateWindow::OnLButtonUp(UINT nFlags, CPoint point) {
+void CandidateWindow::OnLButtonUp(UINT nFlags, POINT point) {
   HandleMouseEvent(nFlags, point, true);
 }
 
-void CandidateWindow::OnMouseMove(UINT nFlags, CPoint point) {
+void CandidateWindow::OnMouseMove(UINT nFlags, POINT point) {
   // Window manager sometimes generates WM_MOUSEMOVE message when the contents
   // under the mouse cursor has been changed (e.g. the window is moved) so that
   // the mouse handler can change its cursor image based on the contents to
@@ -370,8 +369,10 @@ void CandidateWindow::OnMouseMove(UINT nFlags, CPoint point) {
 }
 
 void CandidateWindow::OnPaint(HDC dc) {
-  CRect client_rect;
+  RECT client_rect = {};
   this->GetClientRect(&client_rect);
+  const int client_width = client_rect.right - client_rect.left;
+  const int client_height = client_rect.bottom - client_rect.top;
 
   wil::unique_hdc_paint paint_dc;
   if (dc == nullptr) {
@@ -381,13 +382,13 @@ void CandidateWindow::OnPaint(HDC dc) {
 
   // Render to offline bitmap first to avoid tearing.
   wil::unique_hdc memdc(::CreateCompatibleDC(target_dc));
-  wil::unique_hbitmap bitmap(::CreateCompatibleBitmap(
-      target_dc, client_rect.Width(), client_rect.Height()));
+  wil::unique_hbitmap bitmap(
+      ::CreateCompatibleBitmap(target_dc, client_width, client_height));
   wil::unique_select_object old_bitmap =
       wil::SelectObject(memdc.get(), bitmap.get());
   DoPaint(memdc.get());
-  ::BitBlt(target_dc, client_rect.left, client_rect.top, client_rect.Width(),
-           client_rect.Height(), memdc.get(), 0, 0, SRCCOPY);
+  ::BitBlt(target_dc, client_rect.left, client_rect.top, client_width,
+           client_height, memdc.get(), 0, 0, SRCCOPY);
 }
 
 void CandidateWindow::OnPrintClient(HDC dc, UINT uFlags) { OnPaint(dc); }
@@ -627,9 +628,10 @@ Rect CandidateWindow::GetSelectionRectInScreenCord() const {
       focused_array_index < candidate_window_->candidate_size()) {
     (void)candidate_window_->candidate(focused_array_index);
 
-    CRect rect = ToCRect(table_layout_->GetRowRect(focused_array_index));
+    RECT rect = ToRECT(table_layout_->GetRowRect(focused_array_index));
     ClientToScreen(&rect);
-    return Rect(rect.left, rect.top, rect.Width(), rect.Height());
+    return Rect(rect.left, rect.top, rect.right - rect.left,
+                rect.bottom - rect.top);
   }
 
   return Rect();
@@ -684,14 +686,14 @@ void CandidateWindow::DrawVScrollBar(HDC dc) {
     const int end_index =
         candidate_window_->candidate(candidates_in_page - 1).index();
 
-    const CRect background_crect = ToCRect(vscroll_rect);
+    const RECT background_crect = ToRECT(vscroll_rect);
     FillSolidRect(dc, &background_crect,
                   ToColorRef(style_.scrollbar_background_color()));
 
     const mozc::Rect& indicator_rect = table_layout_->GetVScrollIndicatorRect(
         begin_index, end_index, candidates_total);
 
-    const CRect indicator_crect = ToCRect(indicator_rect);
+    const RECT indicator_crect = ToRECT(indicator_rect);
     FillSolidRect(dc, &indicator_crect,
                   ToColorRef(style_.scrollbar_indicator_color()));
   }
@@ -710,7 +712,7 @@ void CandidateWindow::DrawShortcutBackground(HDC dc) {
       const int width = shortcut_colmun_rect.Right() - row_rect.Left();
       shortcut_colmun_rect.origin.x = row_rect.Left();
       shortcut_colmun_rect.size.width = width;
-      const CRect shortcut_colmun_crect = ToCRect(shortcut_colmun_rect);
+      const RECT shortcut_colmun_crect = ToRECT(shortcut_colmun_rect);
       FillSolidRect(dc, &shortcut_colmun_crect,
                     ToColorRef(style_.shortcut_style().background_color()));
     }
@@ -779,7 +781,7 @@ void CandidateWindow::DrawFooter(HDC dc) {
 
     BITMAP bm = {};
     ::GetObject(footer_logo_.get(), sizeof(bm), &bm);
-    const CSize src_size(bm.bmWidth, bm.bmHeight);
+    const SIZE src_size = {bm.bmWidth, bm.bmHeight};
 
     // NOTE: AC_SRC_ALPHA requires PBGRA (pre-multiplied alpha) DIB.
     const BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
@@ -834,8 +836,8 @@ void CandidateWindow::DrawSelectedRect(HDC dc) {
       focused_array_index < candidate_window_->candidate_size()) {
     (void)candidate_window_->candidate(focused_array_index);
 
-    const CRect selected_rect =
-        ToCRect(table_layout_->GetRowRect(focused_array_index));
+    const RECT selected_rect =
+        ToRECT(table_layout_->GetRowRect(focused_array_index));
     FillSolidRect(dc, &selected_rect,
                   ToColorRef(style_.focused_background_color()));
 
@@ -850,7 +852,7 @@ void CandidateWindow::DrawInformationIcon(HDC dc) {
   const double scale_factor = GetDPIScalingFactor(dpi_);
   for (size_t i = 0; i < candidate_window_->candidate_size(); ++i) {
     if (candidate_window_->candidate(i).has_information_id()) {
-      CRect rect = ToCRect(table_layout_->GetRowRect(i));
+      RECT rect = ToRECT(table_layout_->GetRowRect(i));
       rect.left = rect.right - (6.0 * scale_factor);
       rect.right = rect.right - (2.0 * scale_factor);
       rect.top += (2.0 * scale_factor);
@@ -864,14 +866,14 @@ void CandidateWindow::DrawInformationIcon(HDC dc) {
 
 void CandidateWindow::DrawBackground(HDC dc) {
   const Rect client_rect(Point(0, 0), table_layout_->GetTotalSize());
-  const CRect client_crect = ToCRect(client_rect);
+  const RECT client_crect = ToRECT(client_rect);
   FillSolidRect(dc, &client_crect,
                 ToColorRef(style_.candidate_style().background_color()));
 }
 
 void CandidateWindow::DrawFrame(HDC dc) {
   const Rect client_rect(Point(0, 0), table_layout_->GetTotalSize());
-  const CRect client_crect = ToCRect(client_rect);
+  const RECT client_crect = ToRECT(client_rect);
 
   // DC brush is available in Windows 2000 and later.
   ::SetDCBrushColor(dc, ToColorRef(style_.border_color()));
