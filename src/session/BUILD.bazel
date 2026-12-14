@@ -236,7 +236,6 @@ mozc_cc_test(
         "//base:port",
         "//config:config_handler",
         "//data_manager",
-        "//data_manager/testing:mock_data_manager",
         "//engine",
         "//engine:engine_interface",
         "//engine:engine_mock",

@@ -49,7 +49,6 @@
 #include "base/port.h"
 #include "config/config_handler.h"
 #include "data_manager/data_manager.h"
-#include "data_manager/testing/mock_data_manager.h"
 #include "engine/engine.h"
 #include "engine/engine_interface.h"
 #include "engine/engine_mock.h"
@@ -765,11 +764,6 @@ TEST_F(SessionHandlerTest, GetServerVersionTest) {
 
 TEST_F(SessionHandlerTest, ReloadFromMinimalEngine) {
   std::unique_ptr<Engine> engine = Engine::CreateEngine();
-
-  auto data_manager = std::make_unique<testing::MockDataManager>();
-  absl::string_view data_version = "ReloadFromMinimalEngine";
-  EXPECT_CALL(*data_manager, GetDataVersion())
-      .WillRepeatedly(Return(data_version));
 
   SessionHandler handler(std::move(engine));
   handler.SetAllowedEngineReloadPaths(
