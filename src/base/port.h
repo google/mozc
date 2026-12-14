@@ -54,6 +54,7 @@ enum class PlatformType {
   kIos,       // iOS Devices or Simulator
   kWasm,      // WebAssembly
   kChromeos,  // ChromeOS
+  kUnix,      // Other Unix: the BSDs, Solaris, HP-UX, Cygwin
 };
 
 // kTargetPlatform is the current build target platform.
@@ -77,7 +78,10 @@ inline constexpr PlatformType kTargetPlatform = PlatformType::kIos;
 #endif                   // !TARGET_OS_IPHONE
 #elif defined(__wasm__)  // __APPLE__
 inline constexpr PlatformType kTargetPlatform = PlatformType::kWasm;
-#else                    // __wasm__
+#elif defined(__unix__) || defined(__unix)  // __wasm__
+// Cygwin defines __unix__ and not _WIN32, so it lands here too.
+inline constexpr PlatformType kTargetPlatform = PlatformType::kUnix;
+#else                                        // __unix__ || __unix
 #error "Unsupported target platform."
 #endif  // !__wasm__
 
@@ -136,6 +140,12 @@ constexpr bool IsLinuxBase() {
 // non-application builds.
 constexpr bool IsLinux() {
   return internal::kTargetPlatform == internal::PlatformType::kLinux;
+}
+
+// The build target is a Unix other than Linux and macOS: the BSDs, Solaris,
+// HP-UX and Cygwin.
+constexpr bool IsUnix() {
+  return internal::kTargetPlatform == internal::PlatformType::kUnix;
 }
 
 // The build target is Android.
