@@ -46,7 +46,7 @@
 #include "converter/node.h"
 #include "converter/segments.h"
 #include "converter/segments_matchers.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_interface.h"
 #include "engine/modules.h"
 #include "protocol/commands.pb.h"
@@ -100,7 +100,7 @@ class MockDataAndImmutableConverter {
   // Initializes data and immutable converter with the mock data manager.
   MockDataAndImmutableConverter() {
     modules_ =
-        engine::Modules::Create(std::make_unique<testing::MockDataManager>())
+        engine::Modules::Create(std::make_unique<testing::TestDataManager>())
             .value();
     immutable_converter_ = std::make_unique<ImmutableConverter>(*modules_);
     CHECK(immutable_converter_);

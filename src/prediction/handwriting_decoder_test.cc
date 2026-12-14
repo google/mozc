@@ -34,12 +34,11 @@
 #include <utility>
 #include <vector>
 
-#include "testing/gmock.h"
 #include "absl/strings/string_view.h"
 #include "composer/composer.h"
 #include "composer/table.h"
 #include "config/config_handler.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/dictionary_mock.h"
 #include "dictionary/dictionary_token.h"
@@ -50,6 +49,7 @@
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
 #include "request/request_test_util.h"
+#include "testing/gmock.h"
 #include "testing/gunit.h"
 
 namespace mozc::prediction {
@@ -120,7 +120,7 @@ class HandwritingDecoderTest : public ::testing::Test {
   }
 
   void InitWithMockDictionary(std::unique_ptr<MockDictionary> mock_dict) {
-    auto data_manager = std::make_unique<testing::MockDataManager>();
+    auto data_manager = std::make_unique<testing::TestDataManager>();
     ASSERT_OK_AND_ASSIGN(modules_, engine::ModulesPresetBuilder()
                                        .PresetDictionary(std::move(mock_dict))
                                        .Build(std::move(data_manager)));

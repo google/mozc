@@ -37,7 +37,7 @@
 #include "absl/strings/string_view.h"
 #include "base/container/serialized_string_array.h"
 #include "converter/candidate.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "testing/gunit.h"
 
@@ -145,7 +145,7 @@ TEST(NumberCompoundUtilTest, IsNumber) {
   SerializedStringArray suffix_array;
   ASSERT_TRUE(suffix_array.Init(data));
 
-  const testing::MockDataManager data_manager;
+  const testing::TestDataManager data_manager;
   const PosMatcher pos_matcher(data_manager.GetPosMatcherData());
 
   converter::Candidate c;

@@ -27,7 +27,7 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 
 #include "data_manager/data_manager_test_base.h"
 #include "testing/gunit.h"
@@ -41,11 +41,11 @@ namespace {
 
 }  // namespace
 
-class MockDataManagerTest : public DataManagerTestBase {
+class TestDataManagerTest : public DataManagerTestBase {
  protected:
-  MockDataManagerTest()
+  TestDataManagerTest()
       : DataManagerTestBase(
-            new MockDataManager, kLSize, kRSize, IsBoundaryInternal,
+            new TestDataManager, kLSize, kRSize, IsBoundaryInternal,
             mozc::testing::GetSourceFileOrDie(
                 {"data", "test", "dictionary", "connection_single_column.txt"}),
             1,
@@ -55,7 +55,7 @@ class MockDataManagerTest : public DataManagerTestBase {
                 {"data", "test", "dictionary"}, {"suggestion_filter.txt"})) {}
 };
 
-TEST_F(MockDataManagerTest, AllTests) { RunAllTests(); }
+TEST_F(TestDataManagerTest, AllTests) { RunAllTests(); }
 
 }  // namespace testing
 }  // namespace mozc

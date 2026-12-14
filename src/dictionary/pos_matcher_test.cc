@@ -34,14 +34,14 @@
 #include <vector>
 
 #include "absl/types/span.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "testing/gunit.h"
 
 namespace mozc::dictionary {
 namespace {
 
 TEST(PosMatcherTest, ValidMockDataPassesVerificationAndLookups) {
-  const testing::MockDataManager data_manager;
+  const testing::TestDataManager data_manager;
   EXPECT_TRUE(PosMatcher::VerifyData(data_manager.GetPosMatcherData()));
 
   const PosMatcher matcher(data_manager.GetPosMatcherData());

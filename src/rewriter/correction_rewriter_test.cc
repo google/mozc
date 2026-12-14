@@ -43,7 +43,7 @@
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "engine/modules.h"
 #include "engine/supplemental_model_mock.h"
 #include "protocol/commands.pb.h"
@@ -113,7 +113,7 @@ class CorrectionRewriterTest : public ::testing::Test {
 TEST_F(CorrectionRewriterTest, RewriteTest) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<engine::Modules> modules,
                        engine::ModulesPresetBuilder().Build(
-                           std::make_unique<testing::MockDataManager>()));
+                           std::make_unique<testing::TestDataManager>()));
 
   std::unique_ptr<CorrectionRewriter> rewriter =
       CreateRewriter(*modules, {"TSUKIGIME"}, {"gekkyoku"}, {"tsukigime"});
@@ -168,7 +168,7 @@ TEST_F(CorrectionRewriterTest, RewriteTest) {
 TEST_F(CorrectionRewriterTest, InsertOrPromoteCorrectionCandidateTest) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<engine::Modules> modules,
                        engine::ModulesPresetBuilder().Build(
-                           std::make_unique<testing::MockDataManager>()));
+                           std::make_unique<testing::TestDataManager>()));
 
   std::unique_ptr<CorrectionRewriter> rewriter =
       CreateRewriter(*modules, {"サイゼリヤ"}, {"さいぜりあ"}, {"さいぜりや"});
@@ -293,7 +293,7 @@ TEST_F(CorrectionRewriterTest,
       std::unique_ptr<engine::Modules> modules,
       engine::ModulesPresetBuilder()
           .PresetSupplementalModel(std::move(mock))
-          .Build(std::make_unique<testing::MockDataManager>()));
+          .Build(std::make_unique<testing::TestDataManager>()));
 
   std::unique_ptr<CorrectionRewriter> rewriter = CreateRewriter(
       *modules, {"巣窟", "雰囲気", "凡例"}, {"すくつ", "ふいんき", "ぼんれい"},

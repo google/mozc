@@ -70,7 +70,7 @@
 #include "config/config_handler.h"
 #include "converter/attribute.h"
 #include "converter/inner_segment.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/dictionary_mock.h"
 #include "dictionary/dictionary_token.h"
@@ -630,7 +630,7 @@ class UserHistoryPredictorTest : public testing::TestWithTempUserProfile {
     auto ret = std::make_unique<DataAndPredictor>();
     ret->modules = engine::ModulesPresetBuilder()
                        .PresetDictionary(std::make_unique<MockDictionary>())
-                       .Build(std::make_unique<testing::MockDataManager>())
+                       .Build(std::make_unique<testing::TestDataManager>())
                        .value();
     ret->realtime_decoder = std::make_unique<MockRealtimeDecoder>();
     ret->predictor = std::make_unique<UserHistoryPredictor>(
@@ -4902,7 +4902,7 @@ TEST_F(UserHistoryPredictorTest, TypingCorrection) {
       engine::ModulesPresetBuilder()
           .PresetDictionary(std::make_unique<MockDictionary>())
           .PresetSupplementalModel(std::move(mock))
-          .Build(std::make_unique<testing::MockDataManager>())
+          .Build(std::make_unique<testing::TestDataManager>())
           .value();
   auto realtime_decoder = std::make_unique<MockRealtimeDecoder>();
   auto predictor =
@@ -5529,7 +5529,7 @@ TEST_F(UserHistoryPredictorTest, PartialRevert) {
       engine::ModulesPresetBuilder()
           .PresetDictionary(std::make_unique<MockDictionary>())
           .PresetSupplementalModel(std::move(mock))
-          .Build(std::make_unique<testing::MockDataManager>())
+          .Build(std::make_unique<testing::TestDataManager>())
           .value();
   auto realtime_decoder = std::make_unique<MockRealtimeDecoder>();
   auto predictor =
@@ -6037,7 +6037,7 @@ TEST_F(UserHistoryPredictorTest, IsProperNounTest) {
   std::unique_ptr<engine::Modules> modules =
       engine::ModulesPresetBuilder()
           .PresetDictionary(std::move(mock_dictionary))
-          .Build(std::make_unique<testing::MockDataManager>())
+          .Build(std::make_unique<testing::TestDataManager>())
           .value();
   auto realtime_decoder = std::make_unique<MockRealtimeDecoder>();
   auto predictor =
@@ -6185,7 +6185,7 @@ TEST_F(UserHistoryPredictorTest, PartialMatchTest) {
   std::unique_ptr<engine::Modules> modules =
       engine::ModulesPresetBuilder()
           .PresetDictionary(std::make_unique<MockDictionary>())
-          .Build(std::make_unique<testing::MockDataManager>())
+          .Build(std::make_unique<testing::TestDataManager>())
           .value();
   auto realtime_decoder = std::make_unique<MockRealtimeDecoder>();
   auto predictor =
@@ -6326,7 +6326,7 @@ TEST_F(UserHistoryPredictorTest,
       std::unique_ptr<engine::Modules> modules,
       engine::ModulesPresetBuilder()
           .PresetDictionary(std::make_unique<MockDictionary>())
-          .Build(std::make_unique<testing::MockDataManager>()));
+          .Build(std::make_unique<testing::TestDataManager>()));
   auto realtime_decoder = std::make_unique<MockRealtimeDecoder>();
   auto predictor =
       std::make_unique<UserHistoryPredictor>(*modules, *realtime_decoder);
@@ -6464,7 +6464,7 @@ TEST_F(UserHistoryPredictorTest, EmptyInnerSegmentBoundaryAttributeTest) {
       std::unique_ptr<engine::Modules> modules,
       engine::ModulesPresetBuilder()
           .PresetDictionary(std::make_unique<MockDictionary>())
-          .Build(std::make_unique<testing::MockDataManager>()));
+          .Build(std::make_unique<testing::TestDataManager>()));
   auto realtime_decoder = std::make_unique<MockRealtimeDecoder>();
   auto predictor =
       std::make_unique<UserHistoryPredictor>(*modules, *realtime_decoder);

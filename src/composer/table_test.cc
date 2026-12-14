@@ -38,7 +38,7 @@
 #include "absl/strings/string_view.h"
 #include "composer/special_key.h"
 #include "config/config_handler.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "testing/gunit.h"
@@ -85,7 +85,7 @@ class TableTest : public ::testing::Test {
  protected:
   TableTest() { config::ConfigHandler::GetDefaultConfig(&config_); }
 
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
   config::Config config_;
 };
 

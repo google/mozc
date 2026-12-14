@@ -45,7 +45,7 @@
 #include "composer/table.h"
 #include "config/config_handler.h"
 #include "converter/attribute.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_mock.h"
 #include "engine/modules.h"
 #include "prediction/predictor_interface.h"
@@ -177,7 +177,7 @@ class MixedDecodingPredictorTest : public ::testing::Test {
 
     auto modules = engine::ModulesPresetBuilder()
                        .PresetDictionary(std::make_unique<MockDictionary>())
-                       .Build(std::make_unique<testing::MockDataManager>());
+                       .Build(std::make_unique<testing::TestDataManager>());
     CHECK_OK(modules);
     modules_ = std::move(modules.value());
   }
@@ -268,7 +268,7 @@ class PredictorTest : public ::testing::Test {
         composer::Table::GetSharedDefaultTable(), *request_, *config_);
     auto modules = engine::ModulesPresetBuilder()
                        .PresetDictionary(std::make_unique<MockDictionary>())
-                       .Build(std::make_unique<testing::MockDataManager>());
+                       .Build(std::make_unique<testing::TestDataManager>());
     CHECK_OK(modules);
     modules_ = std::move(modules.value());
   }

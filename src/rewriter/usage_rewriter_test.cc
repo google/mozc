@@ -42,7 +42,7 @@
 #include "config/config_handler.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "dictionary/user_dictionary.h"
 #include "dictionary/user_pos.h"
@@ -111,7 +111,7 @@ class UsageRewriterTest : public testing::TestWithTempUserProfile {
   }
 
  private:
-  const testing::MockDataManager data_manager_;
+  const testing::TestDataManager data_manager_;
 
  protected:
   commands::Request request_;

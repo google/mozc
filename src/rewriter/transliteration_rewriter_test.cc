@@ -42,7 +42,7 @@
 #include "composer/table.h"
 #include "config/config_handler.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -80,14 +80,14 @@ class TransliterationRewriterTest : public testing::TestWithTempUserProfile {
 
   TransliterationRewriter* CreateTransliterationRewriter() const {
     return new TransliterationRewriter(
-        dictionary::PosMatcher(mock_data_manager_.GetPosMatcherData()));
+        dictionary::PosMatcher(test_data_manager_.GetPosMatcherData()));
   }
 
   const commands::Request& default_request() const { return default_request_; }
 
   const config::Config& default_config() const { return default_config_; }
 
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
 
  private:
   const commands::Request default_request_;

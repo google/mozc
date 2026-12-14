@@ -73,7 +73,7 @@ SHOW_LOG_BY_VALUE       ございました
 #include "base/protobuf/message.h"
 #include "base/system_util.h"
 #include "data_manager/oss/oss_data_manager.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "engine/engine.h"
 #include "protocol/candidate_window.pb.h"
 #include "protocol/commands.pb.h"
@@ -198,7 +198,7 @@ std::unique_ptr<const DataManager> CreateDataManager(
     return std::make_unique<const oss::OssDataManager>();
   }
   if (dictionary == "mock") {
-    return std::make_unique<const testing::MockDataManager>();
+    return std::make_unique<const testing::TestDataManager>();
   }
   if (!dictionary.empty()) {
     std::cout << "ERROR: Unknown dictionary name: " << dictionary << std::endl;

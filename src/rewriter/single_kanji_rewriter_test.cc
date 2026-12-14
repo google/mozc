@@ -37,7 +37,7 @@
 #include "absl/strings/string_view.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "engine/modules.h"
 #include "protocol/commands.pb.h"
@@ -55,7 +55,7 @@ class SingleKanjiRewriterTest : public testing::TestWithTempUserProfile {
  public:
   SingleKanjiRewriterTest()
       : modules_(engine::Modules::Create(
-                     std::make_unique<testing::MockDataManager>())
+                     std::make_unique<testing::TestDataManager>())
                      .value()) {}
 
   std::unique_ptr<const SingleKanjiRewriter> CreateSingleKanjiRewriter() const {

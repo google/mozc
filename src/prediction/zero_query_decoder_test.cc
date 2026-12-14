@@ -45,7 +45,7 @@
 #include "base/clock_mock.h"
 #include "base/container/serialized_string_array.h"
 #include "converter/attribute.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "engine/modules.h"
 #include "prediction/result.h"
@@ -89,7 +89,7 @@ class ZeroQueryDecoderTest : public ::testing::Test {
   void SetUp() override {
     ASSERT_OK_AND_ASSIGN(
         modules_,
-        engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+        engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
     decoder_ = std::make_unique<ZeroQueryDecoder>(*modules_);
   }
 

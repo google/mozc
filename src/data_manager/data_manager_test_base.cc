@@ -74,7 +74,7 @@ DataManagerTestBase::DataManagerTestBase(
       suggestion_filter_files_(std::move(suggestion_filter_files)) {}
 
 void DataManagerTestBase::SegmenterTest_SameAsInternal() {
-  // This test verifies that a segmenter created by MockDataManager provides
+  // This test verifies that a segmenter created by TestDataManager provides
   // the expected boundary rule.
   absl::StatusOr<std::unique_ptr<Segmenter>> status_or_segmenter =
       Segmenter::Create(data_manager_->GetSegmenterData());

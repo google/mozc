@@ -49,13 +49,13 @@ MOZC_DATASET_MAGIC_NUMBER = magic_number([
 ])
 
 mozc_cc_library(
-    name = "mock_data_manager",
+    name = "test_data_manager",
     testonly = True,
     srcs = [
-        "mock_data_manager.cc",
+        "test_data_manager.cc",
         ":mozc_dataset_for_testing@header",
     ],
-    hdrs = ["mock_data_manager.h"],
+    hdrs = ["test_data_manager.h"],
     local_defines = [
         "MOZC_DATASET_MAGIC_NUMBER_LENGTH=%d" % MOZC_DATASET_MAGIC_NUMBER.length,
     ],
@@ -67,10 +67,10 @@ mozc_cc_library(
 )
 
 mozc_cc_test(
-    name = "mock_data_manager_test",
+    name = "test_data_manager_test",
     size = "medium",
     srcs = [
-        "mock_data_manager_test.cc",
+        "test_data_manager_test.cc",
         ":mozc_dataset_for_testing@segmenter_inl_header",
     ],
     data = [
@@ -79,7 +79,7 @@ mozc_cc_test(
         "//data/test/dictionary:suggestion_filter.txt",
     ],
     deps = [
-        ":mock_data_manager",
+        ":test_data_manager",
         "//data_manager:data_manager_test_base",
         "//testing:gunit_main",
         "//testing:mozctest",

@@ -35,7 +35,7 @@
 #include "absl/strings/string_view.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "protocol/commands.pb.h"
 #include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
@@ -56,7 +56,7 @@ class A11yDescriptionRewriterTest : public ::testing::Test {
  protected:
   A11yDescriptionRewriterTest()
       : rewriter_(std::make_from_tuple<A11yDescriptionRewriter>(
-            mock_data_manager_.GetA11yDescriptionRewriterData())),
+            test_data_manager_.GetA11yDescriptionRewriterData())),
         rewriter_without_data_("", "") {}
 
   const RewriterInterface* GetRewriter() { return &rewriter_; }
@@ -65,7 +65,7 @@ class A11yDescriptionRewriterTest : public ::testing::Test {
   }
 
  private:
-  testing::MockDataManager mock_data_manager_;
+  testing::TestDataManager test_data_manager_;
   A11yDescriptionRewriter rewriter_;
   A11yDescriptionRewriter rewriter_without_data_;
 };

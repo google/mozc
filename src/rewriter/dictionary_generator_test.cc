@@ -38,7 +38,7 @@
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_join.h"
 #include "absl/strings/string_view.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "dictionary/user_pos.h"
 #include "testing/gunit.h"
@@ -98,7 +98,7 @@ std::string MakeExpectedRaw(absl::string_view key, absl::string_view value,
 }
 
 TEST(DictionaryGeneratorTest, SmokeTest) {
-  testing::MockDataManager data_manager;
+  testing::TestDataManager data_manager;
   auto user_pos =
       std::make_from_tuple<dictionary::UserPos>(data_manager.GetUserPosData());
   dictionary::PosMatcher pos_matcher(data_manager.GetPosMatcherData());

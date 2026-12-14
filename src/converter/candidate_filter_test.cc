@@ -43,7 +43,7 @@
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/node.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_mock.h"
 #include "dictionary/pos_matcher.h"
 #include "prediction/suggestion_filter.h"
@@ -93,9 +93,9 @@ std::string RequestParamToString(
 class CandidateFilterTest : public ::testing::Test {
  protected:
   CandidateFilterTest()
-      : pos_matcher_(mock_data_manager_.GetPosMatcherData()),
+      : pos_matcher_(test_data_manager_.GetPosMatcherData()),
         suggestion_filter_(SuggestionFilter::CreateOrDie(
-            mock_data_manager_.GetSuggestionFilterData())) {}
+            test_data_manager_.GetSuggestionFilterData())) {}
 
   void SetUp() override {
     candidate_arena_ = std::make_unique<Arena<Candidate>>(1024);
@@ -148,7 +148,7 @@ class CandidateFilterTest : public ::testing::Test {
   }
 
  private:
-  testing::MockDataManager mock_data_manager_;
+  testing::TestDataManager test_data_manager_;
 
  protected:
   const PosMatcher pos_matcher_;

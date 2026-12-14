@@ -42,7 +42,7 @@
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
@@ -88,12 +88,12 @@ bool HasEmoticon(const Segments& segments) {
 
 class EmoticonRewriterTest : public testing::TestWithTempUserProfile {
  protected:
-  testing::MockDataManager mock_data_manager_;
+  testing::TestDataManager test_data_manager_;
 };
 
 TEST_F(EmoticonRewriterTest, BasicTest) {
   const auto emoticon_rewriter = std::make_from_tuple<EmoticonRewriter>(
-      mock_data_manager_.GetEmoticonRewriterData());
+      test_data_manager_.GetEmoticonRewriterData());
 
   config::Config config = config::ConfigHandler::DefaultConfig();
   {
@@ -167,7 +167,7 @@ TEST_F(EmoticonRewriterTest, BasicTest) {
 
 TEST_F(EmoticonRewriterTest, RandomTest) {
   const auto emoticon_rewriter = std::make_from_tuple<EmoticonRewriter>(
-      mock_data_manager_.GetEmoticonRewriterData());
+      test_data_manager_.GetEmoticonRewriterData());
 
   config::Config config = config::ConfigHandler::DefaultConfig();
   config.set_use_emoticon_conversion(true);
@@ -188,7 +188,7 @@ TEST_F(EmoticonRewriterTest, RandomTest) {
 
 TEST_F(EmoticonRewriterTest, MobileEnvironmentTest) {
   const auto emoticon_rewriter = std::make_from_tuple<EmoticonRewriter>(
-      mock_data_manager_.GetEmoticonRewriterData());
+      test_data_manager_.GetEmoticonRewriterData());
 
   commands::Request request;
 

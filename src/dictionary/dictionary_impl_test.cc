@@ -39,7 +39,7 @@
 #include "base/container/tuple.h"
 #include "base/util.h"
 #include "config/config_handler.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/dictionary_token.h"
 #include "dictionary/pos_matcher.h"
@@ -67,7 +67,7 @@ struct DictionaryData {
 
 std::unique_ptr<DictionaryData> CreateDictionaryData() {
   auto ret = std::make_unique<DictionaryData>();
-  testing::MockDataManager data_manager;
+  testing::TestDataManager data_manager;
   ret->pos_matcher =
       std::make_unique<PosMatcher>(data_manager.GetPosMatcherData());
   absl::string_view dictionary_data = data_manager.GetSystemDictionaryData();

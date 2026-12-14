@@ -47,7 +47,7 @@
 #include "converter/candidate.h"
 #include "converter/inner_segment.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -69,7 +69,7 @@ using ::mozc::dictionary::PosMatcher;
 class VariantsRewriterTest : public testing::TestWithTempUserProfile {
  protected:
   VariantsRewriterTest()
-      : pos_matcher_(mock_data_manager_.GetPosMatcherData()) {}
+      : pos_matcher_(test_data_manager_.GetPosMatcherData()) {}
 
   void SetUp() override { Reset(); }
 
@@ -98,7 +98,7 @@ class VariantsRewriterTest : public testing::TestWithTempUserProfile {
   }
 
  private:
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
 
  protected:
   const PosMatcher pos_matcher_;

@@ -40,7 +40,7 @@
 #include "composer/table.h"
 #include "config/config_handler.h"
 #include "converter/attribute.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "dictionary/single_kanji_dictionary.h"
 #include "engine/modules.h"
@@ -72,7 +72,7 @@ class SingleKanjiDecoderTest : public ::testing::Test {
  protected:
   SingleKanjiDecoderTest()
       : modules_(engine::Modules::Create(
-                     std::make_unique<testing::MockDataManager>())
+                     std::make_unique<testing::TestDataManager>())
                      .value()) {}
 
   ~SingleKanjiDecoderTest() override = default;

@@ -54,7 +54,7 @@
 #include "converter/candidate.h"
 #include "converter/converter_mock.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "engine/engine.h"
 #include "engine/engine_converter.h"
@@ -419,7 +419,7 @@ class SessionTest : public testing::TestWithTempUserProfile {
     mock_data_engine_ = MockDataEngineFactory::Create().value();
 
     t13n_rewriter_ = std::make_unique<TransliterationRewriter>(
-        dictionary::PosMatcher(mock_data_manager_.GetPosMatcherData()));
+        dictionary::PosMatcher(test_data_manager_.GetPosMatcherData()));
   }
 
   void TearDown() override {}
@@ -735,7 +735,7 @@ class SessionTest : public testing::TestWithTempUserProfile {
   std::unique_ptr<Engine> mock_data_engine_;
   std::unique_ptr<TransliterationRewriter> t13n_rewriter_;
   std::unique_ptr<Request> mobile_request_;
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
 };
 
 // This test is intentionally defined at this location so that this

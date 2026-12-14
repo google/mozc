@@ -38,7 +38,7 @@
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "protocol/commands.pb.h"
 #include "request/conversion_request.h"
@@ -64,7 +64,7 @@ class EnglishVariantsRewriterTestPeer
 class EnglishVariantsRewriterTest : public testing::TestWithTempUserProfile {
  protected:
   EnglishVariantsRewriterTest()
-      : pos_matcher_(mock_data_manager_.GetPosMatcherData()) {}
+      : pos_matcher_(test_data_manager_.GetPosMatcherData()) {}
 
   void SetUp() override {
     rewriter_ = std::make_unique<EnglishVariantsRewriter>(pos_matcher_);
@@ -86,7 +86,7 @@ class EnglishVariantsRewriterTest : public testing::TestWithTempUserProfile {
   }
 
  private:
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
 
  protected:
   const PosMatcher pos_matcher_;

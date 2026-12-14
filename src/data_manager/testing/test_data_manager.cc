@@ -27,7 +27,7 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 
 #include <cstddef>
 
@@ -50,7 +50,7 @@ constexpr size_t kMagicNumberLength = MOZC_DATASET_MAGIC_NUMBER_LENGTH;
 
 }  // namespace
 
-MockDataManager::MockDataManager() {
+TestDataManager::TestDataManager() {
   CHECK_OK(DataManager::InitFromArray(LoadEmbeddedFile(kMockMozcDataSet),
                                       kMagicNumberLength))
       << "Embedded mock_mozc_data.h is broken";

@@ -61,7 +61,7 @@
 #include "converter/segments.h"
 #include "converter/segments_matchers.h"
 #include "data_manager/data_manager.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/dictionary_mock.h"
 #include "dictionary/dictionary_token.h"
@@ -307,7 +307,7 @@ class ConverterTest : public testing::TestWithTempUserProfile {
       std::unique_ptr<RewriterInterface> rewriter,
       PredictorType predictor_type) {
     absl::StatusOr<std::unique_ptr<engine::Modules>> modules =
-        engine::Modules::Create(std::make_unique<testing::MockDataManager>());
+        engine::Modules::Create(std::make_unique<testing::TestDataManager>());
     CHECK_OK(modules);
     return CreateConverter(*std::move(modules), std::move(rewriter),
                            predictor_type);
@@ -320,7 +320,7 @@ class ConverterTest : public testing::TestWithTempUserProfile {
   std::unique_ptr<Converter> CreateConverterWithUserDefinedEntries(
       absl::Span<const UserDefinedEntry> user_defined_entries,
       PredictorType predictor_type) {
-    auto data_manager = std::make_unique<testing::MockDataManager>();
+    auto data_manager = std::make_unique<testing::TestDataManager>();
 
     auto pos_matcher = std::make_unique<dictionary::PosMatcher>(
         data_manager->GetPosMatcherData());
@@ -353,7 +353,7 @@ class ConverterTest : public testing::TestWithTempUserProfile {
 
   std::unique_ptr<Engine> CreateEngine() {
     absl::StatusOr<std::unique_ptr<Engine>> engine =
-        Engine::CreateEngine(std::make_unique<testing::MockDataManager>());
+        Engine::CreateEngine(std::make_unique<testing::TestDataManager>());
     CHECK_OK(engine);
     return *std::move(engine);
   }
@@ -1266,7 +1266,7 @@ TEST_F(ConverterTest, VariantExpansionForSuggestion) {
       std::unique_ptr<engine::Modules> modules,
       engine::ModulesPresetBuilder()
           .PresetUserDictionary(std::move(mock_user_dictionary))
-          .Build(std::make_unique<testing::MockDataManager>()));
+          .Build(std::make_unique<testing::TestDataManager>()));
 
   Converter converter(
       std::move(modules),
@@ -1998,7 +1998,7 @@ TEST_F(ConverterTest, RevertConversion) {
 
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<engine::Modules> modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
 
   auto converter = std::make_unique<Converter>(
       std::move(modules),
@@ -2674,7 +2674,7 @@ TEST_F(ConverterTest, Bugfix424676259) {
 
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<engine::Modules> modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
 
   auto converter = std::make_unique<Converter>(
       std::move(modules),
@@ -2722,7 +2722,7 @@ TEST_F(ConverterTest, CommitContext) {
 
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<engine::Modules> modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
 
   auto converter = std::make_unique<Converter>(
       std::move(modules),
@@ -2751,7 +2751,7 @@ TEST_F(ConverterTest, AddUserHistory) {
 
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<engine::Modules> modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
 
   auto converter = std::make_unique<Converter>(
       std::move(modules),
@@ -2799,7 +2799,7 @@ TEST_F(ConverterTest, PostCorrectInConversionMode) {
         std::unique_ptr<engine::Modules> modules,
         engine::ModulesPresetBuilder()
             .PresetSupplementalModel(std::move(supplemental_model))
-            .Build(std::make_unique<testing::MockDataManager>()));
+            .Build(std::make_unique<testing::TestDataManager>()));
     auto rewriter = std::make_unique<Rewriter>(*modules);
     std::unique_ptr<Converter> converter = CreateConverter(
         std::move(modules), std::move(rewriter), DEFAULT_PREDICTOR);
@@ -2862,7 +2862,7 @@ TEST_F(ConverterTest, PostCorrectInConversionMode) {
         std::unique_ptr<engine::Modules> modules,
         engine::ModulesPresetBuilder()
             .PresetSupplementalModel(std::move(supplemental_model))
-            .Build(std::make_unique<testing::MockDataManager>()));
+            .Build(std::make_unique<testing::TestDataManager>()));
 
     auto rewriter = std::make_unique<Rewriter>(*modules);
     std::unique_ptr<Converter> converter = CreateConverter(
@@ -2922,7 +2922,7 @@ TEST_F(ConverterTest, PostCorrectInConversionMode) {
         std::unique_ptr<engine::Modules> modules,
         engine::ModulesPresetBuilder()
             .PresetSupplementalModel(std::move(supplemental_model))
-            .Build(std::make_unique<testing::MockDataManager>()));
+            .Build(std::make_unique<testing::TestDataManager>()));
 
     auto rewriter = std::make_unique<Rewriter>(*modules);
     std::unique_ptr<Converter> converter = CreateConverter(
@@ -2984,7 +2984,7 @@ TEST_F(ConverterTest, ApplyUserHistoryToConversionSingleSegmentTest) {
 
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<engine::Modules> modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
 
   auto converter = std::make_unique<Converter>(
       std::move(modules),
@@ -3045,7 +3045,7 @@ TEST_F(ConverterTest, ApplyUserHistoryToConversionMultiSegmentTest) {
 
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<engine::Modules> modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
 
   auto converter = std::make_unique<Converter>(
       std::move(modules),
@@ -3097,7 +3097,7 @@ TEST_F(ConverterTest, ApplyUserHistoryToConversionFallbackWithoutBoundaryTest) {
 
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<engine::Modules> modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
 
   auto converter = std::make_unique<Converter>(
       std::move(modules),
@@ -3150,7 +3150,7 @@ TEST_F(ConverterTest,
 
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<engine::Modules> modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
 
   auto converter = std::make_unique<Converter>(
       std::move(modules),
@@ -3203,7 +3203,7 @@ TEST_F(ConverterTest, ApplyUserHistoryToConversionLegacyModeDisabledTest) {
 
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<engine::Modules> modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
 
   auto converter = std::make_unique<Converter>(
       std::move(modules),
@@ -3234,7 +3234,7 @@ TEST_F(ConverterTest, ApplyUserHistoryToConversionLegacyModeDisabledTest) {
 TEST_F(ConverterTest, ApplyUserHistoryToConversionE2ETest) {
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<engine::Modules> modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
   auto rewriter = std::make_unique<Rewriter>(*modules);
   std::unique_ptr<Converter> converter = CreateConverter(
       std::move(modules), std::move(rewriter), DEFAULT_PREDICTOR);
@@ -3306,7 +3306,7 @@ TEST_F(ConverterTest,
 
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<engine::Modules> modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
 
   auto converter = std::make_unique<Converter>(
       std::move(modules),
@@ -3419,7 +3419,7 @@ TEST_F(ConverterTest, ApplyPredictionToConversionMergedResultsTest) {
       std::unique_ptr<engine::Modules> modules,
       engine::ModulesPresetBuilder()
           .PresetSupplementalModel(std::move(supplemental_model))
-          .Build(std::make_unique<testing::MockDataManager>()));
+          .Build(std::make_unique<testing::TestDataManager>()));
 
   auto converter = std::make_unique<Converter>(
       std::move(modules),
@@ -3489,7 +3489,7 @@ TEST_F(ConverterTest, ApplyPredictionToConversionWeakHistoryDemotedTest) {
 
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<engine::Modules> modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
 
   auto converter = std::make_unique<Converter>(
       std::move(modules),
@@ -3553,7 +3553,7 @@ TEST_F(ConverterTest,
       std::unique_ptr<engine::Modules> modules,
       engine::ModulesPresetBuilder()
           .PresetSupplementalModel(std::move(supplemental_model))
-          .Build(std::make_unique<testing::MockDataManager>()));
+          .Build(std::make_unique<testing::TestDataManager>()));
 
   auto rewriter = std::make_unique<Rewriter>(*modules);
   std::unique_ptr<Converter> converter = CreateConverter(
@@ -3603,7 +3603,7 @@ TEST_F(
       std::unique_ptr<engine::Modules> modules,
       engine::ModulesPresetBuilder()
           .PresetSupplementalModel(std::move(supplemental_model))
-          .Build(std::make_unique<testing::MockDataManager>()));
+          .Build(std::make_unique<testing::TestDataManager>()));
 
   auto rewriter = std::make_unique<Rewriter>(*modules);
   std::unique_ptr<Converter> converter = CreateConverter(
@@ -3655,7 +3655,7 @@ TEST_F(ConverterTest, ApplyPredictionToConversionHistoryContextTest) {
       std::unique_ptr<engine::Modules> modules,
       engine::ModulesPresetBuilder()
           .PresetSupplementalModel(std::move(supplemental_model))
-          .Build(std::make_unique<testing::MockDataManager>()));
+          .Build(std::make_unique<testing::TestDataManager>()));
 
   auto rewriter = std::make_unique<Rewriter>(*modules);
   std::unique_ptr<Converter> converter = CreateConverter(

@@ -37,7 +37,7 @@
 #include "composer/composer.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "protocol/commands.pb.h"
 #include "request/conversion_request.h"
@@ -74,7 +74,7 @@ class T13nPromotionRewriterTest : public testing::TestWithTempUserProfile {
  protected:
   void SetUp() override {
     t13n_rewriter_ = std::make_unique<TransliterationRewriter>(
-        dictionary::PosMatcher(mock_data_manager_.GetPosMatcherData()));
+        dictionary::PosMatcher(test_data_manager_.GetPosMatcherData()));
 
     composer_ = composer::Composer();
     mobile_request_ = commands::Request();
@@ -95,7 +95,7 @@ class T13nPromotionRewriterTest : public testing::TestWithTempUserProfile {
   commands::Request mobile_request_;
 
  private:
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
 };
 
 TEST_F(T13nPromotionRewriterTest, Capability) {

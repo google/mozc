@@ -42,7 +42,7 @@
 #include "absl/strings/string_view.h"
 #include "base/util.h"
 #include "converter/attribute.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "engine/modules.h"
 #include "prediction/result.h"
@@ -90,7 +90,7 @@ class NumberDecoderTest : public ::testing::TestWithParam<TestParam> {
  public:
   NumberDecoderTest()
       : modules_(engine::Modules::Create(
-                     std::make_unique<testing::MockDataManager>())
+                     std::make_unique<testing::TestDataManager>())
                      .value()) {}
 
   const dictionary::PosMatcher& pos_matcher() const {

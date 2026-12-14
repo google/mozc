@@ -36,7 +36,7 @@
 #include "absl/strings/string_view.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
@@ -87,14 +87,14 @@ bool HasZipcodeAndAddress(const Segments& segments,
 class ZipcodeRewriterTest : public testing::TestWithTempUserProfile {
  protected:
   ZipcodeRewriterTest()
-      : pos_matcher_(mock_data_manager_.GetPosMatcherData()) {}
+      : pos_matcher_(test_data_manager_.GetPosMatcherData()) {}
 
   ZipcodeRewriter CreateZipcodeRewriter() const {
     return ZipcodeRewriter(pos_matcher_);
   }
 
  private:
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
 
  protected:
   const dictionary::PosMatcher pos_matcher_;

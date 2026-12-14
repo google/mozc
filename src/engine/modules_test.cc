@@ -37,7 +37,7 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/types/span.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/dictionary_mock.h"
 #include "dictionary/pos_id_map.h"
@@ -52,29 +52,29 @@ namespace engine {
 TEST(ModulesTest, CreateTest) {
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<const engine::Modules> modules,
-      Modules::Create(std::make_unique<testing::MockDataManager>()));
+      Modules::Create(std::make_unique<testing::TestDataManager>()));
   EXPECT_GT(modules->GetPosIdMap().GetPosIdCount(), 0);
 }
 
 TEST(ModulesTest, BuildTwiceTest) {
   ModulesPresetBuilder builder;
 
-  EXPECT_TRUE(builder.Build(std::make_unique<testing::MockDataManager>()).ok());
+  EXPECT_TRUE(builder.Build(std::make_unique<testing::TestDataManager>()).ok());
   EXPECT_FALSE(
-      builder.Build(std::make_unique<testing::MockDataManager>()).ok());
+      builder.Build(std::make_unique<testing::TestDataManager>()).ok());
 }
 
 TEST(ModulesTest, PresetTest) {
-  testing::MockDataManager mock_data_manager;
+  testing::TestDataManager test_data_manager;
 
   // PosMatcher
   auto pos_matcher = std::make_unique<dictionary::PosMatcher>(
-      mock_data_manager.GetPosMatcherData());
+      test_data_manager.GetPosMatcherData());
   const dictionary::PosMatcher* pos_matcher_ptr = pos_matcher.get();
 
   // PosIdMap
   auto pos_id_map = std::make_unique<dictionary::PosIdMap>(
-      mock_data_manager.GetPosIdMapData());
+      test_data_manager.GetPosIdMapData());
   const dictionary::PosIdMap* pos_id_map_ptr = pos_id_map.get();
 
   // UserDictionary
@@ -93,7 +93,7 @@ TEST(ModulesTest, PresetTest) {
           .PresetPosIdMap(std::move(pos_id_map))
           .PresetUserDictionary(std::move(user_dictionary))
           .PresetDictionary(std::move(dictionary))
-          .Build(std::make_unique<testing::MockDataManager>()));
+          .Build(std::make_unique<testing::TestDataManager>()));
 
   EXPECT_EQ(&modules->GetPosMatcher(), pos_matcher_ptr);
   EXPECT_EQ(&modules->GetPosIdMap(), pos_id_map_ptr);
@@ -104,10 +104,10 @@ TEST(ModulesTest, PresetTest) {
 TEST(ModulesTest, SupplementalModelTest) {
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<Modules> modules1,
-      Modules::Create(std::make_unique<testing::MockDataManager>()));
+      Modules::Create(std::make_unique<testing::TestDataManager>()));
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<Modules> modules2,
-      Modules::Create(std::make_unique<testing::MockDataManager>()));
+      Modules::Create(std::make_unique<testing::TestDataManager>()));
 
   // Returns the same non-null static instance by default.
   EXPECT_TRUE(&modules1->GetSupplementalModel());
@@ -122,7 +122,7 @@ TEST(ModulesTest, SupplementalModelTest) {
       std::unique_ptr<Modules> modules3,
       ModulesPresetBuilder()
           .PresetSupplementalModel(std::move(supplemental_model))
-          .Build(std::make_unique<testing::MockDataManager>()));
+          .Build(std::make_unique<testing::TestDataManager>()));
 
   EXPECT_NE(&modules1->GetSupplementalModel(),
             &modules3->GetSupplementalModel());
@@ -131,13 +131,13 @@ TEST(ModulesTest, SupplementalModelTest) {
   // The default static instance is used again.
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<Modules> modules4,
-      Modules::Create(std::make_unique<testing::MockDataManager>()));
+      Modules::Create(std::make_unique<testing::TestDataManager>()));
   EXPECT_EQ(&modules1->GetSupplementalModel(),
             &modules4->GetSupplementalModel());
 }
 
 TEST(ModulesTest, RejectsInvalidPosMatcherData) {
-  class BrokenPosMatcherDataManager : public testing::MockDataManager {
+  class BrokenPosMatcherDataManager : public testing::TestDataManager {
    public:
     explicit BrokenPosMatcherDataManager(std::vector<uint16_t> data)
         : data_(std::move(data)) {}
@@ -161,7 +161,7 @@ TEST(ModulesTest, RejectsInvalidPosMatcherData) {
 }
 
 TEST(ModulesTest, RejectsEmptyPosGroupData) {
-  class EmptyPosGroupDataManager : public testing::MockDataManager {
+  class EmptyPosGroupDataManager : public testing::TestDataManager {
    public:
     absl::Span<const uint8_t> GetPosGroupData() const override { return {}; }
   };

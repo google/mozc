@@ -52,7 +52,7 @@
 #include "base/file/temp_dir.h"
 #include "base/file_util.h"
 #include "base/random.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/dictionary_mock.h"
 #include "dictionary/dictionary_test_util.h"
@@ -180,21 +180,21 @@ class UserDictionaryTest : public testing::TestWithTempUserProfile {
   std::unique_ptr<UserDictionary> CreateDictionaryWithMockPos() {
     return std::make_unique<UserDictionary>(
         std::make_unique<UserPosMock>(),
-        dictionary::PosMatcher(mock_data_manager_.GetPosMatcherData()));
+        dictionary::PosMatcher(test_data_manager_.GetPosMatcherData()));
   }
 
   // Creates a user dictionary with actual pos data.
   std::unique_ptr<UserDictionary> CreateDictionary() {
     return std::make_unique<UserDictionary>(
-        make_unique_from_tuples<UserPos>(mock_data_manager_.GetUserPosData()),
-        dictionary::PosMatcher(mock_data_manager_.GetPosMatcherData()));
+        make_unique_from_tuples<UserPos>(test_data_manager_.GetUserPosData()),
+        dictionary::PosMatcher(test_data_manager_.GetPosMatcherData()));
   }
 
   std::unique_ptr<UserDictionary> CreateDictionaryWithFilename(
       std::string filename) {
     return std::make_unique<UserDictionary>(
-        make_unique_from_tuples<UserPos>(mock_data_manager_.GetUserPosData()),
-        dictionary::PosMatcher(mock_data_manager_.GetPosMatcherData()),
+        make_unique_from_tuples<UserPos>(test_data_manager_.GetUserPosData()),
+        dictionary::PosMatcher(test_data_manager_.GetPosMatcherData()),
         std::move(filename));
   }
 
@@ -295,7 +295,7 @@ class UserDictionaryTest : public testing::TestWithTempUserProfile {
   }
 
  private:
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
 };
 
 TEST_F(UserDictionaryTest, TestLookupPredictiveCallback) {
@@ -565,9 +565,9 @@ TEST_F(UserDictionaryTest, TestLookupExactWithSuggestionOnlyWords) {
   }
 
   // "suggestion_only" should not be looked up.
-  const testing::MockDataManager mock_data_manager;
+  const testing::TestDataManager test_data_manager;
   const dictionary::PosMatcher pos_matcher(
-      mock_data_manager.GetPosMatcherData());
+      test_data_manager.GetPosMatcherData());
   const uint16_t kNounId = pos_matcher.GetGeneralNounId();
   EXPECT_THAT(LookupExact("key", *user_dic),
               ElementsAre(Entry{"key", "noun", kNounId, kNounId}));
@@ -606,9 +606,9 @@ TEST_F(UserDictionaryTest, TestLookupWithNoPos) {
   }
 
   // NO_POS words are looked up.
-  const testing::MockDataManager mock_data_manager;
+  const testing::TestDataManager test_data_manager;
   const dictionary::PosMatcher pos_matcher(
-      mock_data_manager.GetPosMatcherData());
+      test_data_manager.GetPosMatcherData());
   const uint16_t kNounId = pos_matcher.GetGeneralNounId();
   const uint16_t kUnknownId = pos_matcher.GetUnknownId();
   const Entry kExpected2[] = {
@@ -930,9 +930,9 @@ TEST_F(UserDictionaryTest, TestPopulateTokenFromUserPosToken) {
   std::unique_ptr<UserDictionary> dic(CreateDictionaryWithMockPos());
   dic->WaitForReloader();
 
-  const testing::MockDataManager mock_data_manager;
+  const testing::TestDataManager test_data_manager;
   const dictionary::PosMatcher pos_matcher(
-      mock_data_manager.GetPosMatcherData());
+      test_data_manager.GetPosMatcherData());
 
   UserPos::Token user_token{.key = "key", .value = "value", .id = 10};
   user_token.set_pos_type(user_dictionary::UserDictionary::

@@ -40,7 +40,7 @@
 #include "converter/candidate.h"
 #include "converter/segments.h"
 #include "converter/segments_matchers.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_mock.h"
 #include "dictionary/pos_matcher.h"
 #include "protocol/commands.pb.h"
@@ -112,7 +112,7 @@ class LanguageAwareRewriterTest : public testing::TestWithTempUserProfile {
     return rewriter->Rewrite(request, segments);
   }
 
-  const testing::MockDataManager data_manager_;
+  const testing::TestDataManager data_manager_;
 };
 
 void PushFrontCandidate(const absl::string_view data, Segment* segment) {

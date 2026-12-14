@@ -40,7 +40,7 @@
 #include "base/container/tuple.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "request/conversion_request.h"
 #include "testing/gunit.h"
@@ -121,7 +121,7 @@ class CollocationRewriterTest : public testing::TestWithTempUserProfile {
     return result;
   }
 
-  const mozc::testing::MockDataManager data_manager_;
+  const mozc::testing::TestDataManager data_manager_;
   PosMatcher pos_matcher_;
 
  private:

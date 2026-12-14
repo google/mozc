@@ -37,7 +37,7 @@
 #include "absl/strings/string_view.h"
 #include "converter/immutable_converter.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "engine/modules.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -48,7 +48,7 @@ namespace mozc {
 
 TEST(ReverseConverterTest, ReverseConvert) {
   std::unique_ptr<const engine::Modules> modules =
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>())
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>())
           .value();
   const ImmutableConverter immutable_converter(*modules);
   const converter::ReverseConverter reverse_converter(immutable_converter);

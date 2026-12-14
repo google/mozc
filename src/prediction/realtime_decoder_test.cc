@@ -42,7 +42,6 @@
 #include "converter/immutable_converter_interface.h"
 #include "converter/inner_segment.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
 #include "prediction/result.h"
 #include "request/conversion_request.h"
 #include "request/options.h"

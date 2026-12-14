@@ -27,22 +27,22 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-#ifndef MOZC_DATA_MANAGER_TESTING_MOCK_DATA_MANAGER_H_
-#define MOZC_DATA_MANAGER_TESTING_MOCK_DATA_MANAGER_H_
+#ifndef MOZC_DATA_MANAGER_TESTING_TEST_DATA_MANAGER_H_
+#define MOZC_DATA_MANAGER_TESTING_TEST_DATA_MANAGER_H_
 
 #include "data_manager/data_manager.h"
 
 namespace mozc {
 namespace testing {
 
-class MockDataManager : public DataManager {
+class TestDataManager : public DataManager {
  public:
-  MockDataManager();
-  MockDataManager(const MockDataManager&) = delete;
-  MockDataManager& operator=(const MockDataManager&) = delete;
+  TestDataManager();
+  TestDataManager(const TestDataManager&) = delete;
+  TestDataManager& operator=(const TestDataManager&) = delete;
 };
 
 }  // namespace testing
 }  // namespace mozc
 
-#endif  // MOZC_DATA_MANAGER_TESTING_MOCK_DATA_MANAGER_H_
+#endif  // MOZC_DATA_MANAGER_TESTING_TEST_DATA_MANAGER_H_

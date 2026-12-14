@@ -38,7 +38,7 @@
 
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_id_map.h"
 #include "testing/gunit.h"
 
@@ -47,8 +47,8 @@ namespace {
 
 class PosPatternMatcherTest : public ::testing::Test {
  protected:
-  const testing::MockDataManager mock_data_manager_;
-  const PosIdMap pos_id_map_{mock_data_manager_.GetPosIdMapData()};
+  const testing::TestDataManager test_data_manager_;
+  const PosIdMap pos_id_map_{test_data_manager_.GetPosIdMapData()};
 
   uint16_t FindPosId(absl::string_view pos_string) const {
     for (size_t id = 0; id < pos_id_map_.GetPosIdCount(); ++id) {

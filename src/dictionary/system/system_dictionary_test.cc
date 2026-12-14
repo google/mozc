@@ -49,7 +49,7 @@
 #include "absl/types/span.h"
 #include "base/file/temp_dir.h"
 #include "base/file_util.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/dictionary_mock.h"
 #include "dictionary/dictionary_test_util.h"
@@ -80,7 +80,7 @@ using ::testing::Return;
 class SystemDictionaryTest : public testing::TestWithTempUserProfile {
  protected:
   SystemDictionaryTest()
-      : pos_matcher_(mock_data_manager_.GetPosMatcherData()),
+      : pos_matcher_(test_data_manager_.GetPosMatcherData()),
         text_dict_(pos_matcher_),
         temp_dir_(testing::MakeTempDirectoryOrDie()),
         dic_fn_(FileUtil::JoinPath(temp_dir_.path(), "mozc.dic")) {
@@ -114,7 +114,7 @@ class SystemDictionaryTest : public testing::TestWithTempUserProfile {
   bool CompareTokensForLookup(const Token& a, const Token& b,
                               bool reverse) const;
 
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
   dictionary::PosMatcher pos_matcher_;
   TextDictionaryLoader text_dict_;
 

@@ -37,7 +37,7 @@
 #include "absl/strings/string_view.h"
 #include "base/port.h"
 #include "data_manager/data_manager.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "engine/modules.h"
 #include "engine/supplemental_model_interface.h"
 #include "prediction/user_history_storage.h"
@@ -129,7 +129,7 @@ class EngineTest : public testing::TestWithTempUserProfile {
 
 TEST_F(EngineTest, ReloadModulesTest) {
   std::unique_ptr<Modules> modules =
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>())
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>())
           .value();
 
   CHECK_OK(engine_->ReloadModules(std::move(modules)));
@@ -212,7 +212,7 @@ TEST_F(EngineTest, SupplementalModelReloadTest) {
   std::unique_ptr<Modules> modules =
       engine::ModulesPresetBuilder()
           .PresetSupplementalModel(std::move(supplemental_model))
-          .Build(std::make_unique<testing::MockDataManager>())
+          .Build(std::make_unique<testing::TestDataManager>())
           .value();
   CHECK_OK(engine_->ReloadModules(std::move(modules)));
 
@@ -240,7 +240,7 @@ TEST_F(EngineTest, ReloadModulesSyncsUserHistoryStorageTest) {
   }
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<Modules> initial_modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
   ASSERT_OK(engine_->ReloadModules(std::move(initial_modules)));
 
   EXPECT_TRUE(engine_->AddUserHistory("てすと", "テスト"));
@@ -253,7 +253,7 @@ TEST_F(EngineTest, ReloadModulesSyncsUserHistoryStorageTest) {
   // the user history file still exists on disk.
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<Modules> prebuilt_modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
   prebuilt_modules->GetUserHistoryStorage().Wait();
   EXPECT_FALSE(prebuilt_modules->GetUserHistoryStorage().IsEmpty());
 
@@ -272,7 +272,7 @@ TEST_F(EngineTest, ReloadModulesSyncsUserHistoryStorageTest) {
   // converter's storage and reload it into the new Modules instance.
   ASSERT_OK_AND_ASSIGN(
       std::unique_ptr<Modules> empty_prebuilt_modules,
-      engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+      engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
   empty_prebuilt_modules->GetUserHistoryStorage().Wait();
   EXPECT_TRUE(empty_prebuilt_modules->GetUserHistoryStorage().IsEmpty());
 

@@ -41,7 +41,7 @@
 #include "converter/candidate.h"
 #include "converter/inner_segment.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "protocol/commands.pb.h"
 #include "request/conversion_request.h"
 #include "request/request_test_util.h"
@@ -122,10 +122,10 @@ bool HasCandidate(const Segments& segments, int index,
 class SymbolRewriterTest : public testing::TestWithTempUserProfile {
  protected:
   void SetUp() override {
-    data_manager_ = std::make_unique<testing::MockDataManager>();
+    data_manager_ = std::make_unique<testing::TestDataManager>();
   }
 
-  std::unique_ptr<testing::MockDataManager> data_manager_;
+  std::unique_ptr<testing::TestDataManager> data_manager_;
 };
 
 // Note that these tests are using default symbol dictionary.

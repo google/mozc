@@ -41,7 +41,7 @@
 #include "base/number_util.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "rewriter/rewriter_interface.h"
 #include "testing/gunit.h"
@@ -68,9 +68,9 @@ void AddCandidateWithContentValue(Segment* segment,
 class FocusCandidateRewriterTest : public testing::TestWithTempUserProfile {
  protected:
   void SetUp() override {
-    dictionary::PosMatcher pos_matcher(mock_data_manager_.GetPosMatcherData());
+    dictionary::PosMatcher pos_matcher(test_data_manager_.GetPosMatcherData());
     rewriter_ = make_unique_from_tuples<FocusCandidateRewriter>(
-        mock_data_manager_.GetCounterSuffixSortedArray(),
+        test_data_manager_.GetCounterSuffixSortedArray(),
         std::move(pos_matcher));
   }
 
@@ -78,7 +78,7 @@ class FocusCandidateRewriterTest : public testing::TestWithTempUserProfile {
 
  private:
   std::unique_ptr<FocusCandidateRewriter> rewriter_;
-  testing::MockDataManager mock_data_manager_;
+  testing::TestDataManager test_data_manager_;
 };
 
 TEST_F(FocusCandidateRewriterTest, FocusCandidateRewriterInvalidQuery) {

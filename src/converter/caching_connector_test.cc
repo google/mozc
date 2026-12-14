@@ -37,7 +37,7 @@
 #include <utility>
 
 #include "converter/connector.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "engine/modules.h"
 #include "testing/gmock.h"
@@ -51,7 +51,7 @@ class CachingConnectorTest : public ::testing::Test {
   void SetUp() override {
     ASSERT_OK_AND_ASSIGN(
         modules_,
-        engine::Modules::Create(std::make_unique<testing::MockDataManager>()));
+        engine::Modules::Create(std::make_unique<testing::TestDataManager>()));
   }
 
   const Connector& connector() const { return modules_->GetConnector(); }

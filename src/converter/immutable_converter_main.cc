@@ -74,7 +74,7 @@ id	key	value	begin_pos	end_pos	lid	rid	wcost	cost	bnext	enext	prev	next
 #include "converter/segments.h"
 #include "data_manager/data_manager.h"
 #include "data_manager/oss/oss_data_manager.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "engine/modules.h"
 #include "request/conversion_request.h"
 
@@ -118,7 +118,7 @@ std::unique_ptr<const DataManager> CreateDataManager(
     return std::make_unique<const oss::OssDataManager>();
   }
   if (dictionary == "mock") {
-    return std::make_unique<const testing::MockDataManager>();
+    return std::make_unique<const testing::TestDataManager>();
   }
   if (!dictionary.empty()) {
     std::cout << "ERROR: Unknown dictionary name: " << dictionary << std::endl;

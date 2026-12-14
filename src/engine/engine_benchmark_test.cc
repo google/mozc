@@ -54,7 +54,7 @@
 #include "absl/status/statusor.h"
 #include "data_manager/data_manager.h"
 #include "data_manager/oss/oss_data_manager.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "engine/engine.h"
 #include "testing/benchmark.h"
 #include "testing/mozctest.h"
@@ -67,7 +67,7 @@ void BM_InitEngineWithMockData(benchmark::State& state) {
 
   for (auto s : state) {
     {
-      auto data_manager = std::make_unique<testing::MockDataManager>();
+      auto data_manager = std::make_unique<testing::TestDataManager>();
       absl::StatusOr<std::unique_ptr<Engine>> engine_status =
           Engine::CreateEngine(std::move(data_manager));
       state.PauseTiming();

@@ -36,7 +36,7 @@
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -56,7 +56,7 @@ class HistoryReconstructorTestPeer : testing::TestPeer<HistoryReconstructor> {
 };
 
 TEST(HistoryReconstructorTest, GetLastConnectivePart) {
-  const testing::MockDataManager data_manager;
+  const testing::TestDataManager data_manager;
   const dictionary::PosMatcher pos_matcher(data_manager.GetPosMatcherData());
   converter::HistoryReconstructor reconstructor(pos_matcher);
   HistoryReconstructorTestPeer reconstructor_peer(reconstructor);
@@ -138,7 +138,7 @@ TEST(HistoryReconstructorTest, GetLastConnectivePart) {
 }
 
 TEST(HistoryReconstructorTest, ReconstructHistory) {
-  const testing::MockDataManager data_manager;
+  const testing::TestDataManager data_manager;
   const dictionary::PosMatcher pos_matcher(data_manager.GetPosMatcherData());
   const converter::HistoryReconstructor reconstructor(pos_matcher);
 

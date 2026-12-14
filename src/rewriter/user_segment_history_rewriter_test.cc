@@ -52,7 +52,7 @@
 #include "converter/candidate.h"
 #include "converter/inner_segment.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_group.h"
 #include "dictionary/pos_matcher.h"
 #include "protocol/commands.pb.h"
@@ -131,8 +131,8 @@ void AppendCandidateSuffixWithLid(Segment* segment, size_t index,
 class UserSegmentHistoryRewriterTest : public testing::TestWithTempUserProfile {
  protected:
   UserSegmentHistoryRewriterTest()
-      : pos_matcher_(mock_data_manager_.GetPosMatcherData()),
-        pos_group_(mock_data_manager_.GetPosGroupData()) {}
+      : pos_matcher_(test_data_manager_.GetPosMatcherData()),
+        pos_group_(test_data_manager_.GetPosGroupData()) {}
 
   void SetUp() override {
     request_ = std::make_unique<commands::Request>();
@@ -164,7 +164,7 @@ class UserSegmentHistoryRewriterTest : public testing::TestWithTempUserProfile {
 
   std::unique_ptr<NumberRewriter> CreateNumberRewriter() const {
     return make_unique_from_tuples<NumberRewriter>(
-        mock_data_manager_.GetCounterSuffixSortedArray(), pos_matcher_);
+        test_data_manager_.GetCounterSuffixSortedArray(), pos_matcher_);
   }
 
   std::unique_ptr<UserSegmentHistoryRewriter> CreateUserSegmentHistoryRewriter()
@@ -200,7 +200,7 @@ class UserSegmentHistoryRewriterTest : public testing::TestWithTempUserProfile {
   std::unique_ptr<commands::Request> request_;
 
  private:
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
   const PosMatcher pos_matcher_;
   const PosGroup pos_group_;
 };

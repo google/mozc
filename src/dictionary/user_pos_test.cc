@@ -38,7 +38,7 @@
 
 #include "absl/algorithm/container.h"
 #include "absl/strings/string_view.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "testing/gunit.h"
 
 namespace mozc {
@@ -48,10 +48,10 @@ class UserPosTest : public ::testing::Test {
  public:
   UserPosTest()
       : user_pos_(std::make_from_tuple<UserPos>(
-            mock_data_manager_.GetUserPosData())) {}
+            test_data_manager_.GetUserPosData())) {}
 
  protected:
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
   const UserPos user_pos_;
 };
 

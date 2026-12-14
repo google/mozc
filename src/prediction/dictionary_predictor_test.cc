@@ -58,7 +58,7 @@
 #include "converter/attribute.h"
 #include "converter/connector.h"
 #include "converter/inner_segment.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/dictionary_mock.h"
 #include "dictionary/dictionary_token.h"
@@ -192,7 +192,7 @@ class MockDataAndPredictor {
     absl::StatusOr<std::unique_ptr<engine::Modules>> modules_status =
         engine::ModulesPresetBuilder()
             .PresetSupplementalModel(std::move(supplemental_model))
-            .Build(std::make_unique<testing::MockDataManager>());
+            .Build(std::make_unique<testing::TestDataManager>());
     CHECK_OK(modules_status.status());
     modules_ = *std::move(modules_status);
     auto mock_aggregator =
@@ -210,7 +210,7 @@ class MockDataAndPredictor {
     auto dictionary = std::make_unique<MockDictionary>();
     mock_dictionary_ = dictionary.get();
 
-    auto data_manager = std::make_unique<testing::MockDataManager>();
+    auto data_manager = std::make_unique<testing::TestDataManager>();
 
     auto single_kanji_dictionary =
         std::make_unique<MockSingleKanjiDictionary>();

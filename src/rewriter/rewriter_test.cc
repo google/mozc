@@ -46,7 +46,7 @@
 #include "converter/candidate.h"
 #include "converter/inner_segment.h"
 #include "converter/segments.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "engine/modules.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
@@ -76,7 +76,7 @@ class RewriterTest : public testing::TestWithTempUserProfile {
  protected:
   void SetUp() override {
     auto modules =
-        engine::Modules::Create(std::make_unique<testing::MockDataManager>());
+        engine::Modules::Create(std::make_unique<testing::TestDataManager>());
     CHECK_OK(modules);
     modules_ = *std::move(modules);
     rewriter_ = std::make_unique<Rewriter>(*modules_);

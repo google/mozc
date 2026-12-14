@@ -163,7 +163,7 @@ mozc_cc_test(
         ":special_key",
         ":table",
         "//config:config_handler",
-        "//data_manager/testing:mock_data_manager",
+        "//data_manager/testing:test_data_manager",
         "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",
         "//testing:gunit_main",

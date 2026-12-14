@@ -194,7 +194,7 @@ mozc_cc_test(
         ":system_dictionary_builder",
         "//base:file_util",
         "//base/file:temp_dir",
-        "//data_manager/testing:mock_data_manager",
+        "//data_manager/testing:test_data_manager",
         "//dictionary:dictionary_interface",
         "//dictionary:dictionary_mock",
         "//dictionary:dictionary_test_util",
@@ -219,7 +219,7 @@ mozc_cc_test(
     deps = [
         ":codec",
         ":value_dictionary",
-        "//data_manager/testing:mock_data_manager",
+        "//data_manager/testing:test_data_manager",
         "//dictionary:dictionary_interface",
         "//dictionary:dictionary_mock",
         "//dictionary:dictionary_test_util",

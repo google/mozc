@@ -36,7 +36,7 @@
 #include "absl/types/span.h"
 #include "base/file/temp_dir.h"
 #include "base/file_util.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_token.h"
 #include "dictionary/pos_matcher.h"
 #include "testing/gmock.h"
@@ -72,14 +72,14 @@ constexpr char kReadingCorrectionLines[] =
 class TextDictionaryLoaderTest : public ::testing::Test {
  protected:
   TextDictionaryLoaderTest()
-      : pos_matcher_(mock_data_manager_.GetPosMatcherData()),
+      : pos_matcher_(test_data_manager_.GetPosMatcherData()),
         temp_dir_(testing::MakeTempDirectoryOrDie()) {}
 
   std::unique_ptr<TextDictionaryLoader> CreateTextDictionaryLoader() {
     return std::make_unique<TextDictionaryLoader>(pos_matcher_);
   }
 
-  testing::MockDataManager mock_data_manager_;
+  testing::TestDataManager test_data_manager_;
   PosMatcher pos_matcher_;
   TempDirectory temp_dir_;
 };

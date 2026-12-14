@@ -45,7 +45,7 @@
 #include "converter/candidate.h"
 #include "converter/segments.h"
 #include "data_manager/emoji_data.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -184,7 +184,7 @@ class EmojiRewriterTest : public testing::TestWithTempUserProfile {
       : rewriter_(std::make_from_tuple<EmojiRewriter>(
             test_emoji_data_.GetEmojiRewriterData())),
         full_data_rewriter_(std::make_from_tuple<EmojiRewriter>(
-            mock_data_manager_.GetEmojiRewriterData())) {}
+            test_data_manager_.GetEmojiRewriterData())) {}
 
  protected:
   void SetUp() override {
@@ -202,7 +202,7 @@ class EmojiRewriterTest : public testing::TestWithTempUserProfile {
   }
 
  protected:
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
   const TestEmojiData test_emoji_data_;
   const EmojiRewriter rewriter_;
   const EmojiRewriter full_data_rewriter_;
@@ -291,7 +291,7 @@ TEST_F(EmojiRewriterTest, NoConversionWithDisabledSettings) {
 }
 
 TEST_F(EmojiRewriterTest, CheckDescription) {
-  const testing::MockDataManager data_manager;
+  const testing::TestDataManager data_manager;
   Segments segments;
   VariantsRewriter variants_rewriter(
       dictionary::PosMatcher(data_manager.GetPosMatcherData()));

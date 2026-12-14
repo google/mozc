@@ -41,7 +41,7 @@
 #include "composer/table.h"
 #include "config/config_handler.h"
 #include "converter/attribute.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/dictionary_mock.h"
 #include "dictionary/dictionary_token.h"
@@ -134,7 +134,7 @@ class DictionaryDecoderTest : public ::testing::Test {
   }
 
   void InitWithMockDictionary(std::unique_ptr<MockDictionary> mock_dict) {
-    auto data_manager = std::make_unique<testing::MockDataManager>();
+    auto data_manager = std::make_unique<testing::TestDataManager>();
     pos_matcher_ =
         std::make_unique<PosMatcher>(data_manager->GetPosMatcherData());
     ASSERT_OK_AND_ASSIGN(modules_, engine::ModulesPresetBuilder()

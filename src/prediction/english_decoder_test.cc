@@ -41,7 +41,7 @@
 #include "composer/composer.h"
 #include "composer/table.h"
 #include "config/config_handler.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/dictionary_mock.h"
 #include "dictionary/dictionary_token.h"
@@ -131,7 +131,7 @@ class EnglishDecoderTest : public ::testing::Test {
             {"hello", "hello"},
         }});
 
-    auto data_manager = std::make_unique<testing::MockDataManager>();
+    auto data_manager = std::make_unique<testing::TestDataManager>();
     ASSERT_OK_AND_ASSIGN(modules_, engine::ModulesPresetBuilder()
                                        .PresetDictionary(std::move(mock_dict))
                                        .Build(std::move(data_manager)));

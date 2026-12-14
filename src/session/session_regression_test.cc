@@ -44,7 +44,7 @@
 #include "composer/key_parser.h"
 #include "composer/table.h"
 #include "config/config_handler.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "engine/engine.h"
 #include "engine/mock_data_engine_factory.h"
 #include "protocol/candidate_window.pb.h"
@@ -163,7 +163,7 @@ class SessionRegressionTest : public testing::TestWithTempUserProfile {
     session_->SetTable(table);
   }
 
-  const testing::MockDataManager data_manager_;
+  const testing::TestDataManager data_manager_;
   absl::FlagSaver flag_saver_;
   std::unique_ptr<SessionHandler> handler_;
   std::unique_ptr<session::Session> session_;

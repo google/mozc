@@ -34,7 +34,7 @@
 #include <vector>
 
 #include "absl/strings/string_view.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/dictionary_interface.h"
 #include "dictionary/dictionary_mock.h"
 #include "dictionary/dictionary_test_util.h"
@@ -60,7 +60,7 @@ using ::testing::Return;
 class ValueDictionaryTest : public ::testing::Test {
  protected:
   ValueDictionaryTest()
-      : pos_matcher_(mock_data_manager_.GetPosMatcherData()) {}
+      : pos_matcher_(test_data_manager_.GetPosMatcherData()) {}
 
   void SetUp() override {
     louds_trie_builder_ = std::make_unique<LoudsTrieBuilder>();
@@ -90,7 +90,7 @@ class ValueDictionaryTest : public ::testing::Test {
   }
 
  private:
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
 
  protected:
   const PosMatcher pos_matcher_;

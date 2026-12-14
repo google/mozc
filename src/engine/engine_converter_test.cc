@@ -58,7 +58,7 @@
 #include "converter/inner_segment.h"
 #include "converter/segments.h"
 #include "converter/segments_matchers.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "engine/candidate_list.h"
 #include "engine/engine.h"
 #include "engine/engine_converter_interface.h"
@@ -436,7 +436,7 @@ class EngineConverterTest : public testing::TestWithTempUserProfile {
   std::shared_ptr<Config> config_;
 
  private:
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
 };
 
 #define EXPECT_SELECTED_CANDIDATE_INDICES_EQ(converter, indices) \

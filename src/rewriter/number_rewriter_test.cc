@@ -48,7 +48,7 @@
 #include "converter/inner_segment.h"
 #include "converter/segments.h"
 #include "converter/segments_matchers.h"
-#include "data_manager/testing/mock_data_manager.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "dictionary/pos_matcher.h"
 #include "protocol/commands.pb.h"
 #include "request/conversion_request.h"
@@ -126,7 +126,7 @@ bool FindCandidateId(const Segment& segment, const absl::string_view value,
 
 class NumberRewriterTest : public testing::TestWithTempUserProfile {
  protected:
-  NumberRewriterTest() : pos_matcher_(mock_data_manager_.GetPosMatcherData()) {}
+  NumberRewriterTest() : pos_matcher_(test_data_manager_.GetPosMatcherData()) {}
 
   void SetUp() override {
     config::CharacterFormManager::GetCharacterFormManager()->ClearHistory();
@@ -138,11 +138,11 @@ class NumberRewriterTest : public testing::TestWithTempUserProfile {
 
   std::unique_ptr<NumberRewriter> CreateNumberRewriter() {
     return make_unique_from_tuples<NumberRewriter>(
-        mock_data_manager_.GetCounterSuffixSortedArray(), pos_matcher_);
+        test_data_manager_.GetCounterSuffixSortedArray(), pos_matcher_);
   }
 
  private:
-  const testing::MockDataManager mock_data_manager_;
+  const testing::TestDataManager test_data_manager_;
 
  protected:
   const PosMatcher pos_matcher_;
