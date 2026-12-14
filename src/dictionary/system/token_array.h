@@ -27,8 +27,8 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-#ifndef MOZC_STORAGE_LOUDS_BIT_VECTOR_BASED_ARRAY_H_
-#define MOZC_STORAGE_LOUDS_BIT_VECTOR_BASED_ARRAY_H_
+#ifndef MOZC_DICTIONARY_SYSTEM_TOKEN_ARRAY_H_
+#define MOZC_DICTIONARY_SYSTEM_TOKEN_ARRAY_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -38,16 +38,15 @@
 #include "storage/louds/simple_succinct_bit_vector_index.h"
 
 namespace mozc {
-namespace storage {
-namespace louds {
+namespace dictionary {
 
 // Implementation of an array of variable length of data by using bit vector
-// supporting Rank/Select operations.
-class BitVectorBasedArray {
+// supporting Select operations.
+class TokenArray {
  public:
-  BitVectorBasedArray() = default;
-  BitVectorBasedArray(const BitVectorBasedArray &) = delete;
-  BitVectorBasedArray &operator=(const BitVectorBasedArray &) = delete;
+  TokenArray() = default;
+  TokenArray(const TokenArray&) = delete;
+  TokenArray& operator=(const TokenArray&) = delete;
 
   bool Open(absl::Span<const uint8_t> image);
   bool Open(absl::string_view image) {
@@ -59,7 +58,7 @@ class BitVectorBasedArray {
   // Returns a pointer to the element and its length. Returns ("", *length = 0)
   // if |index| or the computed element range is out of bounds.
   // Note: the result may contain '\0' chars, or may NOT be '\0'-terminated.
-  const char *Get(size_t index, size_t *length) const;
+  const char* Get(size_t index, size_t* length) const;
 
   // Returns the element slice as a byte span, or an empty span if |index| or
   // the computed element range is out of bounds.
@@ -69,14 +68,13 @@ class BitVectorBasedArray {
   absl::Span<const uint8_t> data() const { return data_; }
 
  private:
-  SimpleSuccinctBitVectorIndex index_;
+  storage::louds::SimpleSuccinctBitVectorIndex index_;
   uint32_t base_length_ = 0;
   uint32_t step_length_ = 0;
   absl::Span<const uint8_t> data_;
 };
 
-}  // namespace louds
-}  // namespace storage
+}  // namespace dictionary
 }  // namespace mozc
 
-#endif  // MOZC_STORAGE_LOUDS_BIT_VECTOR_BASED_ARRAY_H_
+#endif  // MOZC_DICTIONARY_SYSTEM_TOKEN_ARRAY_H_
