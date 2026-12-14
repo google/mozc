@@ -59,7 +59,7 @@
 #include "engine/engine.h"
 #include "engine/engine_converter.h"
 #include "engine/engine_mock.h"
-#include "engine/mock_data_engine_factory.h"
+#include "engine/test_data_engine_factory.h"
 #include "protocol/candidate_window.pb.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -416,7 +416,7 @@ class SessionTest : public testing::TestWithTempUserProfile {
     mobile_request_ = std::make_unique<Request>();
     request_test_util::FillMobileRequest(mobile_request_.get());
 
-    mock_data_engine_ = MockDataEngineFactory::Create().value();
+    ASSERT_OK_AND_ASSIGN(mock_data_engine_, TestDataEngineFactory::Create());
 
     t13n_rewriter_ = std::make_unique<TransliterationRewriter>(
         dictionary::PosMatcher(test_data_manager_.GetPosMatcherData()));

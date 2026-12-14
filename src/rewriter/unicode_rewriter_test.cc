@@ -45,11 +45,12 @@
 #include "converter/candidate.h"
 #include "converter/segments.h"
 #include "engine/engine.h"
-#include "engine/mock_data_engine_factory.h"
+#include "engine/test_data_engine_factory.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
+#include "testing/gmock.h"
 #include "testing/gunit.h"
 #include "testing/mozctest.h"
 
@@ -85,7 +86,9 @@ bool ContainCandidate(const Segments& segments,
 
 class UnicodeRewriterTest : public testing::TestWithTempUserProfile {
  protected:
-  void SetUp() override { engine_ = MockDataEngineFactory::Create().value(); }
+  void SetUp() override {
+    ASSERT_OK_AND_ASSIGN(engine_, TestDataEngineFactory::Create());
+  }
 
   std::unique_ptr<Engine> engine_;
   const commands::Request& default_request() const { return default_request_; }

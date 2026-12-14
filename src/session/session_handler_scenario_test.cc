@@ -44,11 +44,12 @@
 #include "base/file_stream.h"
 #include "base/file_util.h"
 #include "engine/engine_interface.h"
-#include "engine/mock_data_engine_factory.h"
+#include "engine/test_data_engine_factory.h"
 #include "protocol/commands.pb.h"
 #include "request/request_test_util.h"
 #include "session/session_handler_test_util.h"
 #include "session/session_handler_tool.h"
+#include "testing/gmock.h"
 #include "testing/gunit.h"
 #include "testing/mozctest.h"
 
@@ -69,8 +70,8 @@ class SessionHandlerScenarioTestBase : public SessionHandlerTestBase {
     // Note that singleton Config instance is backed up and restored
     // by SessionHandlerTestBase's SetUp and TearDown methods.
     SessionHandlerTestBase::SetUp();
-    std::unique_ptr<EngineInterface> engine =
-        MockDataEngineFactory::Create().value();
+    ASSERT_OK_AND_ASSIGN(std::unique_ptr<EngineInterface> engine,
+                         TestDataEngineFactory::Create());
     handler_ = std::make_unique<SessionHandlerInterpreter>(std::move(engine));
 
   }

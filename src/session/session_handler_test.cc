@@ -52,7 +52,7 @@
 #include "engine/engine.h"
 #include "engine/engine_interface.h"
 #include "engine/engine_mock.h"
-#include "engine/mock_data_engine_factory.h"
+#include "engine/test_data_engine_factory.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "protocol/engine_builder.pb.h"
@@ -191,7 +191,10 @@ class SessionHandlerTest : public SessionHandlerTestBase {
   }
 
   static std::unique_ptr<Engine> CreateMockDataEngine() {
-    return MockDataEngineFactory::Create().value();
+    absl::StatusOr<std::unique_ptr<Engine>> engine =
+        TestDataEngineFactory::Create();
+    CHECK_OK(engine);
+    return *std::move(engine);
   }
 
   std::unique_ptr<SessionHandler> handler_;

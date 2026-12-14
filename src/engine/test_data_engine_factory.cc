@@ -27,25 +27,19 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-#ifndef MOZC_ENGINE_MOCK_DATA_ENGINE_FACTORY_H_
-#define MOZC_ENGINE_MOCK_DATA_ENGINE_FACTORY_H_
+#include "engine/test_data_engine_factory.h"
 
 #include <memory>
 
 #include "absl/status/statusor.h"
+#include "data_manager/testing/test_data_manager.h"
 #include "engine/engine.h"
 
 namespace mozc {
 
-// Provides the factory method that creates an instance of Engine that is
-// equipped with the data set for testing (i.e., mozc/data/test/dictionary).
-class MockDataEngineFactory {
- public:
-  // Creates an instance of Engine class. The caller is responsible for deleting
-  // the returned object.
-  static absl::StatusOr<std::unique_ptr<Engine>> Create();
-};
+absl::StatusOr<std::unique_ptr<Engine>> TestDataEngineFactory::Create() {
+  return Engine::CreateEngine(
+      std::make_unique<mozc::testing::TestDataManager>());
+}
 
 }  // namespace mozc
-
-#endif  // MOZC_ENGINE_MOCK_DATA_ENGINE_FACTORY_H_

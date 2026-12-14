@@ -46,7 +46,7 @@
 #include "config/config_handler.h"
 #include "data_manager/testing/test_data_manager.h"
 #include "engine/engine.h"
-#include "engine/mock_data_engine_factory.h"
+#include "engine/test_data_engine_factory.h"
 #include "protocol/candidate_window.pb.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -54,6 +54,7 @@
 #include "session/ime_context.h"
 #include "session/session.h"
 #include "session/session_handler.h"
+#include "testing/gmock.h"
 #include "testing/gunit.h"
 #include "testing/mozctest.h"
 
@@ -92,7 +93,8 @@ class SessionRegressionTest : public testing::TestWithTempUserProfile {
 
     // Note: engine must be created after setting all the flags, as it
     // internally depends on global flags, e.g., for creation of rewriters.
-    std::unique_ptr<Engine> engine = MockDataEngineFactory::Create().value();
+    ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
+                         TestDataEngineFactory::Create());
 
     // Clear previous data just in case. It should work without this clear,
     // however the reality is Windows environment has a flacky test issue.

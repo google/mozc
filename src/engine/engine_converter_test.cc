@@ -62,7 +62,7 @@
 #include "engine/candidate_list.h"
 #include "engine/engine.h"
 #include "engine/engine_converter_interface.h"
-#include "engine/mock_data_engine_factory.h"
+#include "engine/test_data_engine_factory.h"
 #include "protocol/candidate_window.pb.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -1688,7 +1688,7 @@ TEST_F(EngineConverterTest, CommitConvertedBracketPairText) {
 
 TEST_F(EngineConverterTest, CommitPreedit) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   std::vector<int> expected_indices;
@@ -1722,7 +1722,7 @@ TEST_F(EngineConverterTest, CommitPreedit) {
 
 TEST_F(EngineConverterTest, CommitPreeditBracketPairText) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   std::vector<int> expected_indices;
@@ -2464,7 +2464,7 @@ TEST_F(EngineConverterTest, SuppressSuggestionOnPasswordField) {
 
 TEST_F(EngineConverterTest, AppendCandidateList) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
   SetState(EngineConverterInterface::CONVERSION, &converter);
   converter.set_use_cascading_window(true);
@@ -2532,7 +2532,7 @@ TEST_F(EngineConverterTest, AppendCandidateList) {
 
 TEST_F(EngineConverterTest, AppendCandidateListForRequestTypes) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
   SetState(EngineConverterInterface::SUGGESTION, &converter);
   Segments segments;
@@ -3327,7 +3327,7 @@ TEST_F(EngineConverterTest, DeleteCandidateFromHistory) {
 
 TEST_F(EngineConverterTest, CommitHead) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
   composer_->InsertCharacterPreedit(kChars_Aiueo);
 
@@ -3863,7 +3863,7 @@ TEST_F(EngineConverterTest, CandidatePageSize) {
   constexpr size_t kPageSize = 3;
   request_->set_candidate_page_size(kPageSize);
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
   EXPECT_EQ(GetCandidateList(converter).page_size(), kPageSize);
 }
@@ -4060,7 +4060,7 @@ TEST_F(EngineConverterTest, ConvertWithContextHistoryLearningLevel) {
 
 TEST_F(EngineConverterTest, FullSentenceCandidateInConversion) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4126,7 +4126,7 @@ TEST_F(EngineConverterTest, FullSentenceCandidateInConversion) {
 
 TEST_F(EngineConverterTest, MultiSegmentCandidateAtNonZeroIndex) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4296,7 +4296,7 @@ TEST_F(EngineConverterTest, FocusRightAfterMultiSegmentCandidateSelection) {
 
 TEST_F(EngineConverterTest, FocusLeftAfterMultiSegmentCandidateSelection) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4373,7 +4373,7 @@ TEST_F(EngineConverterTest, FocusLeftAfterMultiSegmentCandidateSelection) {
 
 TEST_F(EngineConverterTest, FocusNavigationWithSpan3Candidate) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4453,7 +4453,7 @@ TEST_F(EngineConverterTest, FocusNavigationWithSpan3Candidate) {
 TEST_F(EngineConverterTest,
        FocusNavigationWithMiddleSegmentMultiSegmentCandidate) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4536,7 +4536,7 @@ TEST_F(EngineConverterTest,
 
 TEST_F(EngineConverterTest, Commit_FullSentenceCandidate) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4566,7 +4566,7 @@ TEST_F(EngineConverterTest, Commit_FullSentenceCandidate) {
 
 TEST_F(EngineConverterTest, GetSegmentSpan_TruncatedWhenFocusIsInsideSpan) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4633,7 +4633,7 @@ TEST_F(EngineConverterTest, GetSegmentSpan_TruncatedWhenFocusIsInsideSpan) {
 
 TEST_F(EngineConverterTest, GetPreeditWithMultiSegmentCandidateKey) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4677,7 +4677,7 @@ TEST_F(EngineConverterTest, GetPreeditWithMultiSegmentCandidateKey) {
 
 TEST_F(EngineConverterTest, GetPreedit_FallbackWhenCandidateKeyIsEmpty) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4708,7 +4708,7 @@ TEST_F(EngineConverterTest, GetPreedit_FallbackWhenCandidateKeyIsEmpty) {
 
 TEST_F(EngineConverterTest, IsFullSentenceCandidateSelected) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4763,7 +4763,7 @@ TEST_F(EngineConverterTest, IsFullSentenceCandidateSelected) {
 
 TEST_F(EngineConverterTest, CommitFirstSegmentFullSentenceCandidate) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4794,7 +4794,7 @@ TEST_F(EngineConverterTest, CommitFirstSegmentFullSentenceCandidate) {
 
 TEST_F(EngineConverterTest, CommitFirstSegmentSingleSegmentCandidate) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4824,7 +4824,7 @@ TEST_F(EngineConverterTest, CommitFirstSegmentSingleSegmentCandidate) {
 
 TEST_F(EngineConverterTest, CommitFirstSegmentPartialMultiSegmentCandidate) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4864,7 +4864,7 @@ TEST_F(EngineConverterTest, CommitFirstSegmentPartialMultiSegmentCandidate) {
 
 TEST_F(EngineConverterTest, CommitHeadToFocusedSegmentsMultiSegmentCandidate) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4909,7 +4909,7 @@ TEST_F(EngineConverterTest, CommitHeadToFocusedSegmentsMultiSegmentCandidate) {
 
 TEST_F(EngineConverterTest, CommitFirstSegmentMultiSegmentWhenLaterFocused) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   request_->mutable_decoder_experiment_params()
       ->set_enable_multi_segment_candidate(true);
   EngineConverter converter(engine->GetConverter(), request_, config_);
@@ -4940,7 +4940,7 @@ TEST_F(EngineConverterTest, CommitFirstSegmentMultiSegmentWhenLaterFocused) {
 
 TEST_F(EngineConverterTest, SegmentFocusLastRespectsTrailingMultiSegment) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   EngineConverter converter(engine->GetConverter(), request_, config_);
 
   Segments segments;
@@ -4985,7 +4985,7 @@ TEST_F(EngineConverterTest, SegmentFocusLastRespectsTrailingMultiSegment) {
 
 TEST_F(EngineConverterTest, ResizeTrailingSegmentPreservesFixedFirstSegment) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   request_->mutable_decoder_experiment_params()
       ->set_enable_multi_segment_candidate(true);
   EngineConverter converter(engine->GetConverter(), request_, config_);

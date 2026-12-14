@@ -69,9 +69,9 @@
 #include "dictionary/user_dictionary.h"
 #include "dictionary/user_pos.h"
 #include "engine/engine.h"
-#include "engine/mock_data_engine_factory.h"
 #include "engine/modules.h"
 #include "engine/supplemental_model_mock.h"
+#include "engine/test_data_engine_factory.h"
 #include "prediction/predictor.h"
 #include "prediction/predictor_interface.h"
 #include "prediction/result.h"
@@ -389,7 +389,7 @@ class ConverterTest : public testing::TestWithTempUserProfile {
 // TODO(toshiyuki): make dictionary mock and test strictly.
 TEST_F(ConverterTest, CanConvertTest) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   CHECK(converter);
   {
@@ -406,7 +406,7 @@ TEST_F(ConverterTest, CanConvertTest) {
 
 TEST_F(ConverterTest, ConvertTest) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   CHECK(converter);
 
@@ -487,7 +487,7 @@ namespace {
 std::string ContextAwareConvert(absl::string_view first_key,
                                 absl::string_view first_value,
                                 absl::string_view second_key) {
-  auto engine_or = MockDataEngineFactory::Create();
+  auto engine_or = TestDataEngineFactory::Create();
   CHECK_OK(engine_or);
   std::unique_ptr<Engine> engine = *std::move(engine_or);
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
@@ -558,7 +558,7 @@ TEST_F(ConverterTest, ContextAwareConversionTest) {
 
 TEST_F(ConverterTest, CommitSegmentValue) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   CHECK(converter);
   Segments segments;
@@ -608,7 +608,7 @@ TEST_F(ConverterTest, CommitSegmentValue) {
 }
 
 TEST_F(ConverterTest, CommitSegmentValueWithMultiSegmentCandidate) {
-  auto engine_status = MockDataEngineFactory::Create();
+  auto engine_status = TestDataEngineFactory::Create();
   ASSERT_OK(engine_status);
   std::unique_ptr<Engine> engine = *std::move(engine_status);
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
@@ -672,7 +672,7 @@ TEST_F(ConverterTest, CommitSegmentValueWithMultiSegmentCandidate) {
 
 TEST_F(ConverterTest, CommitSegments) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   CHECK(converter);
   Segments segments;
@@ -737,7 +737,7 @@ TEST_F(ConverterTest, CommitSegments) {
 
 TEST_F(ConverterTest, CommitSegmentsMultiSegment) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   CHECK(converter);
   Segments segments;
@@ -783,7 +783,7 @@ TEST_F(ConverterTest, CommitSegmentsMultiSegment) {
 
 TEST_F(ConverterTest, CommitPartialSuggestionSegmentValue) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   CHECK(converter);
   Segments segments;
@@ -829,7 +829,7 @@ TEST_F(ConverterTest, CommitPartialSuggestionSegmentValue) {
 
 TEST_F(ConverterTest, CandidateKeyTest) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   CHECK(converter);
   Segments segments;
@@ -842,7 +842,7 @@ TEST_F(ConverterTest, CandidateKeyTest) {
 
 TEST_F(ConverterTest, Regression3437022) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   Segments segments;
 
@@ -963,7 +963,7 @@ TEST_F(ConverterTest, CompletePosIds) {
 TEST_F(ConverterTest, Regression3046266) {
   // Shouldn't correct nodes at the beginning of a sentence.
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   Segments segments;
 
@@ -996,7 +996,7 @@ TEST_F(ConverterTest, Regression3046266) {
 TEST_F(ConverterTest, Regression5502496) {
   // Make sure key correction works for the first word of a sentence.
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   Segments segments;
 
@@ -1021,7 +1021,7 @@ TEST_F(ConverterTest, StartSuggestion) {
   client_request.set_mixed_conversion(true);
 
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   CHECK(converter);
 
@@ -1087,7 +1087,7 @@ TEST_F(ConverterTest, StartSuggestion) {
 
 TEST_F(ConverterTest, StartPartialPrediction) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   CHECK(converter);
   Segments segments;
@@ -1102,7 +1102,7 @@ TEST_F(ConverterTest, StartPartialPrediction) {
 
 TEST_F(ConverterTest, StartPartialSuggestion) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   CHECK(converter);
   Segments segments;
@@ -1308,7 +1308,7 @@ TEST_F(ConverterTest, VariantExpansionForSuggestion) {
 
 TEST_F(ConverterTest, ComposerKeySelection) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
   auto table = std::make_shared<composer::Table>();
   config::Config config;
@@ -1389,7 +1389,7 @@ TEST_F(ConverterTest, SuppressionDictionaryForRewriter) {
 TEST_F(ConverterTest, EmptyConvertReverseIssue8661091) {
   // This is a test case against b/8661091.
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
 
   Segments segments;
@@ -1398,7 +1398,7 @@ TEST_F(ConverterTest, EmptyConvertReverseIssue8661091) {
 
 TEST_F(ConverterTest, StartReverseConversion) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   const std::shared_ptr<const ConverterInterface> converter =
       engine->GetConverter();
 
@@ -1549,7 +1549,7 @@ TEST_F(ConverterTest, StartReverseConversion) {
 
 TEST_F(ConverterTest, ReconstructHistory) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
 
   constexpr absl::string_view kTen = "１０";
@@ -1573,7 +1573,7 @@ TEST_F(ConverterTest, ReconstructHistory) {
 
 TEST_F(ConverterTest, LimitCandidatesSize) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
 
   auto table = std::make_shared<composer::Table>();
@@ -2025,7 +2025,7 @@ TEST_F(ConverterTest, ResizeSegmentWithOffset) {
   constexpr Segment::SegmentType kFree = Segment::FREE;
 
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
 
   {
@@ -2129,7 +2129,7 @@ TEST_F(ConverterTest, ResizeSegmentsWithArray) {
   constexpr Segment::SegmentType kFree = Segment::FREE;
 
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
 
   {
@@ -2366,7 +2366,7 @@ TEST_F(ConverterTest, ResizeSegmentsRequest) {
 
 TEST_F(ConverterTest, IntegrationWithCalculatorRewriter) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
 
   {
@@ -2444,7 +2444,7 @@ TEST_F(ConverterTest, IntegrationWithDateRewriter) {
 
 TEST_F(ConverterTest, IntegrationWithSymbolRewriter) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
 
   {
@@ -2480,7 +2480,7 @@ TEST_F(ConverterTest, IntegrationWithSymbolRewriter) {
 
 TEST_F(ConverterTest, IntegrationWithUnicodeRewriter) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
 
   {
@@ -2516,7 +2516,7 @@ TEST_F(ConverterTest, IntegrationWithUnicodeRewriter) {
 
 TEST_F(ConverterTest, IntegrationWithSmallLetterRewriter) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   std::shared_ptr<const ConverterInterface> converter = engine->GetConverter();
 
   {
@@ -2552,7 +2552,7 @@ TEST_F(ConverterTest, IntegrationWithSmallLetterRewriter) {
 
 TEST_F(ConverterTest, PopulateReadingOfCommittedCandidateIfMissing) {
   ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
-                       MockDataEngineFactory::Create());
+                       TestDataEngineFactory::Create());
   const std::shared_ptr<const ConverterInterface> converter =
       engine->GetConverter();
 

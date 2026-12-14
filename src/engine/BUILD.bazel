@@ -367,10 +367,10 @@ mozc_cc_library(
 )
 
 mozc_cc_library(
-    name = "mock_data_engine_factory",
+    name = "test_data_engine_factory",
     testonly = True,
-    srcs = ["mock_data_engine_factory.cc"],
-    hdrs = ["mock_data_engine_factory.h"],
+    srcs = ["test_data_engine_factory.cc"],
+    hdrs = ["test_data_engine_factory.h"],
     visibility = [
         "//converter:__pkg__",
         "//evaluation:__pkg__",
@@ -476,7 +476,7 @@ mozc_cc_test(
         ":engine",
         ":engine_converter",
         ":engine_converter_interface",
-        ":mock_data_engine_factory",
+        ":test_data_engine_factory",
         "//base:port",
         "//base:util",
         "//composer",
@@ -511,7 +511,7 @@ mozc_cc_test(
     deps = [
         ":engine",
         ":engine_converter",
-        ":mock_data_engine_factory",
+        ":test_data_engine_factory",
         "//base:random",
         "//composer",
         "//composer:table",

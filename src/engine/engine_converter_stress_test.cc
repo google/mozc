@@ -40,9 +40,10 @@
 #include "converter/converter_interface.h"
 #include "engine/engine.h"
 #include "engine/engine_converter.h"
-#include "engine/mock_data_engine_factory.h"
+#include "engine/test_data_engine_factory.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
+#include "testing/gmock.h"
 #include "testing/gunit.h"
 #include "testing/mozctest.h"
 #include "transliteration/transliteration.h"
@@ -92,7 +93,8 @@ TEST_F(EngineConverterStressTest, ConvertToHalfWidthForRandomAsciiInput) {
   auto request = std::make_shared<commands::Request>();
   auto config = std::make_shared<config::Config>();
 
-  std::unique_ptr<Engine> engine = MockDataEngineFactory::Create().value();
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
+                       TestDataEngineFactory::Create());
   EngineConverter sconverter(engine->GetConverter(), request, config);
   auto table = std::make_shared<composer::Table>();
   table->LoadFromFile(kRomajiHiraganaTable.c_str());
