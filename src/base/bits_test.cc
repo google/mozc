@@ -100,6 +100,32 @@ TEST(BitsTest, StoreAndLoadUnaligned) {
   EXPECT_THAT(array32, ElementsAre(123, 0));
 }
 
+TEST(BitsTest, StoreAndLoadUnalignedLittle) {
+  constexpr char kArray[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+  EXPECT_EQ(LoadUnalignedLittle<uint16_t>(&kArray[1]), 0x0201);
+  EXPECT_EQ(LoadUnalignedLittle<uint32_t>(&kArray[5]), 0x08070605);
+  EXPECT_EQ(LoadUnalignedLittle<uint64_t>(&kArray[3]), 0xa09080706050403);
+  {
+    const char* iter = &kArray[1];
+    EXPECT_EQ(LoadUnalignedAdvanceLittle<uint32_t>(iter), 0x04030201);
+    EXPECT_EQ(LoadUnalignedAdvanceLittle<uint16_t>(iter), 0x0605);
+    EXPECT_EQ(iter, &kArray[7]);
+  }
+
+  std::string buf(12, 0xff);
+  auto iter = StoreUnalignedLittle<uint32_t>(0x31415926, buf.begin() + 5);
+  EXPECT_THAT(buf, ElementsAre(0xff, 0xff, 0xff, 0xff, 0xff, 0x26, 0x59, 0x41,
+                               0x31, 0xff, 0xff, 0xff));
+  EXPECT_EQ(std::distance(buf.begin(), iter), 5 + sizeof(uint32_t));
+  EXPECT_EQ(LoadUnalignedLittle<uint32_t>(buf.begin() + 5), 0x31415926);
+
+  absl::c_fill(buf, 0xff);
+  iter = StoreUnalignedLittle<uint16_t>(0xabcd, buf.begin());
+  EXPECT_THAT(buf, ElementsAre(0xcd, 0xab, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+                               0xff, 0xff, 0xff, 0xff));
+  EXPECT_EQ(std::distance(buf.begin(), iter), sizeof(uint16_t));
+}
+
 TEST(BitsTest, AppendUnaligned) {
   std::string image;
   AppendUnaligned<uint32_t>(uint32_t{0}, image);
