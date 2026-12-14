@@ -29,7 +29,6 @@
 
 #include "rewriter/version_rewriter.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <string>
 
@@ -42,6 +41,7 @@
 #include "converter/candidate.h"
 #include "converter/segments.h"
 #include "request/conversion_request.h"
+#include "rewriter/rewriter_util.h"
 
 namespace mozc {
 namespace {
@@ -90,20 +90,18 @@ bool VersionRewriter::Rewrite(const ConversionRequest& request,
         const VersionEntry& ent = it->second;
         const converter::Candidate& c = segment.candidate(static_cast<int>(j));
         if (c.value == ent.base_candidate) {
-          converter::Candidate* new_cand = segment.insert_candidate(
-              std::min<int>(segment.candidates_size(), ent.rank));
-          if (new_cand != nullptr) {
-            new_cand->lid = c.lid;
-            new_cand->rid = c.rid;
-            new_cand->cost = c.cost;
-            new_cand->value = ent.output;
-            new_cand->content_value = ent.output;
-            new_cand->key = segment.key();
-            new_cand->content_key = segment.key();
-            // we don't learn version
-            new_cand->attributes |= converter::Attribute::NO_LEARNING;
-            result = true;
-          }
+          RewriterUtil::InsertCandidate(
+              &segment, ent.rank,
+              {
+                  .key = segment.key(),
+                  .value = ent.output,
+                  .lid = c.lid,
+                  .rid = c.rid,
+                  .cost = c.cost,
+                  // we don't learn version
+                  .attributes = converter::Attribute::NO_LEARNING,
+              });
+          result = true;
           break;
         }
       }

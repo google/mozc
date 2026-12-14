@@ -30,6 +30,7 @@
 #include "rewriter/emoticon_rewriter.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <iterator>
 #include <memory>
@@ -92,49 +93,37 @@ void InsertCandidates(SerializedDictionary::const_iterator begin,
       sorted_value.end());
 
   for (size_t i = 0; i < sorted_value.size(); ++i) {
-    converter::Candidate* c = nullptr;
-
-    if (i < initial_insert_size) {
-      c = segment->insert_candidate(offset);
-      ++offset;
-    } else {
-      c = segment->push_back_candidate();
-    }
-
-    if (c == nullptr) {
-      LOG(ERROR) << "cannot insert candidate at " << offset;
-      continue;
-    }
-
-    // TODO(taku): set an appropriate POS here.
-    c->lid = sorted_value[i].lid();
-    c->rid = sorted_value[i].rid();
-    c->cost = base_candidate.cost;
-    c->value.assign(sorted_value[i].value().data(),
-                    sorted_value[i].value().size());
-    c->content_value = c->value;
-    c->key = base_candidate.key;
-    c->content_key = base_candidate.content_key;
-    // no full/half width normalizations
-    c->attributes |= converter::Attribute::NO_EXTRA_DESCRIPTION;
-    c->attributes |= converter::Attribute::NO_VARIANTS_EXPANSION;
-    c->attributes |= converter::Attribute::CONTEXT_SENSITIVE;
+    const size_t insert_pos =
+        i < initial_insert_size ? offset++ : segment->candidates_size();
+    uint32_t attributes = converter::Attribute::NO_EXTRA_DESCRIPTION |
+                          converter::Attribute::NO_VARIANTS_EXPANSION |
+                          converter::Attribute::CONTEXT_SENSITIVE;
     if (is_no_learning) {
-      c->attributes |= converter::Attribute::NO_LEARNING;
+      attributes |= converter::Attribute::NO_LEARNING;
     }
 
-    constexpr char kBaseEmoticonDescription[] = "顔文字";
-
-    if (sorted_value[i].description().empty()) {
-      c->description = kBaseEmoticonDescription;
-    } else {
-      std::string description = kBaseEmoticonDescription;
+    constexpr absl::string_view kBaseEmoticonDescription = "顔文字";
+    std::string description(kBaseEmoticonDescription);
+    if (!sorted_value[i].description().empty()) {
       description.append(" ");
       description.append(sorted_value[i].description().data(),
                          sorted_value[i].description().size());
-      c->description = description;
     }
-    c->category = converter::Candidate::SYMBOL;
+
+    // TODO(taku): set an appropriate POS here.
+    RewriterUtil::InsertCandidate(
+        segment, insert_pos,
+        {
+            .key = base_candidate.key,
+            .content_key = base_candidate.content_key,
+            .value = sorted_value[i].value(),
+            .description = description,
+            .lid = sorted_value[i].lid(),
+            .rid = sorted_value[i].rid(),
+            .cost = base_candidate.cost,
+            .attributes = attributes,
+            .category = converter::Candidate::SYMBOL,
+        });
   }
 }
 

@@ -30,7 +30,7 @@
 #include "rewriter/fortune_rewriter.h"
 
 #include <algorithm>
-#include <ctime>
+#include <cstddef>
 #include <iterator>
 #include <memory>
 #include <string>
@@ -46,6 +46,7 @@
 #include "converter/candidate.h"
 #include "converter/segments.h"
 #include "request/conversion_request.h"
+#include "rewriter/rewriter_util.h"
 
 namespace mozc {
 namespace {
@@ -109,21 +110,19 @@ bool InsertCandidate(FortuneType fortune_type, size_t insert_pos,
       return false;
   }
 
-  converter::Candidate* c = segment->insert_candidate(offset);
-  if (c == nullptr) {
-    LOG(ERROR) << "cannot insert candidate at " << offset;
-    return false;
-  }
-  c->lid = trigger_c.lid;
-  c->rid = trigger_c.rid;
-  c->cost = trigger_c.cost;
-  c->value = value;
-  c->content_value = value;
-  c->key = base_candidate.key;
-  c->content_key = base_candidate.content_key;
-  c->attributes |= converter::Attribute::NO_VARIANTS_EXPANSION;
-  c->attributes |= converter::Attribute::NO_LEARNING;
-  c->description = "今日の運勢";
+  RewriterUtil::InsertCandidate(
+      segment, offset,
+      {
+          .key = base_candidate.key,
+          .content_key = base_candidate.content_key,
+          .value = value,
+          .description = "今日の運勢",
+          .lid = trigger_c.lid,
+          .rid = trigger_c.rid,
+          .cost = trigger_c.cost,
+          .attributes = converter::Attribute::NO_VARIANTS_EXPANSION |
+                        converter::Attribute::NO_LEARNING,
+      });
   return true;
 }
 

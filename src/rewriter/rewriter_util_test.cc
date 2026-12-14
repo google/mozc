@@ -150,5 +150,59 @@ TEST(RewriterUtilTest, CanRewriteWholeConversion) {
   }
 }
 
+TEST(RewriterUtilTest, InsertCandidateDefaultsAndClamping) {
+  Segment segment;
+  AddCandidate("k0", "v0", &segment);
+
+  // Out-of-bounds insert_pos clamps to segment.candidates_size().
+  converter::Candidate* c =
+      RewriterUtil::InsertCandidate(&segment, 100,
+                                    {
+                                        .key = "key",
+                                        .value = "val",
+                                        .description = "desc",
+                                        .lid = 12,
+                                        .rid = 34,
+                                        .cost = 567,
+                                        .attributes =
+                                            converter::Attribute::NO_LEARNING,
+                                    });
+  ASSERT_EQ(segment.candidates_size(), 2);
+  EXPECT_EQ(&segment.candidate(1), c);
+  EXPECT_EQ(c->key, "key");
+  EXPECT_EQ(c->content_key, "key");
+  EXPECT_EQ(c->value, "val");
+  EXPECT_EQ(c->content_value, "val");
+  EXPECT_EQ(c->description, "desc");
+  EXPECT_EQ(c->lid, 12);
+  EXPECT_EQ(c->rid, 34);
+  EXPECT_EQ(c->cost, 567);
+  EXPECT_EQ(c->attributes, converter::Attribute::NO_LEARNING);
+  EXPECT_EQ(c->converted_segment_count, 1);
+  EXPECT_EQ(c->category, converter::Candidate::DEFAULT_CATEGORY);
+}
+
+TEST(RewriterUtilTest, InsertCandidateMiddleAndExplicitContentKey) {
+  Segment segment;
+  AddCandidate("k0", "v0", &segment);
+  AddCandidate("k1", "v1", &segment);
+
+  converter::Candidate* mid = RewriterUtil::InsertCandidate(
+      &segment, 1,
+      {
+          .key = "key",
+          .content_key = "",
+          .value = "val",
+          .converted_segment_count = 3,
+          .category = converter::Candidate::SYMBOL,
+      });
+  ASSERT_EQ(segment.candidates_size(), 3);
+  EXPECT_EQ(&segment.candidate(1), mid);
+  EXPECT_EQ(mid->key, "key");
+  EXPECT_EQ(mid->content_key, "");
+  EXPECT_EQ(mid->converted_segment_count, 3);
+  EXPECT_EQ(mid->category, converter::Candidate::SYMBOL);
+}
+
 }  // namespace
 }  // namespace mozc

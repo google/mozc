@@ -34,16 +34,13 @@
 #include <limits>
 #include <optional>
 #include <string>
-#include <utility>
 
 #include "absl/container/flat_hash_map.h"
-#include "absl/log/check.h"
 #include "absl/strings/ascii.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "base/util.h"
 #include "converter/attribute.h"
-#include "converter/candidate.h"
 #include "converter/segments.h"
 #include "protocol/commands.pb.h"
 #include "request/conversion_request.h"
@@ -199,28 +196,6 @@ bool ConvertExpressions(const absl::string_view input, std::string* value) {
   return input != *value;
 }
 
-void AddCandidate(absl::string_view key, std::string description,
-                  std::string value, size_t converted_segment_count, int index,
-                  Segment* segment) {
-  DCHECK(segment);
-
-  if (index < 0 || index > segment->candidates_size()) {
-    index = segment->candidates_size();
-  }
-
-  converter::Candidate* candidate = segment->insert_candidate(index);
-  DCHECK(candidate);
-
-  candidate->key = key;
-  candidate->content_key = key;
-  candidate->value = value;
-  candidate->content_value = std::move(value);
-  candidate->converted_segment_count = converted_segment_count;
-  candidate->description = std::move(description);
-  candidate->attributes |= (converter::Attribute::NO_LEARNING |
-                            converter::Attribute::NO_VARIANTS_EXPANSION);
-}
-
 std::optional<std::string> GetValue(absl::string_view key) {
   std::string value;
   if (!ConvertExpressions(key, &value)) {
@@ -280,14 +255,23 @@ bool SmallLetterRewriter::Rewrite(const ConversionRequest& request,
   Segment* segment = segments->mutable_conversion_segment(0);
 
   // Candidates from this function should not be on high position for
-  // single-segment expressions (-1 will be overwritten with the last index
-  // of candidates).
+  // single-segment expressions (`candidates_size()` places it at the end).
   // For multi-segment expressions (e.g. ^123, _123, x^2), boost to the top
   // (index 0) so that the candidate is immediately visible.
   const size_t converted_segment_count = segments->conversion_segments_size();
-  const int insert_index = converted_segment_count > 1 ? 0 : -1;
-  AddCandidate(key, "上下付き文字", std::move(value.value()),
-               converted_segment_count, insert_index, segment);
+  const size_t insert_pos =
+      converted_segment_count > 1 ? 0 : segment->candidates_size();
+  RewriterUtil::InsertCandidate(
+      segment, insert_pos,
+      {
+          .key = key,
+          .value = *value,
+          .description = "上下付き文字",
+          .attributes = converter::Attribute::NO_LEARNING |
+                        converter::Attribute::NO_VARIANTS_EXPANSION,
+          .converted_segment_count =
+              static_cast<uint32_t>(converted_segment_count),
+      });
   return true;
 }
 

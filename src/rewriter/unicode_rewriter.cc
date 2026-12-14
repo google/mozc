@@ -45,7 +45,6 @@
 #include "base/util.h"
 #include "composer/composer.h"
 #include "converter/attribute.h"
-#include "converter/candidate.h"
 #include "converter/segments.h"
 #include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
@@ -75,28 +74,24 @@ bool UCS4ExpressionToInteger(const absl::string_view input,
 }
 
 void AddCandidate(absl::string_view key, absl::string_view value,
-                  size_t converted_segment_count, int index, Segment* segment) {
-  DCHECK(segment);
-
-  if (index > segment->candidates_size()) {
-    index = segment->candidates_size();
-  }
-
-  converter::Candidate* candidate = segment->insert_candidate(index);
-  DCHECK(candidate);
-
-  candidate->key = key;
-  candidate->content_key = key;
-  candidate->value = value;
-  candidate->content_value = value;
-  candidate->converted_segment_count = converted_segment_count;
-  candidate->description = absl::StrCat("Unicode 変換 (", candidate->key, ")");
+                  size_t converted_segment_count, size_t index,
+                  Segment* segment) {
+  const std::string description = absl::StrCat("Unicode 変換 (", key, ")");
   // NO_MODIFICATION is required here, in order to escape
   // EnvironmentalFilterRewriter. Otherwise, some candidates from
   // UnicodeRewriter will be removed because they are unrenderable.
-  candidate->attributes |= (converter::Attribute::NO_LEARNING |
-                            converter::Attribute::NO_VARIANTS_EXPANSION |
-                            converter::Attribute::NO_MODIFICATION);
+  RewriterUtil::InsertCandidate(
+      segment, index,
+      {
+          .key = key,
+          .value = value,
+          .description = description,
+          .attributes = converter::Attribute::NO_LEARNING |
+                        converter::Attribute::NO_VARIANTS_EXPANSION |
+                        converter::Attribute::NO_MODIFICATION,
+          .converted_segment_count =
+              static_cast<uint32_t>(converted_segment_count),
+      });
 }
 }  // namespace
 

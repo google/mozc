@@ -31,7 +31,6 @@
 
 #include <cstdint>
 #include <string>
-#include <utility>
 
 #include "absl/log/check.h"
 #include "absl/strings/string_view.h"
@@ -47,6 +46,7 @@
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
 #include "rewriter/rewriter_interface.h"
+#include "rewriter/rewriter_util.h"
 
 namespace mozc {
 
@@ -220,20 +220,16 @@ bool LanguageAwareRewriter::FillRawText(const ConversionRequest& request,
   GetAlphabetIds(*segment, &lid, &rid);
 
   // Create a candidate.
-  if (rank > segment->candidates_size()) {
-    rank = segment->candidates_size();
-  }
-  converter::Candidate* candidate = segment->insert_candidate(rank);
-  candidate->value = raw_string;
-  candidate->key = raw_string;
-  candidate->content_value = raw_string;
-  // raw_string is no longer used, so move it.
-  candidate->content_key = std::move(raw_string);
-  candidate->lid = lid;
-  candidate->rid = rid;
-
-  candidate->attributes |= (converter::Attribute::NO_VARIANTS_EXPANSION |
-                            converter::Attribute::NO_EXTRA_DESCRIPTION);
+  RewriterUtil::InsertCandidate(
+      segment, rank,
+      {
+          .key = raw_string,
+          .value = raw_string,
+          .lid = lid,
+          .rid = rid,
+          .attributes = converter::Attribute::NO_VARIANTS_EXPANSION |
+                        converter::Attribute::NO_EXTRA_DESCRIPTION,
+      });
 
   return true;
 }

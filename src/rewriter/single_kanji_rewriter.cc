@@ -83,16 +83,17 @@ void InsertNounPrefix(const PosMatcher& pos_matcher, Segment* segment,
                                         converter::Attribute::CONTEXT_SENSITIVE)
                              ? 1
                              : 0));
-    converter::Candidate* c = segment->insert_candidate(insert_pos);
-    c->lid = pos_matcher.GetNounPrefixId();
-    c->rid = pos_matcher.GetNounPrefixId();
-    c->cost = 5000;
-    c->content_value = iter.value();
-    c->key = candidate_key;
-    c->content_key = candidate_key;
-    c->value = iter.value();
-    c->attributes |= converter::Attribute::CONTEXT_SENSITIVE;
-    c->attributes |= converter::Attribute::NO_VARIANTS_EXPANSION;
+    RewriterUtil::InsertCandidate(
+        segment, insert_pos,
+        {
+            .key = candidate_key,
+            .value = iter.value(),
+            .lid = pos_matcher.GetNounPrefixId(),
+            .rid = pos_matcher.GetNounPrefixId(),
+            .cost = 5000,
+            .attributes = converter::Attribute::CONTEXT_SENSITIVE |
+                          converter::Attribute::NO_VARIANTS_EXPANSION,
+        });
   }
 }
 
@@ -215,27 +216,20 @@ bool SingleKanjiRewriter::InsertCandidate(
 
   // Append single-kanji
   for (size_t i = 0; i < kanji_list.size(); ++i) {
-    converter::Candidate* c = segment->push_back_candidate();
-    FillCandidate(candidate_key, kanji_list[i], kOffsetCost + i,
-                  single_kanji_id, c);
+    converter::Candidate* c = RewriterUtil::InsertCandidate(
+        segment, segment->candidates_size(),
+        {
+            .key = candidate_key,
+            .value = kanji_list[i],
+            .lid = single_kanji_id,
+            .rid = single_kanji_id,
+            .cost = kOffsetCost + static_cast<int>(i),
+            .attributes = converter::Attribute::CONTEXT_SENSITIVE |
+                          converter::Attribute::NO_VARIANTS_EXPANSION,
+        });
+    single_kanji_dictionary_.GenerateDescription(kanji_list[i],
+                                                 &c->description);
   }
   return true;
-}
-
-void SingleKanjiRewriter::FillCandidate(const absl::string_view key,
-                                        const absl::string_view value,
-                                        const int cost,
-                                        const uint16_t single_kanji_id,
-                                        converter::Candidate* cand) const {
-  cand->lid = single_kanji_id;
-  cand->rid = single_kanji_id;
-  cand->cost = cost;
-  cand->content_key = key;
-  cand->content_value = value;
-  cand->key = key;
-  cand->value = value;
-  cand->attributes |= converter::Attribute::CONTEXT_SENSITIVE;
-  cand->attributes |= converter::Attribute::NO_VARIANTS_EXPANSION;
-  single_kanji_dictionary_.GenerateDescription(value, &cand->description);
 }
 }  // namespace mozc

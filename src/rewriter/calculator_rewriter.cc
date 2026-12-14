@@ -157,53 +157,50 @@ bool CalculatorRewriter::InsertCandidate(const absl::string_view key,
   // candidate is generated here explicitly.
   const int num_candidates = converted_segment_count > 1 ? 3 : 2;
   for (int n = 0; n < num_candidates; ++n) {
-    int current_offset = offset + n;
-    converter::Candidate* candidate = segment->insert_candidate(current_offset);
-    if (candidate == nullptr) {
-      LOG(ERROR) << "cannot insert candidate at " << current_offset;
-      return false;
-    }
-
-    // Simply sets some member variables of the new candidate to ones of the
-    // existing candidate next to it.
-    size_t reference_index = current_offset + 1;
-    if (reference_index >= segment->candidates_size()) {
-      reference_index = current_offset - 1;
-    }
+    const size_t current_offset = offset + n;
+    // Copy POS and cost from the candidate that will sit immediately after
+    // `current_offset`, or before it when appending at the end.
+    const size_t reference_index = current_offset < segment->candidates_size()
+                                       ? current_offset
+                                       : current_offset - 1;
     const converter::Candidate& reference_candidate =
         segment->candidate(reference_index);
 
-    candidate->lid = reference_candidate.lid;
-    candidate->rid = reference_candidate.rid;
-    candidate->cost = reference_candidate.cost;
-    candidate->key = key;
-    candidate->content_key = key;
-    candidate->converted_segment_count = converted_segment_count;
-    candidate->attributes |= converter::Attribute::NO_VARIANTS_EXPANSION;
-    candidate->attributes |= converter::Attribute::NO_LEARNING;
-
+    std::string cand_value;
+    absl::string_view description;
     if (n == 0) {  // Result only (e.g., "1")
-      candidate->value = value;
-      candidate->content_value = value;
-      candidate->description = kDescription;
+      cand_value = std::string(value);
+      description = kDescription;
     } else if (n == 1) {  // Expression + result (e.g., "(1+2*3)/7=1")
       DCHECK(!expression.empty());
       if (expression.front() == '=') {
         // Expression starts with '='.
         // Appends value to the left of expression.
-        candidate->value = absl::StrCat(value, expression);
-        candidate->content_value = absl::StrCat(value, expression);
+        cand_value = absl::StrCat(value, expression);
       } else {
         // Expression ends with '='.
         // Appends value to the right of expression.
-        candidate->value = absl::StrCat(expression, value);
-        candidate->content_value = absl::StrCat(expression, value);
+        cand_value = absl::StrCat(expression, value);
       }
-      candidate->description = kDescription;
+      description = kDescription;
     } else {  // Expression only (e.g., "(1+2*3)/7=")
-      candidate->value = expression;
-      candidate->content_value = expression;
+      cand_value = expression;
     }
+
+    RewriterUtil::InsertCandidate(
+        segment, current_offset,
+        {
+            .key = key,
+            .value = cand_value,
+            .description = description,
+            .lid = reference_candidate.lid,
+            .rid = reference_candidate.rid,
+            .cost = reference_candidate.cost,
+            .attributes = converter::Attribute::NO_VARIANTS_EXPANSION |
+                          converter::Attribute::NO_LEARNING,
+            .converted_segment_count =
+                static_cast<uint32_t>(converted_segment_count),
+        });
   }
 
   return true;

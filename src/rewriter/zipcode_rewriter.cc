@@ -44,6 +44,7 @@
 #include "dictionary/pos_matcher.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
+#include "rewriter/rewriter_util.h"
 
 namespace mozc {
 
@@ -102,23 +103,20 @@ bool ZipcodeRewriter::InsertCandidate(const size_t insert_pos,
   std::string value = absl::StrCat(zipcode, space, address);
 
   const size_t offset = std::min(insert_pos, segment->candidates_size());
-  converter::Candidate* candidate = segment->insert_candidate(offset);
-  if (candidate == nullptr) {
-    LOG(ERROR) << "cannot insert candidate at " << offset;
-    return false;
-  }
   DCHECK_GE(offset, 1);
   const converter::Candidate& base_candidate = segment->candidate(offset - 1);
-  candidate->lid = pos_matcher_.GetZipcodeId();
-  candidate->rid = pos_matcher_.GetZipcodeId();
-  candidate->cost = base_candidate.cost;
-  candidate->value = value;
-  candidate->content_value = std::move(value);
-  candidate->key = zipcode;
-  candidate->content_key = std::move(zipcode);
-  candidate->attributes |= converter::Attribute::NO_VARIANTS_EXPANSION;
-  candidate->attributes |= converter::Attribute::NO_LEARNING;
-  candidate->description = "郵便番号と住所";
+  RewriterUtil::InsertCandidate(
+      segment, offset,
+      {
+          .key = zipcode,
+          .value = value,
+          .description = "郵便番号と住所",
+          .lid = pos_matcher_.GetZipcodeId(),
+          .rid = pos_matcher_.GetZipcodeId(),
+          .cost = base_candidate.cost,
+          .attributes = converter::Attribute::NO_VARIANTS_EXPANSION |
+                        converter::Attribute::NO_LEARNING,
+      });
 
   return true;
 }

@@ -39,6 +39,7 @@
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "config/config_handler.h"
+#include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
 #include "data_manager/testing/mock_data_manager.h"
@@ -118,12 +119,22 @@ TEST_F(EmoticonRewriterTest, BasicTest) {
     InitSegment("にこにこ", "test", &segments);
     emoticon_rewriter.Rewrite(request, &segments);
     EXPECT_TRUE(HasEmoticon(segments));
-    EXPECT_LE(GetEmoticonIndex(segments), 6);
+    const int nikoniko_index = GetEmoticonIndex(segments);
+    ASSERT_GE(nikoniko_index, 0);
+    EXPECT_LE(nikoniko_index, 6);
+    EXPECT_EQ(segments.segment(0).candidate(nikoniko_index).attributes &
+                  converter::Attribute::NO_LEARNING,
+              0);
 
     InitSegment("ふくわらい", "test", &segments);
     emoticon_rewriter.Rewrite(request, &segments);
     EXPECT_TRUE(HasEmoticon(segments));
-    EXPECT_LE(GetEmoticonIndex(segments), 6);
+    const int fukuwarai_index = GetEmoticonIndex(segments);
+    ASSERT_GE(fukuwarai_index, 0);
+    EXPECT_LE(fukuwarai_index, 6);
+    EXPECT_NE(segments.segment(0).candidate(fukuwarai_index).attributes &
+                  converter::Attribute::NO_LEARNING,
+              0);
   }
 
   {

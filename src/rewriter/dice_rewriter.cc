@@ -41,6 +41,7 @@
 #include "converter/candidate.h"
 #include "converter/segments.h"
 #include "request/conversion_request.h"
+#include "rewriter/rewriter_util.h"
 
 namespace mozc {
 namespace {
@@ -61,25 +62,22 @@ bool InsertCandidate(int top_face_number, size_t insert_pos, Segment* segment) {
   }
 
   const converter::Candidate& base_candidate = segment->candidate(0);
-  size_t offset = std::min(insert_pos, segment->candidates_size());
-
-  converter::Candidate* c = segment->insert_candidate(offset);
-  if (c == nullptr) {
-    LOG(ERROR) << "cannot insert candidate at " << offset;
-    return false;
-  }
+  const size_t offset = std::min(insert_pos, segment->candidates_size());
   const converter::Candidate& trigger_c = segment->candidate(offset - 1);
-
-  c->lid = trigger_c.lid;
-  c->rid = trigger_c.rid;
-  c->cost = trigger_c.cost;
-  c->value = absl::StrFormat("%d", top_face_number);
-  c->content_value = c->value;
-  c->key = base_candidate.key;
-  c->content_key = base_candidate.content_key;
-  c->attributes |= converter::Attribute::NO_LEARNING;
-  c->attributes |= converter::Attribute::NO_VARIANTS_EXPANSION;
-  c->description = "出た目の数";
+  const std::string value = absl::StrFormat("%d", top_face_number);
+  RewriterUtil::InsertCandidate(
+      segment, offset,
+      {
+          .key = base_candidate.key,
+          .content_key = base_candidate.content_key,
+          .value = value,
+          .description = "出た目の数",
+          .lid = trigger_c.lid,
+          .rid = trigger_c.rid,
+          .cost = trigger_c.cost,
+          .attributes = converter::Attribute::NO_LEARNING |
+                        converter::Attribute::NO_VARIANTS_EXPANSION,
+      });
   return true;
 }
 

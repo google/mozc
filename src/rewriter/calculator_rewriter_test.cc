@@ -151,11 +151,27 @@ TEST_F(CalculatorRewriterTest, InsertCandidateTest) {
     segment.set_key("key");
     AddCandidate("key", "test", &segment);
     AddCandidate("key", "test2", &segment);
+    segment.mutable_candidate(0)->lid = 1;
+    segment.mutable_candidate(0)->rid = 2;
+    segment.mutable_candidate(0)->cost = 100;
+    segment.mutable_candidate(1)->lid = 3;
+    segment.mutable_candidate(1)->rid = 4;
+    segment.mutable_candidate(1)->cost = 200;
 
     ASSERT_TRUE(
         InsertCandidate(calculator_rewriter, "key", "value", 1, i, &segment));
     ASSERT_GT(segment.candidates_size(), i);
-    EXPECT_THAT(segment.candidate(i), EqualsCandidate(expected));
+    converter::Candidate expected_for_pos = expected;
+    if (i == 0) {
+      expected_for_pos.lid = 1;
+      expected_for_pos.rid = 2;
+      expected_for_pos.cost = 100;
+    } else {
+      expected_for_pos.lid = 3;
+      expected_for_pos.rid = 4;
+      expected_for_pos.cost = 200;
+    }
+    EXPECT_THAT(segment.candidate(i), EqualsCandidate(expected_for_pos));
   }
 }
 
@@ -202,9 +218,17 @@ TEST_F(CalculatorRewriterTest, SeparatedSegmentsTest) {
 
     ASSERT_TRUE(calculator_rewriter.Rewrite(convreq, &segments));
     const int index = GetIndexOfCalculatedCandidate(segments);
-    EXPECT_NE(-1, index);
+    ASSERT_NE(-1, index);
+    ASSERT_GT(segments.segment(0).candidates_size(), index + 2);
     EXPECT_EQ("2", segments.segment(0).candidate(index).value);
     EXPECT_EQ(4, segments.segment(0).candidate(index).converted_segment_count);
+    EXPECT_EQ("1+1=2", segments.segment(0).candidate(index + 1).value);
+    EXPECT_EQ(
+        4, segments.segment(0).candidate(index + 1).converted_segment_count);
+    EXPECT_EQ("1+1=", segments.segment(0).candidate(index + 2).value);
+    EXPECT_EQ("", segments.segment(0).candidate(index + 2).description);
+    EXPECT_EQ(
+        4, segments.segment(0).candidate(index + 2).converted_segment_count);
   }
 
   {

@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <cstddef>
 
+#include "absl/log/check.h"
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
@@ -39,6 +40,27 @@
 #include "request/conversion_request.h"
 
 namespace mozc {
+
+converter::Candidate* RewriterUtil::InsertCandidate(Segment* segment,
+                                                    size_t insert_pos,
+                                                    const CandidateSpec& spec) {
+  DCHECK(segment);
+  const size_t offset = std::min(insert_pos, segment->candidates_size());
+  converter::Candidate* c = segment->insert_candidate(static_cast<int>(offset));
+  DCHECK(c);
+  c->lid = spec.lid;
+  c->rid = spec.rid;
+  c->cost = spec.cost;
+  c->key = spec.key;
+  c->content_key = spec.content_key.value_or(spec.key);
+  c->value = spec.value;
+  c->content_value = spec.value;
+  c->attributes |= spec.attributes;
+  c->description = spec.description;
+  c->converted_segment_count = spec.converted_segment_count;
+  c->category = spec.category;
+  return c;
+}
 
 // Candidates from user history: "h"
 // Other existing candidates : "o"
