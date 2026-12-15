@@ -256,7 +256,7 @@ OK:	ぜんざいさん	全財産	Conversion Expected	全財産	2.28.5000
 OK:	あんぜんせいのこうじょう	安全性の向上	Conversion Expected	安全性の向上	2.32.5981
 FAILED:	きこう	機構	Conversion Expected 9	貴行	2.28.4990
 OK:	へんしんまち	返信待ち	Conversion Expected	返信待ち	2.32.5981
-OK:	ゆうせんでもむせんでも	優先でも無線でも	Conversion Expected	優先でも無線でも	2.32.5981
+FAILED:	ゆうせんでもむせんでも	優先でも無線でも	Conversion Expected	有線でも無線でも	3.35.6354
 OK:	さぶすく	サブスク	Conversion Expected	サブスク	2.28.5000
 FAILED:	かたがこる	方がこる	Conversion Match	肩が(こ|凝)る	2.32.5981
 OK:	ばうんしゃ	馬運車	Conversion Expected	馬運車	2.28.5000
