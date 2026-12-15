@@ -5027,5 +5027,127 @@ TEST_F(EngineConverterTest, ResizeTrailingSegmentPreservesFixedFirstSegment) {
   EXPECT_GT(consumed_key_size, 0);
 }
 
+TEST_F(EngineConverterTest, FillOutputWithNoConversionSegmentsInSuggestion) {
+  auto mock_converter = std::make_shared<MockConverter>();
+  EngineConverter converter(mock_converter, request_, config_);
+
+  Segments segments;
+  Segment* history_seg = segments.add_segment();
+  history_seg->set_key("あ");
+  history_seg->set_segment_type(Segment::HISTORY);
+  history_seg->push_back_candidate()->value = "あ";
+  SetSegments(segments, &converter);
+  SetState(EngineConverterInterface::SUGGESTION, &converter);
+  converter.SetCandidateListVisible(true);
+
+  commands::Output output;
+  EXPECT_DEBUG_DEATH(
+      {
+        converter.FillOutput(*composer_, &output);
+        EXPECT_FALSE(output.has_candidate_window());
+        EXPECT_FALSE(output.has_all_candidate_words());
+        EXPECT_FALSE(output.has_removed_candidate_words_for_debug());
+      },
+      "");
+
+  EXPECT_DEBUG_DEATH(
+      {
+        std::unique_ptr<EngineConverter> cloned(converter.Clone());
+        ASSERT_NE(cloned, nullptr);
+      },
+      "");
+
+  size_t consumed_key_size = 0;
+  EXPECT_FALSE(converter.CommitSuggestionByIndex(
+      0, *composer_, Context::default_instance(), &consumed_key_size));
+}
+
+TEST_F(EngineConverterTest, OnStartCompositionResetsStaleSuggestionState) {
+  request_test_util::FillMobileRequest(request_.get());
+  auto mock_converter = std::make_shared<MockConverter>();
+  EngineConverter converter(mock_converter, request_, config_);
+
+  Segments suggestion_segments;
+  AddSegmentWithSingleCandidate(&suggestion_segments, "あ", "亜");
+  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
+      .WillOnce(DoAll(SetArgPointee<1>(suggestion_segments), Return(true)));
+
+  composer_->InsertCharacterPreedit("あ");
+  ASSERT_TRUE(converter.Suggest(*composer_));
+  ASSERT_EQ(GetState(converter), EngineConverterInterface::SUGGESTION);
+  ASSERT_TRUE(IsCandidateListVisible(converter));
+
+  Segments history_only_segments;
+  Segment* history_seg = history_only_segments.add_segment();
+  history_seg->set_key("ab ");
+  history_seg->set_segment_type(Segment::HISTORY);
+  history_seg->push_back_candidate()->value = "ab ";
+  EXPECT_CALL(*mock_converter, CancelConversion(_));
+  EXPECT_CALL(*mock_converter, ReconstructHistory(_, absl::string_view("ab ")))
+      .WillOnce(DoAll(SetArgPointee<0>(history_only_segments), Return(true)));
+
+  Context context;
+  context.set_preceding_text("ab ");
+  converter.OnStartComposition(context);
+  EXPECT_EQ(GetState(converter), EngineConverterInterface::COMPOSITION);
+  EXPECT_FALSE(IsCandidateListVisible(converter));
+
+  // Early-return paths (e.g. matching preceding_text) must also cancel active
+  // SUGGESTION state while keeping history segments intact.
+  Segments history_and_suggestion = history_only_segments;
+  AddSegmentWithSingleCandidate(&history_and_suggestion, "t", "test");
+  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
+      .WillOnce(DoAll(SetArgPointee<1>(history_and_suggestion), Return(true)));
+  ASSERT_TRUE(converter.Suggest(*composer_));
+  ASSERT_EQ(GetState(converter), EngineConverterInterface::SUGGESTION);
+
+  EXPECT_CALL(*mock_converter, CancelConversion(_))
+      .WillOnce([](Segments* segs) { segs->clear_conversion_segments(); });
+  converter.OnStartComposition(context);
+  EXPECT_EQ(GetState(converter), EngineConverterInterface::COMPOSITION);
+  EXPECT_FALSE(IsCandidateListVisible(converter));
+  EXPECT_EQ(GetSegments(converter).history_segments_size(), 1);
+  EXPECT_EQ(GetSegments(converter).conversion_segments_size(), 0);
+}
+
+TEST_F(EngineConverterTest, SuggestSuppressedByContextResetsActiveSuggestion) {
+  request_test_util::FillMobileRequest(request_.get());
+  auto mock_converter = std::make_shared<MockConverter>();
+  EngineConverter converter(mock_converter, request_, config_);
+
+  Segments suggestion_segments;
+  AddSegmentWithSingleCandidate(&suggestion_segments, "あ", "亜");
+  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
+      .Times(3)
+      .WillRepeatedly(
+          DoAll(SetArgPointee<1>(suggestion_segments), Return(true)));
+
+  composer_->InsertCharacterPreedit("あ");
+
+  auto verify_suppressed = [&](const Context& suppressed_context) {
+    ASSERT_TRUE(converter.Suggest(*composer_));
+    ASSERT_EQ(GetState(converter), EngineConverterInterface::SUGGESTION);
+    EXPECT_FALSE(converter.Suggest(*composer_, suppressed_context));
+    EXPECT_EQ(GetState(converter), EngineConverterInterface::COMPOSITION);
+    EXPECT_FALSE(IsCandidateListVisible(converter));
+  };
+
+  {
+    Context context;
+    context.set_suppress_suggestion(true);
+    verify_suppressed(context);
+  }
+  {
+    Context context;
+    context.add_experimental_features("chrome_omnibox");
+    verify_suppressed(context);
+  }
+  {
+    Context context;
+    context.add_experimental_features("google_search_box");
+    verify_suppressed(context);
+  }
+}
+
 }  // namespace engine
 }  // namespace mozc

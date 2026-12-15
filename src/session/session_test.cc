@@ -10597,5 +10597,122 @@ TEST_F(SessionTest, MultiSegmentSubmitCandidate) {
   EXPECT_EQ(command.output().result().value(), "脱ぐ");
 }
 
+TEST_F(SessionTest, SuppressSuggestionCancelsActiveSuggestion) {
+  Segments segments;
+  {
+    Segment* segment = segments.add_segment();
+    segment->set_key("あ");
+    segment->add_candidate()->value = "亜";
+  }
+
+  MockEngine engine;
+  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  EXPECT_CALL(*converter, StartPrediction(_, _))
+      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+
+  Session session(engine);
+  InitSessionToPrecomposition(&session, *mobile_request_);
+
+  commands::Command command;
+  EXPECT_TRUE(SendKey("a", &session, &command));
+  EXPECT_TRUE(command.output().has_all_candidate_words());
+
+  // Next key has suppress_suggestion = true; stale suggestion state must be
+  // canceled so subsequent DoNothing outputs do not expose old candidates.
+  command.Clear();
+  command.mutable_input()->set_type(commands::Input::SEND_KEY);
+  KeyParser::ParseKey("i", command.mutable_input()->mutable_key());
+  command.mutable_input()->mutable_context()->set_suppress_suggestion(true);
+  EXPECT_TRUE(session.SendKey(&command));
+  EXPECT_FALSE(command.output().has_all_candidate_words());
+
+  EXPECT_TRUE(SendKey("Ctrl Alt 7", &session, &command));
+  EXPECT_FALSE(command.output().has_all_candidate_words());
+  EXPECT_FALSE(command.output().has_candidate_window());
+}
+
+TEST_F(SessionTest,
+       DeleteCandidateFromHistoryOnZeroQuerySuggestionDoesNotCrash) {
+  Segments zero_query_segments;
+  {
+    Segment* segment = zero_query_segments.add_segment();
+    segment->set_key("");
+    converter::Candidate* candidate = segment->add_candidate();
+    candidate->key = "ありがとう";
+    candidate->value = "ありがとう";
+  }
+
+  MockEngine engine;
+  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  EXPECT_CALL(*converter, StartPrediction(_, _))
+      .WillOnce(DoAll(SetArgPointee<1>(zero_query_segments), Return(true)))
+      .WillRepeatedly(Return(false));
+  EXPECT_CALL(*converter, DeleteCandidateFromHistory(_, _, 0))
+      .WillOnce(Return(true));
+  EXPECT_CALL(*converter, CancelConversion(_)).Times(2);
+
+  Session session(engine);
+  InitSessionToPrecomposition(&session, *mobile_request_);
+
+  // Trigger zero-query suggestion while Session stays in PRECOMPOSITION.
+  commands::Command command;
+  SetSendCommandCommand(commands::SessionCommand::REQUEST_NWP, &command);
+  ASSERT_TRUE(session.SendCommand(&command));
+  ASSERT_TRUE(command.output().has_all_candidate_words());
+
+  // Deleting a zero-query suggestion candidate calls ConvertCancel, which must
+  // keep Session in PRECOMPOSITION (avoiding a spurious OnStartComposition /
+  // double-Cancel or empty Preedit output).
+  command.Clear();
+  SetSendCommandCommand(commands::SessionCommand::DELETE_CANDIDATE_FROM_HISTORY,
+                        &command);
+  command.mutable_input()->mutable_command()->set_id(0);
+  EXPECT_TRUE(session.SendCommand(&command));
+  EXPECT_EQ(session.context().state(), ImeContext::PRECOMPOSITION);
+  EXPECT_FALSE(command.output().has_preedit());
+  EXPECT_FALSE(command.output().has_all_candidate_words());
+}
+
+TEST_F(SessionTest,
+       PartialSuggestionCommitWithSuppressSuggestionPreservesResult) {
+  Segments suggestion_segments;
+  {
+    Segment* segment = suggestion_segments.add_segment();
+    segment->set_key("あい");
+    converter::Candidate* candidate = segment->add_candidate();
+    candidate->key = "あ";
+    candidate->value = "亜";
+    candidate->attributes = converter::Attribute::PARTIALLY_KEY_CONSUMED;
+    candidate->consumed_key_size = 1;
+  }
+
+  MockEngine engine;
+  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  EXPECT_CALL(*converter, StartPrediction(_, _))
+      .WillOnce(Return(false))
+      .WillOnce(DoAll(SetArgPointee<1>(suggestion_segments), Return(true)));
+  EXPECT_CALL(*converter,
+              CommitPartialSuggestionSegmentValue(_, 0, 0, "あ", "い"))
+      .WillOnce(Return(true));
+
+  Session session(engine);
+  InitSessionToPrecomposition(&session, *mobile_request_);
+
+  commands::Command command;
+  InsertCharacterCodeAndString('1', "あ", &session, &command);
+  InsertCharacterCodeAndString('1', "い", &session, &command);
+  ASSERT_TRUE(command.output().has_all_candidate_words());
+
+  // Commit the partial suggestion via CommitFirstSuggestion with
+  // suppress_suggestion = true. Session::Suggest must reset suggestion state
+  // without clearing result_.
+  command.Clear();
+  command.mutable_input()->mutable_context()->set_suppress_suggestion(true);
+  ASSERT_TRUE(session.CommitFirstSuggestion(&command));
+  ASSERT_TRUE(command.output().has_result());
+  EXPECT_EQ(command.output().result().value(), "亜");
+  EXPECT_FALSE(command.output().has_all_candidate_words());
+}
+
 }  // namespace session
 }  // namespace mozc

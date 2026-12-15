@@ -46,7 +46,6 @@
 #include "absl/log/log.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
-#include "base/port.h"
 #include "base/text_normalizer.h"
 #include "base/util.h"
 #include "base/vlog.h"
@@ -322,6 +321,20 @@ void CycleAlphaCase(Attributes query_attr, CandidateList& candidate_list) {
     current_attr = new_attr;
   }
 }
+
+bool IsSuggestionSuppressed(const commands::Context& context) {
+  if (context.suppress_suggestion()) {
+    return true;
+  }
+  // If the target input field is in Chrome's Omnibox or Google
+  // search box, the suggest window is hidden.
+  for (const std::string& feature : context.experimental_features()) {
+    if (feature == "chrome_omnibox" || feature == "google_search_box") {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
 bool EngineConverter::ConvertToTransliteration(
@@ -497,9 +510,11 @@ bool EngineConverter::Suggest(const composer::Composer& composer,
   // Normalize the current state by resetting the previous state.
   ResetState();
 
-  // If we are on a password field, suppress suggestion.
+  // Suppress suggestion if not requested, on a password field, or explicitly
+  // suppressed by the client context.
   if (!preferences.request_suggestion ||
-      composer.GetInputFieldType() == commands::Context::PASSWORD) {
+      composer.GetInputFieldType() == commands::Context::PASSWORD ||
+      IsSuggestionSuppressed(context)) {
     return false;
   }
 
@@ -763,6 +778,7 @@ bool EngineConverter::CommitSuggestionInternal(
     size_t* consumed_key_size) {
   DCHECK(consumed_key_size);
   DCHECK(CheckState(SUGGESTION));
+  DCHECK_EQ(segments_.conversion_segments_size(), 1);
   ResetResult();
   const std::string preedit = composer.GetStringForPreedit();
 
@@ -1299,35 +1315,39 @@ void EngineConverter::FillOutput(const composer::Composer& composer,
     if (!composer.Empty()) {
       output::FillPreedit(composer, output->mutable_preedit());
     }
-  } else if (CheckState(PREDICTION | CONVERSION)) {
+  }
+  if (segment_index_ >= segments_.conversion_segments_size()) [[unlikely]] {
+    LOG(DFATAL) << "Invalid segment_index_: " << segment_index_
+                << ", segments_size: " << segments_.conversion_segments_size();
+    return;
+  }
+  if (CheckState(PREDICTION | CONVERSION)) {
     // Conversion on Prediction or Conversion
     FillConversion(output->mutable_preedit());
   }
+
+  DCHECK(CheckState(SUGGESTION | PREDICTION | CONVERSION));
+
   // Candidate list
-  if (CheckState(SUGGESTION | PREDICTION | CONVERSION) &&
-      candidate_list_visible_) {
+  if (candidate_list_visible_) {
     FillCandidateWindow(output->mutable_candidate_window());
   }
 
   // All candidate words
-  if (CheckState(SUGGESTION | PREDICTION | CONVERSION)) {
-    FillAllCandidateWords(output->mutable_all_candidate_words());
-    // The bounds check must happen before mutable_incognito_candidate_words()
-    // so that the field is not materialized (and hence
-    // has_incognito_candidate_words() stays false) when the incognito
-    // prediction produced no segments.
-    if (request_->fill_incognito_candidate_words() &&
-        segment_index_ < incognito_segments_.conversion_segments_size()) {
-      FillIncognitoCandidateWords(output->mutable_incognito_candidate_words());
-    }
+  FillAllCandidateWords(output->mutable_all_candidate_words());
+  // The bounds check must happen before mutable_incognito_candidate_words()
+  // so that the field is not materialized (and hence
+  // has_incognito_candidate_words() stays false) when the incognito
+  // prediction produced no segments.
+  if (request_->fill_incognito_candidate_words() &&
+      segment_index_ < incognito_segments_.conversion_segments_size()) {
+    FillIncognitoCandidateWords(output->mutable_incognito_candidate_words());
   }
 
   // For debug. Removed candidate words through the conversion process.
-  if (CheckState(SUGGESTION | PREDICTION | CONVERSION)) {
-    output::FillRemovedCandidates(
-        segments_.conversion_segment(segment_index_),
-        output->mutable_removed_candidate_words_for_debug());
-  }
+  output::FillRemovedCandidates(
+      segments_.conversion_segment(segment_index_),
+      output->mutable_removed_candidate_words_for_debug());
 }
 
 EngineConverter* EngineConverter::Clone() const {
@@ -1467,10 +1487,10 @@ void EngineConverter::UpdateResultTokens(const size_t index,
 size_t EngineConverter::GetConsumedPreeditSize(const size_t index,
                                                const size_t size) const {
   DCHECK(CheckState(SUGGESTION | PREDICTION | CONVERSION));
-  DCHECK(index + size <= segments_.conversion_segments_size());
+  DCHECK_LE(index + size, segments_.conversion_segments_size());
 
   if (CheckState(SUGGESTION | PREDICTION)) {
-    DCHECK_EQ(1, size);
+    DCHECK_EQ(size, 1);
     const Segment& segment = segments_.conversion_segment(0);
     const int id = GetCandidateIndexForConverter(0);
     const converter::Candidate& candidate = segment.candidate(id);
@@ -1569,7 +1589,11 @@ void EngineConverter::AppendCandidateList() {
   // cannot be decided).
   const bool add_meta_candidates = (candidate_list_.size() == 0);
 
-  DCHECK_LT(segment_index_, segments_.conversion_segments_size());
+  if (segment_index_ >= segments_.conversion_segments_size()) [[unlikely]] {
+    LOG(DFATAL) << "Invalid segment_index_: " << segment_index_
+                << ", segments_size: " << segments_.conversion_segments_size();
+    return;
+  }
   const Segment& segment = segments_.conversion_segment(segment_index_);
 
   auto get_candidate_dedup_key =
@@ -1707,22 +1731,12 @@ void EngineConverter::FillCandidateWindow(
   if (!candidate_list_visible_) {
     return;
   }
+  DCHECK_LT(segment_index_, segments_.conversion_segments_size());
 
   // The position to display the candidate window.
   size_t position = 0;
   for (size_t i = 0; i < segment_index_; i += GetSegmentSpan(i)) {
     position += Util::CharsLen(GetSelectedCandidate(i).value);
-  }
-
-  // Temporarily added to see if this condition is really satisfied in the
-  // real world or not.
-  if constexpr (port::IsChannelDev()) {
-    CHECK_LT(0, segments_.conversion_segments_size());
-  }
-  if (segment_index_ >= segments_.conversion_segments_size()) {
-    LOG(WARNING) << "Invalid segment_index_: " << segment_index_
-                 << ", segments_size: " << segments_.conversion_segments_size();
-    return;
   }
 
   const Segment& segment = segments_.conversion_segment(segment_index_);
@@ -1812,11 +1826,7 @@ void EngineConverter::FillAllCandidateWords(
       break;
   }
 
-  if (segment_index_ >= segments_.conversion_segments_size()) {
-    LOG(WARNING) << "Invalid segment_index_: " << segment_index_
-                 << ", segments_size: " << segments_.conversion_segments_size();
-    return;
-  }
+  DCHECK_LT(segment_index_, segments_.conversion_segments_size());
   const Segment& segment = segments_.conversion_segment(segment_index_);
   output::FillAllCandidateWords(segment, candidate_list_, category, candidates);
 }
@@ -1858,6 +1868,14 @@ void EngineConverter::SetConfig(std::shared_ptr<const config::Config> config) {
 }
 
 void EngineConverter::OnStartComposition(const commands::Context& context) {
+  // `IsActive()` is true when zero-query suggestion was triggered in
+  // `PRECOMPOSITION` state (`Session` stays in `PRECOMPOSITION` while
+  // `EngineConverter` enters `SUGGESTION`). Cancel it before resetting or
+  // reconstructing history segments so stale `SUGGESTION` state does not
+  // remain with empty conversion segments.
+  if (IsActive()) {
+    Cancel();
+  }
   bool revision_changed = false;
   if (context.has_revision()) {
     revision_changed = (context.revision() != client_revision_);
