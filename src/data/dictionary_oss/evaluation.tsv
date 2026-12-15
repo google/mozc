@@ -99,7 +99,7 @@ OK:	ばくそうする	爆走する	Conversion Expected	爆走する	2.26.4479
 OK:	ゆうきがひつようだ	勇気が必要だ	Conversion Expected	勇気が必要だ	2.29.5268
 OK:	ばーべきゅー	バーベキュー	Conversion Expected	バーベキュー	2.26.4500
 OK:	にじゅうにかさなる	二重に重なる	Conversion Not Match	二十.*	2.26.4500
-OK:	さんじゅうにかさなる	三重に重なる	Conversion Not Match	三十.*	2.26.4500
+FAILED:	さんじゅうにかさなる	三十に重なる	Conversion Not Match	三十.*	3.35.6354
 OK:	わかりづらくなる	分かりづらくなる	Conversion Expected	分かりづらくなる	2.26.4500
 OK:	そういうこと	そういうこと	Conversion Expected	そういうこと	2.26.4500
 OK:	れべるのさでひどいことになる	レベルの差でひどいことになる	Conversion Match	.*なる	2.29.5268
@@ -248,7 +248,7 @@ OK:	すげかえれば	すげ替えれば	Conversion Expected 2	挿げ替えれ�
 OK:	こうじょ	控除	Conversion Expected 19	扣除	2.28.5000
 OK:	りゅうこうごたいしょう	流行語大賞	Conversion Expected	流行語大賞	2.28.5000
 OK:	たんろくでんち	単６電池	Conversion Expected 2	単6電池	2.29.5268
-OK:	もうご	もう五	Conversion Expected 9	妄語	2.28.5029
+OK:	もうご	もう後	Conversion Expected 9	妄語	3.35.6354
 OK:	おんじゅ	飲酒	Conversion Expected 9	飲酒	3.35.6354
 OK:	ふもうご	不妄語	Conversion Expected 9	不妄語	2.28.5000
 OK:	ふおんじゅ	不飲酒	Conversion Expected 9	不飲酒	3.35.6354
@@ -391,7 +391,7 @@ OK:	みぬめじんじゃ	敏馬神社	Conversion Expected 9	敏馬神社	2.30.5
 FAILED:	みるめ	見る目	Conversion Expected 9	敏馬	2.30.5520
 OK:	みるめじんじゃ	敏馬神社	Conversion Expected 9	敏馬神社	2.30.5520
 OK:	けつりょう	結了	Conversion Expected 9	結了	2.30.5520
-FAILED:	にかんじ	二感じ	Conversion Expected 99	二簡字	2.30.5520
+FAILED:	にかんじ	に感じ	Conversion Expected 99	二簡字	3.35.6354
 FAILED:	ころんびあ	コロンビア	Conversion Expected 5	Colombia	2.30.5544
 OK:	はくしかてい	博士課程	Conversion Expected	博士課程	2.30.5544
 OK:	いねこき	稲核	Conversion Expected 9	稲㧡	2.30.5544
@@ -471,7 +471,7 @@ OK:	とくにはございません	特にはございません	Conversion Expect
 OK:	とくにはありません	特にはありません	Conversion Expected	特にはありません	2.30.5618
 FAILED:	めのまえ	眼の前	Conversion Expected	目の前	2.30.5618
 FAILED:	ひとこない	人庫内	Conversion Expected	人来ない	3.35.6354
-FAILED:	いいごえん	良い五円	Conversion Expected	いいご縁	2.30.5618
+FAILED:	いいごえん	いい誤嚥	Conversion Expected	いいご縁	3.35.6354
 OK:	まいとしこうれい	毎年恒例	Conversion Expected	毎年恒例	2.30.5618
 OK:	まんがよんだり	漫画読んだり	Conversion Expected	漫画読んだり	3.35.6354
 FAILED:	じんこうにかいしゃする	人口に会社する	Conversion Expected	人口に膾炙する	3.35.6354
@@ -494,7 +494,7 @@ FAILED:	びよういんだい	美容院台	Conversion Expected	美容院代	2.31
 OK:	きしょう	気象	Conversion Expected 9	起床	2.31.5712
 OK:	おとまり	お泊り	Conversion Expected 3	お泊まり	2.31.5712
 FAILED:	ゆうどかんすう	尤度関数	Conversion Expected	尤度函数	2.31.5712
-FAILED:	さんけん	三件	Conversion Expected 9	産繭	2.31.5712
+FAILED:	さんけん	散見	Conversion Expected 9	産繭	3.35.6354
 FAILED:	おんらいんしょっぴんぐ	オンライン・ショッピング	Conversion Expected	オンラインショッピング	2.31.5712
 FAILED:	おやどだい	親土台	Conversion Expected	お宿代	2.31.5712
 FAILED:	あしたはなにする	明日花にする	Conversion Expected	明日は何する	2.31.5712
@@ -542,10 +542,10 @@ FAILED:	れいしょう	冷笑	Conversion Expected 99	0勝	2.31.5810
 OK:	れいしょう	冷笑	Conversion Expected 99	冷笑	2.31.5810
 OK:	いっかい	一回	Conversion Expected 99	1階	2.31.5810
 OK:	いっかい	一回	Conversion Expected 99	一介	2.31.5810
-OK:	にじ	二時	Conversion Expected 99	2時	2.31.5810
-FAILED:	にじ	二時	Conversion Expected 99	虹	2.31.5810
-OK:	さんしゅう	三周	Conversion Expected 99	3週	2.31.5810
-OK:	さんしゅう	三周	Conversion Expected 99	参集	2.31.5810
+OK:	にじ	虹	Conversion Expected 99	2時	3.35.6354
+OK:	にじ	虹	Conversion Expected 99	虹	3.35.6354
+OK:	さんしゅう	参集	Conversion Expected 99	3週	3.35.6354
+OK:	さんしゅう	参集	Conversion Expected 99	参集	3.35.6354
 OK:	よじ	余事	Conversion Expected 99	4時	3.35.6354
 OK:	よじ	余事	Conversion Expected 99	余事	3.35.6354
 OK:	ごかい	誤解	Conversion Expected 99	5階	3.33.6089
