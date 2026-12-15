@@ -37,15 +37,38 @@ jobs:
         run: |
           python3 build_tools/update_deps.py
 
+      - name: Try to restore Qt cache
+        id: qt-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: src/third_party/qt
+          key: qt-macos-26-arm64-${{ hashFiles('src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
+
       - name: Build Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
         working-directory: ./src
         run: |
           python3 build_tools/build_qt.py --release --confirm_license --macos_cpus=arm64
 
+      - name: Try to restore Bazel repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-macos-26-build-${{ hashFiles('src/MODULE.bazel') }}
+
+      - name: Try to restore Bazel disk cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-macos-26-build_arm64-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc', 'src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
+
       - name: bazel build
         working-directory: ./src
         run: |
-          bazelisk build package --macos_cpus=arm64 --config release_build
+          bazelisk build package --macos_cpus=arm64 --config release_build \
+            --disk_cache="${RUNNER_TEMP}/bazel_disk_cache" \
+            --repository_cache="${RUNNER_TEMP}/bazel_repo_cache" \
+            --modify_execution_info=CppLink=+no-cache
 
       - name: upload artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
@@ -78,15 +101,38 @@ jobs:
         run: |
           python3 build_tools/update_deps.py
 
+      - name: Try to restore Qt cache
+        id: qt-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: src/third_party/qt
+          key: qt-macos-26-x86_64-${{ hashFiles('src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
+
       - name: Build Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
         working-directory: ./src
         run: |
           python3 build_tools/build_qt.py --release --confirm_license --macos_cpus=x86_64
 
+      - name: Try to restore Bazel repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-macos-26-build-${{ hashFiles('src/MODULE.bazel') }}
+
+      - name: Try to restore Bazel disk cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-macos-26-build_intel64-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc', 'src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
+
       - name: bazel build
         working-directory: ./src
         run: |
-          bazelisk build package --macos_cpus=x86_64 --config release_build
+          bazelisk build package --macos_cpus=x86_64 --config release_build \
+            --disk_cache="${RUNNER_TEMP}/bazel_disk_cache" \
+            --repository_cache="${RUNNER_TEMP}/bazel_repo_cache" \
+            --modify_execution_info=CppLink=+no-cache
 
       - name: upload artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
@@ -119,15 +165,38 @@ jobs:
         run: |
           python3 build_tools/update_deps.py
 
+      - name: Try to restore Qt cache
+        id: qt-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: src/third_party/qt
+          key: qt-macos-26-universal-${{ hashFiles('src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
+
       - name: Build Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
         working-directory: ./src
         run: |
           python3 build_tools/build_qt.py --release --confirm_license --macos_cpus=x86_64,arm64
 
+      - name: Try to restore Bazel repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-macos-26-build-${{ hashFiles('src/MODULE.bazel') }}
+
+      - name: Try to restore Bazel disk cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-macos-26-build_universal-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc', 'src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
+
       - name: bazel build
         working-directory: ./src
         run: |
-          bazelisk build package --macos_cpus=x86_64,arm64 --config release_build
+          bazelisk build package --macos_cpus=x86_64,arm64 --config release_build \
+            --disk_cache="${RUNNER_TEMP}/bazel_disk_cache" \
+            --repository_cache="${RUNNER_TEMP}/bazel_repo_cache" \
+            --modify_execution_info=CppLink=+no-cache
 
       - name: upload artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
@@ -160,10 +229,25 @@ jobs:
         run: |
           python3 build_tools/update_deps.py
 
+      - name: Try to restore Bazel repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-macos-26-test-${{ hashFiles('src/MODULE.bazel') }}
+
+      - name: Try to restore Bazel disk cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-macos-26-test-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc') }}
+
       - name: bazel test
         working-directory: ./src
         run: |
-          bazelisk test ... -c dbg --build_tests_only --build_event_json_file=bep.jsonl
+          bazelisk test ... -c dbg --build_tests_only --build_event_json_file=bep.jsonl \
+            --disk_cache="${RUNNER_TEMP}/bazel_disk_cache" \
+            --repository_cache="${RUNNER_TEMP}/bazel_repo_cache" \
+            --modify_execution_info=CppLink=+no-cache
 
       - name: Collect failing test logs
         if: failure()

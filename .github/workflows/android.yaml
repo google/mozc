@@ -41,10 +41,25 @@ jobs:
         run: |
           python3 build_tools/update_deps.py
 
+      - name: Try to restore Bazel repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-ubuntu-26.04-android-${{ hashFiles('src/MODULE.bazel') }}
+
+      - name: Try to restore Bazel disk cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-ubuntu-26.04-android-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc', 'src/build_tools/update_deps.py') }}
+
       - name: build
         working-directory: ./src
         run: |
-          bazelisk build --config oss_android package --config release_build
+          bazelisk build --config oss_android package --config release_build \
+            --disk_cache="${RUNNER_TEMP}/bazel_disk_cache" \
+            --repository_cache="${RUNNER_TEMP}/bazel_repo_cache" \
+            --modify_execution_info=CppLink=+no-cache
 
       - name: upload artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
@@ -77,7 +92,22 @@ jobs:
         run: |
           python3 build_tools/update_deps.py
 
+      - name: Try to restore Bazel repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-macos-15-android-${{ hashFiles('src/MODULE.bazel') }}
+
+      - name: Try to restore Bazel disk cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-macos-15-android-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc', 'src/build_tools/update_deps.py') }}
+
       - name: build
         working-directory: ./src
         run: |
-          bazelisk build --config oss_android package --config release_build
+          bazelisk build --config oss_android package --config release_build \
+            --disk_cache="${RUNNER_TEMP}/bazel_disk_cache" \
+            --repository_cache="${RUNNER_TEMP}/bazel_repo_cache" \
+            --modify_execution_info=CppLink=+no-cache

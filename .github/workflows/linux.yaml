@@ -35,10 +35,25 @@ jobs:
           # Unset the Android NDK setting to skip the unnecessary configuration.
           echo "ANDROID_NDK_HOME=" >> $GITHUB_ENV
 
+      - name: Try to restore Bazel repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-ubuntu-26.04-build-${{ hashFiles('src/MODULE.bazel') }}
+
+      - name: Try to restore Bazel disk cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-ubuntu-26.04-build-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc') }}
+
       - name: bazel build
         working-directory: ./src
         run: |
-          bazelisk build package --config release_build
+          bazelisk build package --config release_build \
+            --disk_cache="${RUNNER_TEMP}/bazel_disk_cache" \
+            --repository_cache="${RUNNER_TEMP}/bazel_repo_cache" \
+            --modify_execution_info=CppLink=+no-cache
 
       - name: Upload Artifacts
         if: github.event_name == 'push'
@@ -68,10 +83,25 @@ jobs:
           # Unset the Android NDK setting to skip the unnecessary configuration.
           echo "ANDROID_NDK_HOME=" >> $GITHUB_ENV
 
+      - name: Try to restore Bazel repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-ubuntu-26.04-test-${{ hashFiles('src/MODULE.bazel') }}
+
+      - name: Try to restore Bazel disk cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-ubuntu-26.04-test-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc') }}
+
       - name: bazel test
         working-directory: ./src
         run: |
-          bazelisk test ... -c dbg --build_tests_only --test_output=errors --build_event_json_file=bep.jsonl
+          bazelisk test ... -c dbg --build_tests_only --test_output=errors --build_event_json_file=bep.jsonl \
+            --disk_cache="${RUNNER_TEMP}/bazel_disk_cache" \
+            --repository_cache="${RUNNER_TEMP}/bazel_repo_cache" \
+            --modify_execution_info=CppLink=+no-cache
 
       - name: Collect failing test logs
         if: failure() && github.event_name == 'push'
