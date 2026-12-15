@@ -25,6 +25,27 @@ jobs:
           submodules: false
           persist-credentials: false
 
+      - name: Exclude build directories from Windows Defender
+        shell: pwsh
+        run: |
+          if (Get-Command Add-MpPreference -ErrorAction SilentlyContinue) {
+            $paths = @(
+              $env:GITHUB_WORKSPACE,
+              $env:RUNNER_TEMP,
+              (Join-Path $env:USERPROFILE "_bazel_$env:USERNAME"),
+              (Join-Path $env:LOCALAPPDATA "bazelisk")
+            )
+            foreach ($path in $paths) {
+              if ($path) {
+                try {
+                  Add-MpPreference -ExclusionPath $path
+                } catch {
+                  Write-Warning "Failed to exclude $path from Windows Defender: $_"
+                }
+              }
+            }
+          }
+
       - name: Try to restore update_deps cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
@@ -44,7 +65,15 @@ jobs:
         run: |
           python build_tools/update_deps.py
 
+      - name: Try to restore Qt cache
+        id: qt-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: src/third_party/qt
+          key: qt-windows-2025-${{ hashFiles('src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
+
       - name: Build Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
         shell: pwsh
         working-directory: .\src
         run: |
@@ -52,10 +81,23 @@ jobs:
 
       # This is needed only for GitHub Actions where free disk space is quite limited.
       - name: Delete Qt src to save disk space
+        if: steps.qt-cache.outputs.cache-hit != 'true'
         shell: pwsh
         working-directory: .\src
         run: |
           Remove-Item third_party\qt_src -Recurse -Force
+
+      - name: Try to restore Bazel repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-windows-2025-build-${{ hashFiles('src/MODULE.bazel') }}
+
+      - name: Try to restore Bazel disk cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-windows-2025-build_x64-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc', 'src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
 
       - name: build artifacts
         shell: pwsh
@@ -63,7 +105,10 @@ jobs:
         env:
           ANDROID_NDK_HOME: ""
         run: |
-          bazelisk build package --config release_build
+          bazelisk build package --config release_build `
+            --disk_cache="$env:RUNNER_TEMP\bazel_disk_cache" `
+            --repository_cache="$env:RUNNER_TEMP\bazel_repo_cache" `
+            --modify_execution_info=CppLink=+no-cache
 
       - name: upload Mozc64_x64.msi
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
@@ -81,8 +126,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          submodules: recursive
+          submodules: false
           persist-credentials: false
+
+      - name: Exclude build directories from Windows Defender
+        shell: pwsh
+        run: |
+          if (Get-Command Add-MpPreference -ErrorAction SilentlyContinue) {
+            $paths = @(
+              $env:GITHUB_WORKSPACE,
+              $env:RUNNER_TEMP,
+              (Join-Path $env:USERPROFILE "_bazel_$env:USERNAME"),
+              (Join-Path $env:LOCALAPPDATA "bazelisk")
+            )
+            foreach ($path in $paths) {
+              if ($path) {
+                try {
+                  Add-MpPreference -ExclusionPath $path
+                } catch {
+                  Write-Warning "Failed to exclude $path from Windows Defender: $_"
+                }
+              }
+            }
+          }
 
       - name: Try to restore update_deps cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
@@ -103,7 +169,15 @@ jobs:
         run: |
           python build_tools/update_deps.py
 
+      - name: Try to restore Qt cache
+        id: qt-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: src/third_party/qt
+          key: qt-windows-2025-${{ hashFiles('src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
+
       - name: Build Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
         shell: pwsh
         working-directory: .\src
         run: |
@@ -111,10 +185,25 @@ jobs:
 
       # This is needed only for GitHub Actions where free disk space is quite limited.
       - name: Delete Qt src to save disk space
+        if: steps.qt-cache.outputs.cache-hit != 'true'
         shell: pwsh
         working-directory: .\src
         run: |
           Remove-Item third_party\qt_src -Recurse -Force
+
+      - name: Try to restore Bazel repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-windows-2025-build-${{ hashFiles('src/MODULE.bazel') }}
+
+      - name: Try to restore Bazel disk cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-windows-2025-build_universal-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc', 'src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
+          restore-keys: |
+            bazel-disk-windows-2025-build_x64-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc', 'src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
 
       - name: build artifacts
         shell: pwsh
@@ -122,7 +211,10 @@ jobs:
         env:
           ANDROID_NDK_HOME: ""
         run: |
-          bazelisk build package --config release_build --config win_universal_installer
+          bazelisk build package --config release_build --config win_universal_installer `
+            --disk_cache="$env:RUNNER_TEMP\bazel_disk_cache" `
+            --repository_cache="$env:RUNNER_TEMP\bazel_repo_cache" `
+            --modify_execution_info=CppLink=+no-cache
 
       - name: upload Mozc64_universal.msi
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
@@ -143,6 +235,27 @@ jobs:
           submodules: false
           persist-credentials: false
 
+      - name: Exclude build directories from Windows Defender
+        shell: pwsh
+        run: |
+          if (Get-Command Add-MpPreference -ErrorAction SilentlyContinue) {
+            $paths = @(
+              $env:GITHUB_WORKSPACE,
+              $env:RUNNER_TEMP,
+              (Join-Path $env:USERPROFILE "_bazel_$env:USERNAME"),
+              (Join-Path $env:LOCALAPPDATA "bazelisk")
+            )
+            foreach ($path in $paths) {
+              if ($path) {
+                try {
+                  Add-MpPreference -ExclusionPath $path
+                } catch {
+                  Write-Warning "Failed to exclude $path from Windows Defender: $_"
+                }
+              }
+            }
+          }
+
       - name: Try to restore update_deps cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
@@ -162,7 +275,15 @@ jobs:
         run: |
           python build_tools/update_deps.py
 
+      - name: Try to restore Qt cache
+        id: qt-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: src/third_party/qt
+          key: qt-windows-11-arm-${{ hashFiles('src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
+
       - name: Build Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
         shell: pwsh
         working-directory: .\src
         run: |
@@ -170,10 +291,23 @@ jobs:
 
       # This is needed only for GitHub Actions where free disk space is quite limited.
       - name: Delete Qt src to save disk space
+        if: steps.qt-cache.outputs.cache-hit != 'true'
         shell: pwsh
         working-directory: .\src
         run: |
           Remove-Item third_party\qt_src -Recurse -Force
+
+      - name: Try to restore Bazel repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-windows-11-arm-build-${{ hashFiles('src/MODULE.bazel') }}
+
+      - name: Try to restore Bazel disk cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-windows-11-arm-build-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc', 'src/build_tools/build_qt.py', 'src/build_tools/update_deps.py') }}
 
       - name: build artifacts
         shell: pwsh
@@ -181,7 +315,12 @@ jobs:
         env:
           ANDROID_NDK_HOME: ""
         run: |
-          bazelisk build package --config release_build
+          # Prebuilt protoc is not available for Windows Arm64; disable it to build protoc_minimal instead of full protoc.
+          bazelisk build package --config release_build `
+            --@com_google_protobuf//bazel/toolchains:prefer_prebuilt_protoc=false `
+            --disk_cache="$env:RUNNER_TEMP\bazel_disk_cache" `
+            --repository_cache="$env:RUNNER_TEMP\bazel_repo_cache" `
+            --modify_execution_info=CppLink=+no-cache
 
       - name: upload Mozc64_arm64.msi
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
@@ -202,6 +341,27 @@ jobs:
           submodules: false
           persist-credentials: false
 
+      - name: Exclude build directories from Windows Defender
+        shell: pwsh
+        run: |
+          if (Get-Command Add-MpPreference -ErrorAction SilentlyContinue) {
+            $paths = @(
+              $env:GITHUB_WORKSPACE,
+              $env:RUNNER_TEMP,
+              (Join-Path $env:USERPROFILE "_bazel_$env:USERNAME"),
+              (Join-Path $env:LOCALAPPDATA "bazelisk")
+            )
+            foreach ($path in $paths) {
+              if ($path) {
+                try {
+                  Add-MpPreference -ExclusionPath $path
+                } catch {
+                  Write-Warning "Failed to exclude $path from Windows Defender: $_"
+                }
+              }
+            }
+          }
+
       - name: Try to restore update_deps cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
@@ -221,13 +381,28 @@ jobs:
         run: |
           python build_tools/update_deps.py
 
+      - name: Try to restore Bazel repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-windows-2025-test-${{ hashFiles('src/MODULE.bazel') }}
+
+      - name: Try to restore Bazel disk cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-windows-2025-test-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc', 'src/build_tools/update_deps.py') }}
+
       - name: runtests
         shell: pwsh
         working-directory: .\src
         env:
           ANDROID_NDK_HOME: ""
         run: |
-          bazelisk test ... -c dbg --build_tests_only --build_event_json_file=bep.jsonl
+          bazelisk test ... -c dbg --build_tests_only --build_event_json_file=bep.jsonl `
+            --disk_cache="$env:RUNNER_TEMP\bazel_disk_cache" `
+            --repository_cache="$env:RUNNER_TEMP\bazel_repo_cache" `
+            --modify_execution_info=CppLink=+no-cache
 
       - name: Collect failing test logs
         if: failure()
@@ -256,6 +431,27 @@ jobs:
           submodules: false
           persist-credentials: false
 
+      - name: Exclude build directories from Windows Defender
+        shell: pwsh
+        run: |
+          if (Get-Command Add-MpPreference -ErrorAction SilentlyContinue) {
+            $paths = @(
+              $env:GITHUB_WORKSPACE,
+              $env:RUNNER_TEMP,
+              (Join-Path $env:USERPROFILE "_bazel_$env:USERNAME"),
+              (Join-Path $env:LOCALAPPDATA "bazelisk")
+            )
+            foreach ($path in $paths) {
+              if ($path) {
+                try {
+                  Add-MpPreference -ExclusionPath $path
+                } catch {
+                  Write-Warning "Failed to exclude $path from Windows Defender: $_"
+                }
+              }
+            }
+          }
+
       - name: Try to restore update_deps cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
@@ -275,13 +471,30 @@ jobs:
         run: |
           python build_tools/update_deps.py
 
+      - name: Try to restore Bazel repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_repo_cache
+          key: bazel-repo-windows-11-arm-test-${{ hashFiles('src/MODULE.bazel') }}
+
+      - name: Try to restore Bazel disk cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-disk-windows-11-arm-test-${{ hashFiles('src/MODULE.bazel', 'src/.bazelrc', 'src/build_tools/update_deps.py') }}
+
       - name: runtests
         shell: pwsh
         working-directory: .\src
         env:
           ANDROID_NDK_HOME: ""
         run: |
-          bazelisk test ... -c dbg --build_tests_only --build_event_json_file=bep.jsonl
+          # Prebuilt protoc is not available for Windows Arm64; disable it to build protoc_minimal instead of full protoc.
+          bazelisk test ... -c dbg --build_tests_only --build_event_json_file=bep.jsonl `
+            --@com_google_protobuf//bazel/toolchains:prefer_prebuilt_protoc=false `
+            --disk_cache="$env:RUNNER_TEMP\bazel_disk_cache" `
+            --repository_cache="$env:RUNNER_TEMP\bazel_repo_cache" `
+            --modify_execution_info=CppLink=+no-cache
 
       - name: Collect failing test logs
         if: failure()
