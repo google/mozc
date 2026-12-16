@@ -1027,6 +1027,26 @@ void DictionaryPredictor::RemoveMissSpelledCandidates(
       }
     }
 
+    const bool is_kana_value =
+        !result.value.empty() &&
+        absl::c_all_of(Utf8AsChars32(result.value), [](char32_t cp) {
+          const Util::ScriptType type = Util::GetScriptType(cp);
+          return type == Util::HIRAGANA || type == Util::KATAKANA;
+        });
+    if (!is_kana_value) {
+      // Non-kana reading corrections (e.g., "いちよう" -> "一応",
+      // "いっけん" -> "一献") may share keys with valid homophones
+      // (e.g., "一様", "一見"), and GetMissSpelledPosition returns key
+      // length for non-kana values. Only drop the READING_CORRECTION entry
+      // when a non-READING_CORRECTION candidate already produced the same
+      // value (e.g., canonical reading or typing correction).
+      if (!same_value_index.empty()) {
+        result.removed = true;
+        MOZC_WORD_LOG(result, "Removed. Non-kana entry (same_value_index).");
+      }
+      continue;
+    }
+
     // delete same_key_index and same_value_index
     if (!same_key_index.empty() && !same_value_index.empty()) {
       result.removed = true;

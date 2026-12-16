@@ -135,6 +135,10 @@ class DictionaryPredictor : public PredictorInterface {
   //   "びっぐばん" => "ビッグバン"), it is added to |same_value_index| so that
   //   the redundant READING_CORRECTION candidate is removed and typing
   //   correction takes precedence without READING_CORRECTION annotations.
+  //
+  // For non-kana READING_CORRECTION candidates, only remove the candidate
+  // itself when a |same_value_index| match exists, preserving same-key
+  // homophones and skipping GetMissSpelledPosition.
   static void RemoveMissSpelledCandidates(const ConversionRequest& request,
                                           absl::Span<Result> results);
 

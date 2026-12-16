@@ -671,6 +671,48 @@ TEST_F(DictionaryPredictorTest, RemoveMissSpelledCandidates) {
   }
 }
 
+TEST_F(DictionaryPredictorTest, RemoveMissSpelledCandidatesNonKana) {
+  // Non-kana READING_CORRECTION keeps valid same-key homophones on desktop
+  // and is not removed by GetMissSpelledPosition.
+  {
+    const ConversionRequest req =
+        ConversionRequestBuilder().SetKey("いちよう").Build();
+    std::vector<Result> results = {
+        CreateResult4("いちよう", "一応", Attribute::REALTIME_CONVERSION,
+                      Token::READING_CORRECTION),
+        CreateResult4("いちよう", "一様", Attribute::UNIGRAM, Token::NONE),
+    };
+    DictionaryPredictorTestPeer::RemoveMissSpelledCandidates(
+        req, absl::MakeSpan(results));
+
+    ASSERT_EQ(results.size(), 2);
+    EXPECT_FALSE(results[0].removed);
+    EXPECT_FALSE(results[1].removed);
+  }
+
+  // Non-kana READING_CORRECTION is removed when a different-key canonical or
+  // typing-corrected candidate already has the same value, while keeping
+  // same-key homophones.
+  {
+    const ConversionRequest req =
+        ConversionRequestBuilder().SetKey("いっけん").Build();
+    std::vector<Result> results = {
+        CreateResult4("いっけん", "一献", Attribute::UNIGRAM,
+                      Token::READING_CORRECTION),
+        CreateResult4("いっこん", "一献", Attribute::TYPING_CORRECTION,
+                      Token::NONE),
+        CreateResult4("いっけん", "一見", Attribute::UNIGRAM, Token::NONE),
+    };
+    DictionaryPredictorTestPeer::RemoveMissSpelledCandidates(
+        req, absl::MakeSpan(results));
+
+    ASSERT_EQ(results.size(), 3);
+    EXPECT_TRUE(results[0].removed);
+    EXPECT_FALSE(results[1].removed);
+    EXPECT_FALSE(results[2].removed);
+  }
+}
+
 TEST_F(DictionaryPredictorTest, GetLMCost) {
   auto data_and_predictor = std::make_unique<MockDataAndPredictor>();
   DictionaryPredictorTestPeer predictor_peer =
