@@ -1196,33 +1196,7 @@ message Input {
 
   reserved 10;  // Deprecated storage_entry
   reserved 11;  // Deprecated auth_code
-
-  enum TouchAction {
-    TOUCH_DOWN = 1;
-    TOUCH_MOVE = 2;
-    TOUCH_UP = 3;
-  }
-  message TouchPosition {
-    optional TouchAction action = 1;
-    // x, y potision: keyboard left-top is (0, 0), right-bottom is (1, 1).
-    optional float x = 2;
-    optional float y = 3;
-    // timestamp (in ms) is set to zero when the touch event starts.
-    optional int64 timestamp = 4;
-  }
-  // TouchEvent contains source_id and stroke.
-  // Touch_events contain all key touch event.
-  // Statistical information are collected for each source_id
-  // by SessionUsageObserver.
-  message TouchEvent {
-    // source_id specifies the user action such as "X button pressed".
-    // It must be unique within the same keyboard_name,
-    // which is set in Request message.
-    optional uint32 source_id = 1;
-    repeated TouchPosition stroke = 2;
-  }
-  repeated TouchEvent touch_events = 12;
-
+  reserved 12;  // Deprecated touch_events
   reserved 13;  // deprecated user_dictionary_command
   reserved 17;  // deprecated user_dictionary_import_data
 
