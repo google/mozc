@@ -59,10 +59,6 @@
 #include "session/keymap.h"
 #include "transliteration/transliteration.h"
 
-#ifdef __APPLE__
-#include <TargetConditionals.h>  // for TARGET_OS_IPHONE
-#endif                           // __APPLE__
-
 namespace mozc {
 namespace session {
 namespace {
