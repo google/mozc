@@ -88,7 +88,6 @@ using ::testing::_;
 using ::testing::DoAll;
 using ::testing::Eq;
 using ::testing::Mock;
-using ::testing::Pointee;
 using ::testing::Property;
 using ::testing::Return;
 using ::testing::SaveArgPointee;
@@ -105,6 +104,18 @@ constexpr char kChars_Momonga[] = "ももんが";
 // dictionary data or gMock expectations.
 class FakeConverter : public ConverterInterface {
  public:
+  struct SegmentCandidateCall {
+    size_t segment_index = 0;
+    int candidate_index = 0;
+    bool operator==(const SegmentCandidateCall& other) const = default;
+  };
+
+  struct ResizeSegmentCall {
+    size_t segment_index = 0;
+    int offset_length = 0;
+    bool operator==(const ResizeSegmentCall& other) const = default;
+  };
+
   FakeConverter() = default;
   ~FakeConverter() override = default;
 
@@ -116,8 +127,35 @@ class FakeConverter : public ConverterInterface {
     start_prediction_results_.push_back(std::move(segments));
   }
 
+  void AddStartPredictionWithPreviousSuggestionResult(Segments segments) {
+    start_prediction_with_previous_suggestion_results_.push_back(
+        std::move(segments));
+  }
+
   void AddResizeSegmentResult(Segments segments) {
     resize_segment_results_.push_back(std::move(segments));
+  }
+
+  const Segments& last_start_prediction_input_segments() const {
+    return last_start_prediction_input_segments_;
+  }
+
+  const std::optional<SegmentCandidateCall>& last_commit_segment_value_call()
+      const {
+    return last_commit_segment_value_call_;
+  }
+
+  const std::optional<SegmentCandidateCall>& last_focus_segment_value_call()
+      const {
+    return last_focus_segment_value_call_;
+  }
+
+  const std::optional<ResizeSegmentCall>& last_resize_segment_call() const {
+    return last_resize_segment_call_;
+  }
+
+  int finish_conversion_call_count() const {
+    return finish_conversion_call_count_;
   }
 
   bool StartConversion(const ConversionRequest& request,
@@ -132,13 +170,15 @@ class FakeConverter : public ConverterInterface {
 
   bool StartPrediction(const ConversionRequest& request,
                        Segments* segments) const override {
+    last_start_prediction_input_segments_ = *segments;
     return PopResult(&start_prediction_results_, segments);
   }
 
   bool StartPredictionWithPreviousSuggestion(
       const ConversionRequest& request, const Segment& previous_segment,
       Segments* segments) const override {
-    return false;
+    return PopResult(&start_prediction_with_previous_suggestion_results_,
+                     segments);
   }
 
   void PrependCandidates(const ConversionRequest& request,
@@ -149,6 +189,7 @@ class FakeConverter : public ConverterInterface {
 
   void FinishConversion(const ConversionRequest& request,
                         Segments* segments) const override {
+    ++finish_conversion_call_count_;
     for (Segment& segment : *segments) {
       segment.set_segment_type(Segment::HISTORY);
     }
@@ -180,6 +221,7 @@ class FakeConverter : public ConverterInterface {
 
   bool CommitSegmentValue(Segments* segments, size_t segment_index,
                           int candidate_index) const override {
+    last_commit_segment_value_call_ = {segment_index, candidate_index};
     if (segment_index >= segments->conversion_segments_size()) {
       return false;
     }
@@ -211,6 +253,7 @@ class FakeConverter : public ConverterInterface {
 
   bool FocusSegmentValue(Segments* segments, size_t segment_index,
                          int candidate_index) const override {
+    last_focus_segment_value_call_ = {segment_index, candidate_index};
     return segment_index < segments->conversion_segments_size();
   }
 
@@ -233,6 +276,7 @@ class FakeConverter : public ConverterInterface {
 
   bool ResizeSegment(Segments* segments, const ConversionRequest& request,
                      size_t segment_index, int offset_length) const override {
+    last_resize_segment_call_ = {segment_index, offset_length};
     return PopResult(&resize_segment_results_, segments);
   }
 
@@ -256,7 +300,14 @@ class FakeConverter : public ConverterInterface {
 
   mutable std::deque<Segments> start_conversion_results_;
   mutable std::deque<Segments> start_prediction_results_;
+  mutable std::deque<Segments>
+      start_prediction_with_previous_suggestion_results_;
   mutable std::deque<Segments> resize_segment_results_;
+  mutable Segments last_start_prediction_input_segments_;
+  mutable std::optional<SegmentCandidateCall> last_commit_segment_value_call_;
+  mutable std::optional<SegmentCandidateCall> last_focus_segment_value_call_;
+  mutable std::optional<ResizeSegmentCall> last_resize_segment_call_;
+  mutable int finish_conversion_call_count_ = 0;
 };
 }  // namespace
 
@@ -1693,8 +1744,8 @@ TEST_F(EngineConverterTest, CommitHeadToFocusedSegmentsAtLastSegment) {
 }
 
 TEST_F(EngineConverterTest, CommitConvertedBracketPairText) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   Segments segments;
   const std::string kKakko = "かっこ";
 
@@ -1716,8 +1767,7 @@ TEST_F(EngineConverterTest, CommitConvertedBracketPairText) {
   composer_->InsertCharacterPreedit(kKakko);
 
   // Suggestion
-  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartPredictionResult(std::move(segments));
   ASSERT_TRUE(converter.Suggest(*composer_, Context::default_instance()));
   std::vector<int> expected_indices = {0};
   EXPECT_TRUE(IsCandidateListVisible(converter));
@@ -1742,15 +1792,12 @@ TEST_F(EngineConverterTest, CommitConvertedBracketPairText) {
     EXPECT_SELECTED_CANDIDATE_INDICES_EQ(converter, expected_indices);
   }
 
-  EXPECT_CALL(*mock_converter, CommitSegmentValue(_, 0, 1))
-      .WillOnce(Return(true));
-  // FinishConversion is expected to return empty Segments.
-  EXPECT_CALL(*mock_converter, FinishConversion(_, _))
-      .WillOnce(SetArgPointee<1>(Segments()));
-
   size_t committed_key_size = 0;
   converter.CommitSuggestionByIndex(1, *composer_, Context::default_instance(),
                                     &committed_key_size);
+  EXPECT_EQ(fake_converter->last_commit_segment_value_call(),
+            (FakeConverter::SegmentCandidateCall{0, 1}));
+  EXPECT_EQ(fake_converter->finish_conversion_call_count(), 1);
   expected_indices.clear();
   composer_->Reset();
   EXPECT_FALSE(IsCandidateListVisible(converter));
@@ -1840,23 +1887,20 @@ TEST_F(EngineConverterTest, CommitPreeditBracketPairText) {
 }
 
 TEST_F(EngineConverterTest, ClearSegmentsBeforeSuggest) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
 
   // Call Suggest() and sets the segments of converter to the following one.
   const Segments& segments = GetSegmentsTest();
-  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartPredictionResult(segments);
   composer_->InsertCharacterPreedit("てすと");
   EXPECT_TRUE(converter.Suggest(*composer_, Context::default_instance()));
-  Mock::VerifyAndClearExpectations(&mock_converter);
 
   // Then, call Suggest() again. It should be called with brand new segments.
-  Segments empty;
-  EXPECT_CALL(*mock_converter,
-              StartPrediction(_, Pointee(EqualsSegments(empty))))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartPredictionResult(segments);
   EXPECT_TRUE(converter.Suggest(*composer_, Context::default_instance()));
+  EXPECT_THAT(fake_converter->last_start_prediction_input_segments(),
+              EqualsSegments(Segments()));
 }
 
 TEST_F(EngineConverterTest, PredictIsNotCalledInPredictionState) {
@@ -1881,10 +1925,10 @@ TEST_F(EngineConverterTest, PredictIsNotCalledInPredictionState) {
 }
 
 TEST_F(EngineConverterTest, CommitSuggestionByIndex) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   Segments segments;
-  {  // Initialize mock segments for suggestion
+  {  // Initialize segments for suggestion
     Segment* segment = segments.add_segment();
     converter::Candidate* candidate;
     segment->set_key(kChars_Mo);
@@ -1900,8 +1944,7 @@ TEST_F(EngineConverterTest, CommitSuggestionByIndex) {
   composer_->InsertCharacterPreedit(kChars_Mo);
 
   // Suggestion
-  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartPredictionResult(std::move(segments));
   ASSERT_TRUE(converter.Suggest(*composer_, Context::default_instance()));
   std::vector<int> expected_indices = {0};
   EXPECT_TRUE(IsCandidateListVisible(converter));
@@ -1926,15 +1969,12 @@ TEST_F(EngineConverterTest, CommitSuggestionByIndex) {
     EXPECT_SELECTED_CANDIDATE_INDICES_EQ(converter, expected_indices);
   }
 
-  EXPECT_CALL(*mock_converter, CommitSegmentValue(_, 0, 1))
-      .WillOnce(Return(true));
-  // FinishConversion is expected to return empty Segments.
-  EXPECT_CALL(*mock_converter, FinishConversion(_, _))
-      .WillOnce(SetArgPointee<1>(Segments()));
-
   size_t committed_key_size = 0;
   converter.CommitSuggestionByIndex(1, *composer_, Context::default_instance(),
                                     &committed_key_size);
+  EXPECT_EQ(fake_converter->last_commit_segment_value_call(),
+            (FakeConverter::SegmentCandidateCall{0, 1}));
+  EXPECT_EQ(fake_converter->finish_conversion_call_count(), 1);
   expected_indices.clear();
   composer_->Reset();
   EXPECT_FALSE(IsCandidateListVisible(converter));
@@ -1957,10 +1997,10 @@ TEST_F(EngineConverterTest, CommitSuggestionByIndex) {
 }
 
 TEST_F(EngineConverterTest, CommitSuggestionById) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   Segments segments;
-  {  // Initialize mock segments for suggestion
+  {  // Initialize segments for suggestion
     Segment* segment = segments.add_segment();
     converter::Candidate* candidate;
     segment->set_key(kChars_Mo);
@@ -1976,27 +2016,22 @@ TEST_F(EngineConverterTest, CommitSuggestionById) {
   composer_->InsertCharacterPreedit(kChars_Mo);
 
   // Suggestion
-  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartPredictionResult(std::move(segments));
   EXPECT_TRUE(converter.Suggest(*composer_, Context::default_instance()));
-  Mock::VerifyAndClearExpectations(&mock_converter);
 
   std::vector<int> expected_indices = {0};
   EXPECT_TRUE(IsCandidateListVisible(converter));
   EXPECT_TRUE(converter.IsActive());
   EXPECT_SELECTED_CANDIDATE_INDICES_EQ(converter, expected_indices);
 
-  // FinishConversion is expected to return empty Segments.
   constexpr int kCandidateIndex = 1;
-  EXPECT_CALL(*mock_converter, FinishConversion(_, _))
-      .WillOnce(SetArgPointee<1>(Segments()));
-  EXPECT_CALL(*mock_converter, CommitSegmentValue(_, 0, kCandidateIndex))
-      .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
   size_t committed_key_size = 0;
   converter.CommitSuggestionById(kCandidateIndex, *composer_,
                                  Context::default_instance(),
                                  &committed_key_size);
-  Mock::VerifyAndClearExpectations(&mock_converter);
+  EXPECT_EQ(fake_converter->last_commit_segment_value_call(),
+            (FakeConverter::SegmentCandidateCall{0, kCandidateIndex}));
+  EXPECT_EQ(fake_converter->finish_conversion_call_count(), 1);
   expected_indices.clear();
   composer_->Reset();
   EXPECT_FALSE(IsCandidateListVisible(converter));
@@ -2020,14 +2055,14 @@ TEST_F(EngineConverterTest, CommitSuggestionById) {
 
 TEST_F(EngineConverterTest, PartialPrediction) {
   request_test_util::FillMobileRequest(request_.get());
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
-  Segments segments1, segments2;
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
+  Segments segments1;
   Segments suggestion_segments;
   const std::string kChars_Kokode = "ここで";
   const std::string kChars_Hakimonowo = "はきものを";
 
-  {  // Initialize mock segments for partial prediction
+  {  // Initialize segments for partial prediction
     Segment* segment = segments1.add_segment();
     converter::Candidate* candidate;
     segment->set_key(kChars_Kokode);
@@ -2052,24 +2087,12 @@ TEST_F(EngineConverterTest, PartialPrediction) {
     candidate = segment->add_candidate();
   }
 
-  {  // Initialize mock segments for prediction
-    Segment* segment = segments2.add_segment();
-    converter::Candidate* candidate;
-    segment->set_key(kChars_Hakimonowo);
-    candidate = segment->add_candidate();
-    candidate->value = "此処では";
-    candidate->key = kChars_Hakimonowo;
-    candidate->content_key = kChars_Hakimonowo;
-  }
-
   // "ここではきものを|"    ("|" is cursor position)
   composer_->InsertCharacterPreedit(kChars_Kokode + kChars_Hakimonowo);
   composer_->MoveCursorToEnd();
   // Prediction for "ここではきものを".
-  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(suggestion_segments), Return(true)));
+  fake_converter->AddStartPredictionResult(suggestion_segments);
   EXPECT_TRUE(converter.Suggest(*composer_, Context::default_instance()));
-  Mock::VerifyAndClearExpectations(&mock_converter);
   std::vector<int> expected_indices = {0};
   EXPECT_TRUE(IsCandidateListVisible(converter));
   EXPECT_TRUE(converter.IsActive());
@@ -2079,10 +2102,8 @@ TEST_F(EngineConverterTest, PartialPrediction) {
   composer_->MoveCursorTo(0);
 
   // Prediction for "ここではきものを".
-  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(suggestion_segments), Return(true)));
+  fake_converter->AddStartPredictionResult(std::move(suggestion_segments));
   EXPECT_TRUE(converter.Suggest(*composer_, Context::default_instance()));
-  Mock::VerifyAndClearExpectations(&mock_converter);
   EXPECT_TRUE(IsCandidateListVisible(converter));
   EXPECT_TRUE(converter.IsActive());
   EXPECT_SELECTED_CANDIDATE_INDICES_EQ(converter, expected_indices);
@@ -2091,22 +2112,16 @@ TEST_F(EngineConverterTest, PartialPrediction) {
   composer_->MoveCursorTo(3);
 
   // Partial prediction for "ここで"
-  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments1), Return(true)));
+  fake_converter->AddStartPredictionResult(std::move(segments1));
   EXPECT_TRUE(converter.Suggest(*composer_, Context::default_instance()));
-  Mock::VerifyAndClearExpectations(&mock_converter);
   EXPECT_TRUE(IsCandidateListVisible(converter));
   EXPECT_TRUE(converter.IsActive());
   EXPECT_SELECTED_CANDIDATE_INDICES_EQ(converter, expected_indices);
 
   // commit partial suggestion
   size_t committed_key_size = 0;
-  EXPECT_CALL(*mock_converter,
-              CommitPartialSuggestionSegmentValue(_, _, _, _, _))
-      .WillOnce(DoAll(SetArgPointee<0>(segments2), Return(true)));
   converter.CommitSuggestionById(0, *composer_, Context::default_instance(),
                                  &committed_key_size);
-  Mock::VerifyAndClearExpectations(&mock_converter);
   EXPECT_EQ(committed_key_size, Util::CharsLen(kChars_Kokode));
   // Indices should be {0} since there is another segment.
   EXPECT_SELECTED_CANDIDATE_INDICES_EQ(converter, expected_indices);
@@ -2471,11 +2486,11 @@ TEST_F(EngineConverterTest, SuggestFillIncognitoCandidateWordsEmptySegments) {
 }
 
 TEST_F(EngineConverterTest, OnePhaseSuggestion) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   request_->set_mixed_conversion(true);
   Segments segments;
-  {  // Initialize mock segments for suggestion (internally prediction)
+  {  // Initialize segments for suggestion (internally prediction)
     Segment* segment = segments.add_segment();
     converter::Candidate* candidate;
     segment->set_key(kChars_Mo);
@@ -2492,11 +2507,8 @@ TEST_F(EngineConverterTest, OnePhaseSuggestion) {
   composer_->InsertCharacterPreedit(kChars_Mo);
 
   // Suggestion (internally prediction)
-  // Use "prediction" mock as this suggestion uses prediction internally.
-  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartPredictionResult(std::move(segments));
   EXPECT_TRUE(converter.Suggest(*composer_, Context::default_instance()));
-  Mock::VerifyAndClearExpectations(&mock_converter);
   EXPECT_TRUE(IsCandidateListVisible(converter));
   EXPECT_TRUE(converter.IsActive());
 
@@ -2803,14 +2815,13 @@ TEST_F(EngineConverterTest, GetPreeditAndGetConversion) {
   candidate->content_value = "[content_value:conversion1-2]";
   {
     // PREDICTION
-    auto mock_converter = std::make_shared<MockConverter>();
-    EngineConverter converter(mock_converter, request_, config_);
-    EXPECT_CALL(*mock_converter, StartPredictionWithPreviousSuggestion(_, _, _))
-        .WillOnce(DoAll(SetArgPointee<2>(segments), Return(true)));
-    EXPECT_CALL(*mock_converter, FocusSegmentValue(_, 0, 1))
-        .WillOnce(Return(true));
+    auto fake_converter = std::make_shared<FakeConverter>();
+    EngineConverter converter(fake_converter, request_, config_);
+    fake_converter->AddStartPredictionWithPreviousSuggestionResult(segments);
     converter.Predict(*composer_);
     converter.CandidateNext(*composer_);
+    EXPECT_EQ(fake_converter->last_focus_segment_value_call(),
+              (FakeConverter::SegmentCandidateCall{0, 1}));
     std::string preedit;
     GetPreedit(converter, 0, 1, &preedit);
     EXPECT_EQ(preedit, "[content_key:conversion1-2]");
@@ -2820,10 +2831,9 @@ TEST_F(EngineConverterTest, GetPreeditAndGetConversion) {
   }
   {
     // SUGGESTION
-    auto mock_converter = std::make_shared<MockConverter>();
-    EngineConverter converter(mock_converter, request_, config_);
-    EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    auto fake_converter = std::make_shared<FakeConverter>();
+    EngineConverter converter(fake_converter, request_, config_);
+    fake_converter->AddStartPredictionResult(segments);
     converter.Suggest(*composer_, Context::default_instance());
     std::string preedit;
     GetPreedit(converter, 0, 1, &preedit);
@@ -2847,14 +2857,13 @@ TEST_F(EngineConverterTest, GetPreeditAndGetConversion) {
   candidate->content_value = "[content_value:conversion2-2]";
   {
     // CONVERSION
-    auto mock_converter = std::make_shared<MockConverter>();
-    EngineConverter converter(mock_converter, request_, config_);
-    EXPECT_CALL(*mock_converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
-    EXPECT_CALL(*mock_converter, FocusSegmentValue(_, 0, 1))
-        .WillOnce(Return(true));
+    auto fake_converter = std::make_shared<FakeConverter>();
+    EngineConverter converter(fake_converter, request_, config_);
+    fake_converter->AddStartConversionResult(std::move(segments));
     converter.Convert(*composer_);
     converter.CandidateNext(*composer_);
+    EXPECT_EQ(fake_converter->last_focus_segment_value_call(),
+              (FakeConverter::SegmentCandidateCall{0, 1}));
     std::string preedit;
     GetPreedit(converter, 0, 2, &preedit);
     EXPECT_EQ(preedit, "[key:conversion1][key:conversion2]");
@@ -2940,10 +2949,10 @@ TEST_F(EngineConverterTest, Clone) {
 
 // Suggest() in the suggestion state was not accepted.  (http://b/1948334)
 TEST_F(EngineConverterTest, Issue1948334) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   Segments segments;
-  {  // Initialize mock segments for the first suggestion
+  {  // Initialize segments for the first suggestion
     Segment* segment = segments.add_segment();
     converter::Candidate* candidate;
     segment->set_key(kChars_Mo);
@@ -2957,28 +2966,24 @@ TEST_F(EngineConverterTest, Issue1948334) {
   composer_->InsertCharacterPreedit(kChars_Mo);
 
   // Suggestion
-  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-      .WillRepeatedly(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartPredictionResult(std::move(segments));
   EXPECT_TRUE(converter.Suggest(*composer_, Context::default_instance()));
-  Mock::VerifyAndClearExpectations(&mock_converter);
   EXPECT_TRUE(converter.IsActive());
 
-  segments.Clear();
-  {  // Initialize mock segments for the second suggestion
-    Segment* segment = segments.add_segment();
+  {  // Initialize segments for the second suggestion
+    Segments second_segments;
+    Segment* segment = second_segments.add_segment();
     converter::Candidate* candidate;
     segment->set_key("もず");
     candidate = segment->add_candidate();
     candidate->value = kChars_Mozukusu;
     candidate->content_key = kChars_Mozukusu;
+    fake_converter->AddStartPredictionResult(std::move(second_segments));
   }
   composer_->InsertCharacterPreedit("もず");
 
   // Suggestion
-  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-      .WillRepeatedly(DoAll(SetArgPointee<1>(segments), Return(true)));
   EXPECT_TRUE(converter.Suggest(*composer_, Context::default_instance()));
-  Mock::VerifyAndClearExpectations(&mock_converter);
   EXPECT_TRUE(converter.IsActive());
 
   {  // Check the candidate list
@@ -3011,8 +3016,8 @@ TEST_F(EngineConverterTest, Issue1960362) {
   composer_->InsertCharacter("u");
   composer_->InsertCharacter("t");
 
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
 
   Segments segments;
   {
@@ -3044,10 +3049,8 @@ TEST_F(EngineConverterTest, Issue1960362) {
   FillT13Ns(&segments, composer_.get());
   FillT13Ns(&resized_segments, composer_.get());
 
-  EXPECT_CALL(*mock_converter, StartConversion(_, _))
-      .WillRepeatedly(DoAll(SetArgPointee<1>(segments), Return(true)));
-  EXPECT_CALL(*mock_converter, ResizeSegment(_, _, _, _))
-      .WillRepeatedly(DoAll(SetArgPointee<0>(resized_segments), Return(true)));
+  fake_converter->AddStartConversionResult(std::move(segments));
+  fake_converter->AddResizeSegmentResult(std::move(resized_segments));
   EXPECT_TRUE(converter.ConvertToTransliteration(*composer_,
                                                  transliteration::HALF_ASCII));
   EXPECT_FALSE(IsCandidateListVisible(converter));
@@ -3064,12 +3067,12 @@ TEST_F(EngineConverterTest, Issue1960362) {
 
 TEST_F(EngineConverterTest, Issue1978201) {
   // This is a unittest against http://b/1978201
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   Segments segments;
   composer_->InsertCharacterPreedit(kChars_Mo);
 
-  {  // Initialize mock segments for prediction
+  {  // Initialize segments for prediction
     Segment* segment = segments.add_segment();
     converter::Candidate* candidate;
     segment->set_key(kChars_Mo);
@@ -3082,8 +3085,8 @@ TEST_F(EngineConverterTest, Issue1978201) {
   }
 
   // Prediction
-  EXPECT_CALL(*mock_converter, StartPredictionWithPreviousSuggestion(_, _, _))
-      .WillRepeatedly(DoAll(SetArgPointee<2>(segments), Return(true)));
+  fake_converter->AddStartPredictionWithPreviousSuggestionResult(
+      std::move(segments));
 
   EXPECT_TRUE(converter.Predict(*composer_));
   EXPECT_TRUE(converter.IsActive());
@@ -3147,30 +3150,33 @@ TEST_F(EngineConverterTest, Issue1981020) {
 TEST_F(EngineConverterTest, Issue2029557) {
   // Unittest against http://b/2029557
   // a<tab><F6> raised a DCHECK error.
-  auto mock_converter = std::make_shared<MockConverter>();
+  auto fake_converter = std::make_shared<FakeConverter>();
 
-  EngineConverter converter(mock_converter, request_, config_);
+  EngineConverter converter(fake_converter, request_, config_);
   // Composition (as "a")
   composer_->InsertCharacterPreedit("a");
 
   // Prediction (as <tab>)
-  Segments segments;
-  SetAiueo(&segments);
-  EXPECT_CALL(*mock_converter, StartPredictionWithPreviousSuggestion(_, _, _))
-      .WillOnce(DoAll(SetArgPointee<2>(segments), Return(true)));
+  {
+    Segments segments;
+    SetAiueo(&segments);
+    fake_converter->AddStartPredictionWithPreviousSuggestionResult(
+        std::move(segments));
+  }
   EXPECT_TRUE(converter.Predict(*composer_));
   EXPECT_TRUE(converter.IsActive());
 
   // Transliteration (as <F6>)
-  segments.Clear();
-  Segment* segment = segments.add_segment();
-  segment->set_key("a");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "a";
+  {
+    Segments segments;
+    Segment* segment = segments.add_segment();
+    segment->set_key("a");
+    converter::Candidate* candidate = segment->add_candidate();
+    candidate->value = "a";
 
-  FillT13Ns(&segments, composer_.get());
-  EXPECT_CALL(*mock_converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    FillT13Ns(&segments, composer_.get());
+    fake_converter->AddStartConversionResult(std::move(segments));
+  }
   EXPECT_TRUE(converter.ConvertToTransliteration(*composer_,
                                                  transliteration::HIRAGANA));
   EXPECT_TRUE(converter.IsActive());
@@ -3307,18 +3313,17 @@ TEST_F(EngineConverterTest, GetReadingText) {
 }
 
 TEST_F(EngineConverterTest, ZeroQuerySuggestion) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
 
-  // Set up a mock suggestion result.
+  // Set up a suggestion result.
   Segments segments;
   Segment* segment;
   segment = segments.add_segment();
   segment->set_key("");
   segment->add_candidate()->value = "search";
   segment->add_candidate()->value = "input";
-  EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartPredictionResult(std::move(segments));
 
   EXPECT_TRUE(composer_->Empty());
   EXPECT_TRUE(converter.Suggest(*composer_, Context::default_instance()));
@@ -4257,8 +4262,8 @@ TEST_F(EngineConverterTest, MultiSegmentCandidateAtNonZeroIndex) {
 }
 
 TEST_F(EngineConverterTest, ResizeMultiSegmentCandidateWidth) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
 
   Segments segments;
   {
@@ -4290,29 +4295,29 @@ TEST_F(EngineConverterTest, ResizeMultiSegmentCandidateWidth) {
     cand2_0->content_key = "なかのです";
   }
 
-  EXPECT_CALL(*mock_converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartConversionResult(segments);
 
   composer_->InsertCharacterPreedit("わたしのなまえはなかのです");
   EXPECT_TRUE(converter.Convert(*composer_));
   ASSERT_TRUE(converter.IsActive());
 
   // Select candidate 1 on segment 0 ("私の名前は", key length = 8)
-  EXPECT_CALL(*mock_converter, FocusSegmentValue(_, 0, 1))
-      .WillOnce(Return(true));
   converter.CandidateNext(*composer_);
+  EXPECT_EQ(fake_converter->last_focus_segment_value_call(),
+            (FakeConverter::SegmentCandidateCall{0, 1}));
 
   // Shrink segment width by 1.
   // Original segment 0 has key_len = 4, but selected candidate has key_len = 8.
   // Target key length is 8 - 1 = 7, so offset_length should be 7 - 4 = 3.
-  EXPECT_CALL(*mock_converter, ResizeSegment(_, _, 0, 3))
-      .WillOnce(Return(true));
+  fake_converter->AddResizeSegmentResult(std::move(segments));
   converter.SegmentWidthShrink(*composer_);
+  EXPECT_EQ(fake_converter->last_resize_segment_call(),
+            (FakeConverter::ResizeSegmentCall{0, 3}));
 }
 
 TEST_F(EngineConverterTest, FocusRightAfterMultiSegmentCandidateSelection) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
 
   Segments segments;
   {
@@ -4344,29 +4349,29 @@ TEST_F(EngineConverterTest, FocusRightAfterMultiSegmentCandidateSelection) {
     cand2_0->content_key = "なかのです";
   }
 
-  EXPECT_CALL(*mock_converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartConversionResult(segments);
 
   composer_->InsertCharacterPreedit("わたしのなまえはなかのです");
   EXPECT_TRUE(converter.Convert(*composer_));
   ASSERT_TRUE(converter.IsActive());
 
   // Select candidate 1 on segment 0 ("私の名前は", converted_segment_count = 2)
-  EXPECT_CALL(*mock_converter, FocusSegmentValue(_, 0, 1))
-      .WillOnce(Return(true));
   converter.CandidateNext(*composer_);
+  EXPECT_EQ(fake_converter->last_focus_segment_value_call(),
+            (FakeConverter::SegmentCandidateCall{0, 1}));
 
   // Focus right. SegmentFix commits segment 0 candidate 1.
-  EXPECT_CALL(*mock_converter, CommitSegmentValue(_, 0, 1))
-      .WillOnce(Return(true));
   converter.SegmentFocusRight();
+  EXPECT_EQ(fake_converter->last_commit_segment_value_call(),
+            (FakeConverter::SegmentCandidateCall{0, 1}));
 
   // The focused segment should now be "なかのです" (index 2 in the 3-segment
-  // list when converter mock does not resize segments). Shrinking this segment
+  // list when FakeConverter does not resize segments). Shrinking this segment
   // should invoke ResizeSegment on index 2 with offset -1.
-  EXPECT_CALL(*mock_converter, ResizeSegment(_, _, 2, -1))
-      .WillOnce(Return(true));
+  fake_converter->AddResizeSegmentResult(std::move(segments));
   converter.SegmentWidthShrink(*composer_);
+  EXPECT_EQ(fake_converter->last_resize_segment_call(),
+            (FakeConverter::ResizeSegmentCall{2, -1}));
 }
 
 TEST_F(EngineConverterTest, FocusLeftAfterMultiSegmentCandidateSelection) {
