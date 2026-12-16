@@ -328,7 +328,7 @@ std::string GetMozcInstallDirFromRegistry() {
 #endif  // _WIN32
 
 std::string SystemUtil::GetServerDirectory() {
-  if constexpr (port::IsLinuxBase() || port::IsWasm()) {
+  if constexpr (!port::IsWindows() && !port::IsAppleBase()) {
     return std::string(kMozcServerDir);
   }
 
@@ -384,12 +384,12 @@ std::string SystemUtil::GetToolPath() {
 }
 
 std::string SystemUtil::GetDocumentDirectory() {
-  if constexpr (port::IsLinuxBase()) {
-    return std::string(kMozcDocumentDir);
+  if constexpr (port::IsWindows()) {
+    return FileUtil::JoinPath(GetServerDirectory(), "documents");
   } else if constexpr (port::IsAppleBase()) {
     return GetServerDirectory();
   } else {
-    return FileUtil::JoinPath(GetServerDirectory(), "documents");
+    return std::string(kMozcDocumentDir);
   }
 }
 
@@ -577,13 +577,12 @@ std::string GetSessionIdString() {
 #endif  // _WIN32
 
 std::string SystemUtil::GetDesktopNameAsString() {
-#if defined(__linux__) || defined(__wasm__)
-  return Environ::GetEnv("DISPLAY");
-#endif  // __linux__ || __wasm__
-
-#if defined(__APPLE__)
-  return "";
-#endif  // __APPLE__
+  if constexpr (port::IsAppleBase()) {
+    return "";
+  }
+  if constexpr (!port::IsWindows()) {
+    return Environ::GetEnv("DISPLAY");
+  }
 
 #if defined(_WIN32)
   const std::string& session_id = GetSessionIdString();
@@ -691,7 +690,7 @@ uint64_t SystemUtil::GetTotalPhysicalMemory() {
   return total_memory;
 #endif  // __APPLE__
 
-#if defined(__linux__) || defined(__wasm__)
+#if !defined(_WIN32) && !defined(__APPLE__)
 #if defined(_SC_PAGESIZE) && defined(_SC_PHYS_PAGES)
   const int32_t page_size = sysconf(_SC_PAGESIZE);
   const int32_t number_of_phyisical_pages = sysconf(_SC_PHYS_PAGES);
@@ -704,7 +703,7 @@ uint64_t SystemUtil::GetTotalPhysicalMemory() {
 #else   // defined(_SC_PAGESIZE) && defined(_SC_PHYS_PAGES)
   return 0;
 #endif  // defined(_SC_PAGESIZE) && defined(_SC_PHYS_PAGES)
-#endif  // __linux__ || __wasm__
+#endif  // !_WIN32 && !__APPLE__
 
   // If none of the above platforms is specified, the compiler raises an error
   // because of no return value.
