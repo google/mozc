@@ -696,10 +696,6 @@ message DecoderExperimentParams {
   optional bool suppress_realtime_conversion_with_converter = 152
       [default = false];
 
-  // Enables partial match learning for segment-edited compound nouns.
-  optional bool user_history_enable_compound_noun_partial_match = 153
-      [default = false];
-
   // If true, enables multi-segment candidate generation.
   optional bool enable_multi_segment_candidate = 156 [default = false];
 

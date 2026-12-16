@@ -6333,8 +6333,6 @@ TEST_F(UserHistoryPredictorTest,
   predictor->Wait();
 
   request_.set_mixed_conversion(true);
-  request_.mutable_decoder_experiment_params()
-      ->set_user_history_enable_compound_noun_partial_match(true);
 
   EXPECT_CALL(*realtime_decoder, DecodeSuffix(_, _, _))
       .WillRepeatedly([&](const ConversionRequest& request, uint16_t prefix_rid,

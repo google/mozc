@@ -2682,12 +2682,6 @@ bool UserHistoryPredictor::ShouldAllowPartialMatch(
     return true;
   }
 
-  if (!request.request()
-           .decoder_experiment_params()
-           .user_history_enable_compound_noun_partial_match()) {
-    return false;
-  }
-
   if (learning_segments.conversion_segments.size() <= 1) {
     return false;
   }
