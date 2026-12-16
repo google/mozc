@@ -37,18 +37,18 @@ bazel_dep(
     repo_name = "com_google_absl",
 )
 
-# abseil-py: 2.1.0 2024-01-17
+# abseil-py: 2.4.0 2026-01-28
 # https://github.com/abseil/abseil-py
 bazel_dep(
     name = "abseil-py",
-    version = "2.1.0",
+    version = "2.4.0",
 )
 
-# protobuf: 34.1 2026-03-20
+# protobuf: 37.0 2026-12-09
 # https://github.com/protocolbuffers/protobuf
 bazel_dep(
     name = "protobuf",
-    version = "34.1",
+    version = "37.0",
     repo_name = "com_google_protobuf",
 )
 
@@ -62,46 +62,46 @@ bazel_dep(
     repo_name = "com_google_googletest",
 )
 
-# google_benchmark: 1.9.5 2026-01-21
+# google_benchmark: 1.10.0 2026-10-14
 # https://github.com/google/benchmark
 bazel_dep(
     name = "google_benchmark",
-    version = "1.9.5",
+    version = "1.10.0",
 )
 
-# re2: 2025-08-12.bcr.1 2025-08-13
+# re2: 2025-11-05.bcr.1 2025-11-27
 # https://github.com/google/re2
 bazel_dep(
     name = "re2",
-    version = "2025-08-12.bcr.1",
+    version = "2025-11-05.bcr.1",
 )
 
-# platforms: 1.0.0 2025-05-22
+# platforms: 1.1.0 2026-05-01
 # https://github.com/bazelbuild/platforms/
 bazel_dep(
     name = "platforms",
-    version = "1.0.0",
+    version = "1.1.0",
 )
 
-# bazel_skylib: 1.9.0 2025-12-16
+# bazel_skylib: 1.9.2 2026-07-17
 # https://github.com/bazelbuild/bazel-skylib/
 bazel_dep(
     name = "bazel_skylib",
-    version = "1.9.0",
+    version = "1.9.2",
 )
 
-# rules_pkg: 1.2.0 2025-12-04
+# rules_pkg: 1.4.0 2026-11-25
 # https://github.com/bazelbuild/rules_pkg
 bazel_dep(
     name = "rules_pkg",
-    version = "1.2.0",
+    version = "1.4.0",
 )
 
-# rules_python: 1.9.0 2026-02-24
-# https://github.com/bazelbuild/rules_python/
+# rules_python: 2.5.2 2026-12-01
+# https://github.com/bazel-contrib/rules_python
 bazel_dep(
     name = "rules_python",
-    version = "1.9.0",
+    version = "2.5.2",
 )
 
 # rules_apple: 4.5.2 2026-03-27
