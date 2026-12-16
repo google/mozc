@@ -386,9 +386,18 @@ void Converter::RevertConversion(Segments* segments) const {
 bool Converter::DeleteCandidateFromHistory(const Segments& segments,
                                            size_t segment_index,
                                            int candidate_index) const {
-  DCHECK_LT(segment_index, segments.segments_size());
+  if (segment_index >= segments.segments_size()) [[unlikely]] {
+    LOG(DFATAL) << "Invalid segment_index: " << segment_index
+                << ", segments_size: " << segments.segments_size();
+    return false;
+  }
   const Segment& segment = segments.segment(segment_index);
-  DCHECK(segment.is_valid_index(candidate_index));
+  if (!segment.is_valid_index(candidate_index)) [[unlikely]] {
+    LOG(DFATAL) << "Invalid candidate_index: " << candidate_index
+                << ", candidates_size: " << segment.candidates_size()
+                << ", meta_candidates_size: " << segment.meta_candidates_size();
+    return false;
+  }
   const Candidate& candidate = segment.candidate(candidate_index);
   bool result = false;
   result |=

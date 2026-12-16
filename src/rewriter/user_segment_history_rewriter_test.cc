@@ -2641,5 +2641,73 @@ TEST_F(UserSegmentHistoryRewriterModeTest, InRealtimeDecoder) {
   EXPECT_EQ(top_value(Mode::DISABLE_IN_REALTIME_DECODER, true), "candidate0");
 }
 
+TEST_F(UserSegmentHistoryRewriterTest, ClearHistoryEntryByCandidateIndex) {
+  std::unique_ptr<UserSegmentHistoryRewriter> rewriter(
+      CreateUserSegmentHistoryRewriter());
+  rewriter->Clear();
+
+  // Learn "candidate1" and verify ClearHistoryEntry deletes the specified
+  // non-zero candidate_index rather than candidate 0.
+  {
+    Segments segments;
+    InitSegments(&segments, 1, 2);
+    segments.mutable_segment(0)->set_segment_type(Segment::FIXED_VALUE);
+    segments.mutable_segment(0)->move_candidate(1, 0);
+    segments.mutable_segment(0)->mutable_candidate(0)->attributes |=
+        converter::Attribute::RERANKED;
+    rewriter->Finish(CreateConversionRequest(), segments);
+  }
+  {
+    Segments segments;
+    InitSegments(&segments, 1, 2);
+    const ConversionRequest convreq = CreateConversionRequest();
+    rewriter->Rewrite(convreq, &segments);
+    ASSERT_EQ(segments.segment(0).candidate(0).value, "candidate1");
+  }
+  {
+    Segments segments;
+    InitSegments(&segments, 1, 2);
+    segments.mutable_segment(0)->mutable_candidate(0)->key = "segment0";
+    segments.mutable_segment(0)->mutable_candidate(1)->key = "segment0";
+    EXPECT_TRUE(rewriter->ClearHistoryEntry(segments, 0, 1));
+  }
+  {
+    Segments segments;
+    InitSegments(&segments, 1, 2);
+    const ConversionRequest convreq = CreateConversionRequest();
+    rewriter->Rewrite(convreq, &segments);
+    EXPECT_EQ(segments.segment(0).candidate(0).value, "candidate0");
+  }
+
+  // Learn a meta-candidate value, then delete it from a meta-only segment
+  // (candidates_size() == 0, meta_candidates_size() > 0) using negative index.
+  {
+    Segments segments;
+    Segment* seg = segments.add_segment();
+    seg->set_key("あいう");
+    seg->set_segment_type(Segment::FIXED_VALUE);
+    converter::Candidate* cand = seg->add_candidate();
+    cand->key = "あいう";
+    cand->content_key = "あいう";
+    cand->value = "アイウ";
+    cand->content_value = "アイウ";
+    cand->attributes = converter::Attribute::RERANKED;
+    rewriter->Finish(CreateConversionRequest(), segments);
+  }
+  {
+    Segments meta_only_segments;
+    Segment* seg = meta_only_segments.add_segment();
+    seg->set_key("あいう");
+    converter::Candidate* meta_cand = seg->add_meta_candidate();
+    meta_cand->key = "あいう";
+    meta_cand->content_key = "あいう";
+    meta_cand->value = "アイウ";
+    meta_cand->content_value = "アイウ";
+    ASSERT_EQ(seg->candidates_size(), 0);
+    ASSERT_EQ(seg->meta_candidates_size(), 1);
+    EXPECT_TRUE(rewriter->ClearHistoryEntry(meta_only_segments, 0, -1));
+  }
+}
+
 }  // namespace
 }  // namespace mozc

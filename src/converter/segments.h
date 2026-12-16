@@ -469,27 +469,27 @@ class Segments final {
 
 inline bool Segment::is_valid_index(int i) const {
   if (i < 0) {
-    return (-i - 1 < meta_candidates_.size());
+    return (static_cast<size_t>(-(i + 1)) < meta_candidates_.size());
   } else {
-    return (i < candidates_.size());
+    return (static_cast<size_t>(i) < candidates_.size());
   }
 }
 
 inline const converter::Candidate& Segment::candidate(int i) const {
   if (i < 0) {
-    return meta_candidate(-i - 1);
+    return meta_candidate(static_cast<size_t>(-(i + 1)));
   }
-  DCHECK(i < candidates_.size());
+  DCHECK(static_cast<size_t>(i) < candidates_.size());
   return *candidates_[i];
 }
 
 inline converter::Candidate* Segment::mutable_candidate(int i) {
   if (i < 0) {
-    const size_t meta_index = -i - 1;
+    const size_t meta_index = static_cast<size_t>(-(i + 1));
     DCHECK_LT(meta_index, meta_candidates_.size());
     return &meta_candidates_[meta_index];
   }
-  DCHECK_LT(i, candidates_.size());
+  DCHECK_LT(static_cast<size_t>(i), candidates_.size());
   return candidates_[i];
 }
 }  // namespace converter

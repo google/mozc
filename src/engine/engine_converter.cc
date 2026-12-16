@@ -989,22 +989,26 @@ void EngineConverter::CommitHead(size_t count,
 void EngineConverter::Revert() { converter_->RevertConversion(&segments_); }
 
 bool EngineConverter::DeleteCandidateFromHistory(std::optional<int> id) {
-  if (id == std::nullopt) {
-    if (!candidate_list_.focused()) {
-      return false;
-    }
-    const Candidate& cand = candidate_list_.focused_candidate();
-    id = cand.id();
-  } else {
-    if (segment_index_ >= segments_.conversion_segments_size()) {
-      return false;
-    }
-    const Segment& segment = segments_.conversion_segment(segment_index_);
-    if (!segment.is_valid_index(*id)) {
-      return false;
-    }
+  // Clients may send `DELETE_CANDIDATE_FROM_HISTORY` in `PRECOMPOSITION` or
+  // `COMPOSITION` state when no conversion/suggestion is active.
+  if (!IsActive()) {
+    return false;
   }
-  DCHECK(id.has_value());
+  if (segment_index_ >= segments_.conversion_segments_size()) [[unlikely]] {
+    LOG(DFATAL) << "Invalid segment_index_: " << segment_index_
+                << ", segments_size: " << segments_.conversion_segments_size();
+    return false;
+  }
+  if (id == std::nullopt) {
+    if (!candidate_list_.focused() || candidate_list_.size() == 0) {
+      return false;
+    }
+    id = candidate_list_.focused_id();
+  }
+  const Segment& segment = segments_.conversion_segment(segment_index_);
+  if (!segment.is_valid_index(*id)) {
+    return false;
+  }
   return converter_->DeleteCandidateFromHistory(
       segments_, segments_.history_segments_size() + segment_index_, *id);
 }

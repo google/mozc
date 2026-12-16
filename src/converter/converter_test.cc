@@ -34,6 +34,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -4125,6 +4126,43 @@ TEST_F(ConverterTest,
     const Segment& seg0 = segments.conversion_segment(0);
     EXPECT_TRUE(FindCandidateByValue("教", seg0));
   }
+}
+
+TEST_F(ConverterTest, DeleteCandidateFromHistoryBoundsCheck) {
+  std::unique_ptr<Converter> converter = CreateStubbedConverter();
+
+  Segments segments;
+  EXPECT_DEBUG_DEATH(
+      EXPECT_FALSE(converter->DeleteCandidateFromHistory(segments, 0, 0)),
+      "Invalid segment_index");
+
+  Segment* seg = segments.add_segment();
+  seg->set_key("あ");
+  EXPECT_DEBUG_DEATH(
+      EXPECT_FALSE(converter->DeleteCandidateFromHistory(segments, 0, 0)),
+      "Invalid candidate_index");
+  EXPECT_DEBUG_DEATH(
+      EXPECT_FALSE(converter->DeleteCandidateFromHistory(segments, 0, -1)),
+      "Invalid candidate_index");
+  EXPECT_DEBUG_DEATH(
+      EXPECT_FALSE(converter->DeleteCandidateFromHistory(segments, 1, 0)),
+      "Invalid segment_index");
+
+  Candidate* cand = seg->add_candidate();
+  cand->key = "あ";
+  cand->value = "亜";
+  EXPECT_DEBUG_DEATH(
+      EXPECT_FALSE(converter->DeleteCandidateFromHistory(segments, 0, 1)),
+      "Invalid candidate_index");
+  EXPECT_DEBUG_DEATH(
+      EXPECT_FALSE(converter->DeleteCandidateFromHistory(segments, 0, -1)),
+      "Invalid candidate_index");
+  EXPECT_DEBUG_DEATH(EXPECT_FALSE(converter->DeleteCandidateFromHistory(
+                         segments, 0, std::numeric_limits<int>::min())),
+                     "Invalid candidate_index");
+  EXPECT_DEBUG_DEATH(
+      EXPECT_FALSE(converter->DeleteCandidateFromHistory(segments, 1, 0)),
+      "Invalid segment_index");
 }
 
 }  // namespace converter
