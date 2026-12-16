@@ -2296,12 +2296,30 @@ bool Session::ToggleAlphanumericMode(commands::Command* command) {
 }
 
 bool Session::DeleteCandidateFromHistory(commands::Command* command) {
+  // Candidates can be displayed in PRECOMPOSITION (zero-query suggestions),
+  // COMPOSITION (suggestions while typing), and CONVERSION.
+  if (!(context_->state() &
+        (ImeContext::PRECOMPOSITION | ImeContext::COMPOSITION |
+         ImeContext::CONVERSION))) {
+    return DoNothing(command);
+  }
   std::optional<int> id = std::nullopt;
   if (command->input().has_command() && command->input().command().has_id()) {
     id = command->input().command().id();
   }
   if (!context_->mutable_converter()->DeleteCandidateFromHistory(id)) {
     return DoNothing(command);
+  }
+  if (context_->state() == ImeContext::PRECOMPOSITION) {
+    // Keep PRECOMPOSITION for zero-query suggestions instead of calling
+    // ConvertCancel(), which transitions to COMPOSITION.
+    command->mutable_output()->set_consumed(true);
+    if (context_->converter().IsActive()) {
+      context_->mutable_converter()->Cancel();
+    }
+    Suggest(command->input());
+    Output(command);
+    return true;
   }
   return ConvertCancel(command);
 }
@@ -2648,16 +2666,17 @@ bool Session::ConvertPrevPage(commands::Command* command) {
 }
 
 bool Session::ConvertCancel(commands::Command* command) {
+  if (!(context_->state() &
+        (ImeContext::COMPOSITION | ImeContext::CONVERSION))) {
+    return DoNothing(command);
+  }
   command->mutable_output()->set_consumed(true);
 
-  if (context_->state() == ImeContext::CONVERSION) {
-    SetSessionState(ImeContext::COMPOSITION, context_.get());
-  }
+  SetSessionState(ImeContext::COMPOSITION, context_.get());
   if (context_->converter().IsActive()) {
     context_->mutable_converter()->Cancel();
   }
-  if (Suggest(command->input()) ||
-      context_->state() != ImeContext::COMPOSITION) {
+  if (Suggest(command->input())) {
     Output(command);
   } else {
     OutputComposition(command);

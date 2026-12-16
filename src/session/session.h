@@ -85,12 +85,12 @@ class Session {
 
   // Tries deleting the specified candidate from the user prediction history.
   // The candidate is determined by command.input.command.id, or the current
-  // focused candidate if that ....command.id is not specified. If
-  // that candidate, as a key value pair, doesn't exist in the user history,
-  // nothing happens. Regardless of the result of internal history deletion,
-  // invoking this method has the same effect as ConvertCancel() from the
-  // viewpoint of session, meaning that the session state gets back to
-  // composition.
+  // focused candidate if command.id is not specified. If the session is not in
+  // precomposition, composition, or conversion, or if that candidate, as a key
+  // value pair, doesn't exist in the user history, nothing happens.
+  // When deletion succeeds, the session state returns to composition (via
+  // ConvertCancel()) if in composition/conversion, or stays in precomposition
+  // and refreshes zero-query suggestions if in precomposition.
   bool DeleteCandidateFromHistory(mozc::commands::Command* command);
 
   // Resets the composer and clear conversion segments.

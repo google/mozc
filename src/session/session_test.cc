@@ -10642,14 +10642,25 @@ TEST_F(SessionTest,
     candidate->value = "ありがとう";
   }
 
+  Segments refreshed_segments;
+  {
+    Segment* segment = refreshed_segments.add_segment();
+    segment->set_key("");
+    converter::Candidate* candidate = segment->add_candidate();
+    candidate->key = "よろしく";
+    candidate->value = "よろしく";
+  }
+
   MockEngine engine;
   std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
   EXPECT_CALL(*converter, StartPrediction(_, _))
       .WillOnce(DoAll(SetArgPointee<1>(zero_query_segments), Return(true)))
+      .WillOnce(DoAll(SetArgPointee<1>(refreshed_segments), Return(true)))
       .WillRepeatedly(Return(false));
   EXPECT_CALL(*converter, DeleteCandidateFromHistory(_, _, 0))
-      .WillOnce(Return(true));
-  EXPECT_CALL(*converter, CancelConversion(_)).Times(2);
+      .Times(2)
+      .WillRepeatedly(Return(true));
+  EXPECT_CALL(*converter, CancelConversion(_)).Times(3);
 
   Session session(engine);
   InitSessionToPrecomposition(&session, *mobile_request_);
@@ -10660,17 +10671,93 @@ TEST_F(SessionTest,
   ASSERT_TRUE(session.SendCommand(&command));
   ASSERT_TRUE(command.output().has_all_candidate_words());
 
-  // Deleting a zero-query suggestion candidate calls ConvertCancel, which must
-  // keep Session in PRECOMPOSITION (avoiding a spurious OnStartComposition /
-  // double-Cancel or empty Preedit output).
+  // Deleting a zero-query suggestion candidate keeps Session in PRECOMPOSITION
+  // and refreshes zero-query suggestions without calling ConvertCancel().
   command.Clear();
   SetSendCommandCommand(commands::SessionCommand::DELETE_CANDIDATE_FROM_HISTORY,
                         &command);
   command.mutable_input()->mutable_command()->set_id(0);
   EXPECT_TRUE(session.SendCommand(&command));
+  EXPECT_TRUE(command.output().consumed());
+  EXPECT_EQ(session.context().state(), ImeContext::PRECOMPOSITION);
+  EXPECT_FALSE(command.output().has_preedit());
+  ASSERT_TRUE(command.output().has_all_candidate_words());
+  ASSERT_EQ(command.output().all_candidate_words().candidates_size(), 1);
+  EXPECT_EQ(command.output().all_candidate_words().candidates(0).value(),
+            "よろしく");
+
+  // Deleting again when no zero-query suggestions remain keeps PRECOMPOSITION
+  // with neither preedit nor candidate words.
+  command.Clear();
+  SetSendCommandCommand(commands::SessionCommand::DELETE_CANDIDATE_FROM_HISTORY,
+                        &command);
+  command.mutable_input()->mutable_command()->set_id(0);
+  EXPECT_TRUE(session.SendCommand(&command));
+  EXPECT_TRUE(command.output().consumed());
   EXPECT_EQ(session.context().state(), ImeContext::PRECOMPOSITION);
   EXPECT_FALSE(command.output().has_preedit());
   EXPECT_FALSE(command.output().has_all_candidate_words());
+}
+
+TEST_F(SessionTest, DeleteCandidateFromHistoryInDirectStateDoesNothing) {
+  Segments zero_query_segments;
+  {
+    Segment* segment = zero_query_segments.add_segment();
+    segment->set_key("");
+    converter::Candidate* candidate = segment->add_candidate();
+    candidate->key = "ありがとう";
+    candidate->value = "ありがとう";
+  }
+
+  MockEngine engine;
+  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  EXPECT_CALL(*converter, StartPrediction(_, _))
+      .WillOnce(DoAll(SetArgPointee<1>(zero_query_segments), Return(true)));
+  EXPECT_CALL(*converter, DeleteCandidateFromHistory(_, _, _)).Times(0);
+
+  Session session(engine);
+  InitSessionToPrecomposition(&session, *mobile_request_);
+  commands::Command command;
+  session.IMEOff(&command);
+  ASSERT_EQ(session.context().state(), ImeContext::DIRECT);
+
+  command.Clear();
+  SetSendCommandCommand(commands::SessionCommand::REQUEST_NWP, &command);
+  ASSERT_TRUE(session.SendCommand(&command));
+  ASSERT_EQ(session.context().state(), ImeContext::DIRECT);
+
+  command.Clear();
+  SetSendCommandCommand(commands::SessionCommand::DELETE_CANDIDATE_FROM_HISTORY,
+                        &command);
+  command.mutable_input()->mutable_command()->set_id(0);
+  EXPECT_TRUE(session.SendCommand(&command));
+  EXPECT_EQ(session.context().state(), ImeContext::DIRECT);
+  EXPECT_FALSE(command.output().has_preedit());
+}
+
+TEST_F(SessionTest, ConvertCancelInNonCompositionStateDoesNothing) {
+  MockEngine engine;
+  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+
+  Session session(engine);
+  InitSessionToPrecomposition(&session);
+  ASSERT_EQ(session.context().state(), ImeContext::PRECOMPOSITION);
+
+  EXPECT_CALL(*converter, CancelConversion(_)).Times(0);
+
+  commands::Command command;
+  EXPECT_TRUE(session.ConvertCancel(&command));
+  EXPECT_EQ(session.context().state(), ImeContext::PRECOMPOSITION);
+  EXPECT_FALSE(command.output().has_preedit());
+
+  command.Clear();
+  session.IMEOff(&command);
+  ASSERT_EQ(session.context().state(), ImeContext::DIRECT);
+
+  command.Clear();
+  EXPECT_TRUE(session.ConvertCancel(&command));
+  EXPECT_EQ(session.context().state(), ImeContext::DIRECT);
+  EXPECT_FALSE(command.output().has_preedit());
 }
 
 TEST_F(SessionTest,
