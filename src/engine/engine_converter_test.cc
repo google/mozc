@@ -38,11 +38,13 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "absl/log/check.h"
@@ -54,6 +56,7 @@
 #include "composer/table.h"
 #include "converter/attribute.h"
 #include "converter/candidate.h"
+#include "converter/converter_interface.h"
 #include "converter/converter_mock.h"
 #include "converter/inner_segment.h"
 #include "converter/segments.h"
@@ -96,6 +99,165 @@ constexpr char kChars_Mo[] = "も";
 constexpr char kChars_Mozuku[] = "もずく";
 constexpr char kChars_Mozukusu[] = "もずくす";
 constexpr char kChars_Momonga[] = "ももんが";
+
+// Lightweight fake implementation of ConverterInterface for EngineConverter
+// unit tests that require deterministic Segments outputs without relying on
+// dictionary data or gMock expectations.
+class FakeConverter : public ConverterInterface {
+ public:
+  FakeConverter() = default;
+  ~FakeConverter() override = default;
+
+  void AddStartConversionResult(Segments segments) {
+    start_conversion_results_.push_back(std::move(segments));
+  }
+
+  void AddStartPredictionResult(Segments segments) {
+    start_prediction_results_.push_back(std::move(segments));
+  }
+
+  void AddResizeSegmentResult(Segments segments) {
+    resize_segment_results_.push_back(std::move(segments));
+  }
+
+  bool StartConversion(const ConversionRequest& request,
+                       Segments* segments) const override {
+    return PopResult(&start_conversion_results_, segments);
+  }
+
+  bool StartReverseConversion(Segments* segments,
+                              absl::string_view key) const override {
+    return false;
+  }
+
+  bool StartPrediction(const ConversionRequest& request,
+                       Segments* segments) const override {
+    return PopResult(&start_prediction_results_, segments);
+  }
+
+  bool StartPredictionWithPreviousSuggestion(
+      const ConversionRequest& request, const Segment& previous_segment,
+      Segments* segments) const override {
+    return false;
+  }
+
+  void PrependCandidates(const ConversionRequest& request,
+                         const Segment& segment,
+                         Segments* segments) const override {
+    segments->PrependCandidates(segment);
+  }
+
+  void FinishConversion(const ConversionRequest& request,
+                        Segments* segments) const override {
+    for (Segment& segment : *segments) {
+      segment.set_segment_type(Segment::HISTORY);
+    }
+    while (segments->segments_size() > segments->max_history_segments_size()) {
+      segments->pop_front_segment();
+    }
+  }
+
+  void CancelConversion(Segments* segments) const override {
+    segments->clear_conversion_segments();
+  }
+
+  void ResetConversion(Segments* segments) const override { segments->Clear(); }
+
+  void RevertConversion(Segments* segments) const override {
+    segments->set_revert_id(0);
+  }
+
+  bool DeleteCandidateFromHistory(const Segments& segments,
+                                  size_t segment_index,
+                                  int candidate_index) const override {
+    return false;
+  }
+
+  bool ReconstructHistory(Segments* segments,
+                          absl::string_view preceding_text) const override {
+    return false;
+  }
+
+  bool CommitSegmentValue(Segments* segments, size_t segment_index,
+                          int candidate_index) const override {
+    if (segment_index >= segments->conversion_segments_size()) {
+      return false;
+    }
+    Segment* segment = segments->mutable_conversion_segment(segment_index);
+    if (!segment->is_valid_index(candidate_index)) {
+      return false;
+    }
+    segment->set_segment_type(Segment::FIXED_VALUE);
+    segment->move_candidate(candidate_index, 0);
+    return true;
+  }
+
+  bool CommitPartialSuggestionSegmentValue(
+      Segments* segments, size_t segment_index, int candidate_index,
+      absl::string_view current_segment_key,
+      absl::string_view new_segment_key) const override {
+    if (!CommitSegmentValue(segments, segment_index, candidate_index)) {
+      return false;
+    }
+    const size_t raw_segment_index =
+        segments->history_segments_size() + segment_index;
+    Segment* segment = segments->mutable_segment(raw_segment_index);
+    segment->set_segment_type(Segment::SUBMITTED);
+    segment->set_key(current_segment_key);
+    Segment* new_segment = segments->insert_segment(raw_segment_index + 1);
+    new_segment->set_key(new_segment_key);
+    return true;
+  }
+
+  bool FocusSegmentValue(Segments* segments, size_t segment_index,
+                         int candidate_index) const override {
+    return segment_index < segments->conversion_segments_size();
+  }
+
+  bool CommitSegments(Segments* segments,
+                      absl::Span<const size_t> candidate_index) const override {
+    for (size_t i = 0; i < candidate_index.size(); ++i) {
+      if (segments->conversion_segments_size() == 0) {
+        return false;
+      }
+      Segment* segment = segments->mutable_conversion_segment(0);
+      const int idx = static_cast<int>(candidate_index[i]);
+      if (!segment->is_valid_index(idx)) {
+        return false;
+      }
+      segment->set_segment_type(Segment::SUBMITTED);
+      segment->move_candidate(idx, 0);
+    }
+    return true;
+  }
+
+  bool ResizeSegment(Segments* segments, const ConversionRequest& request,
+                     size_t segment_index, int offset_length) const override {
+    return PopResult(&resize_segment_results_, segments);
+  }
+
+  bool ResizeSegments(Segments* segments, const ConversionRequest& request,
+                      size_t start_segment_index,
+                      absl::Span<const uint8_t> new_size_array) const override {
+    return false;
+  }
+
+  void CommitContext(const ConversionRequest& request) const override {}
+
+ private:
+  static bool PopResult(std::deque<Segments>* queue, Segments* segments) {
+    if (queue->empty()) {
+      return false;
+    }
+    *segments = std::move(queue->front());
+    queue->pop_front();
+    return true;
+  }
+
+  mutable std::deque<Segments> start_conversion_results_;
+  mutable std::deque<Segments> start_prediction_results_;
+  mutable std::deque<Segments> resize_segment_results_;
+};
 }  // namespace
 
 void AddSegmentWithSingleCandidate(Segments* segments, absl::string_view key,
@@ -520,15 +682,14 @@ TEST_F(EngineConverterTest, ConvertWithA11yTalkbackEnabled) {
 }
 
 TEST_F(EngineConverterTest, ConvertToTransliteration) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   {
     Segments segments;
     SetAiueo(&segments);
     composer_->InsertCharacterKeyAndPreedit("aiueo", kChars_Aiueo);
     FillT13Ns(&segments, composer_.get());
-    EXPECT_CALL(*mock_converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    fake_converter->AddStartConversionResult(std::move(segments));
   }
 
   EXPECT_TRUE(converter.ConvertToTransliteration(*composer_,
@@ -584,14 +745,13 @@ TEST_F(EngineConverterTest, ConvertToTransliteration) {
 }
 
 TEST_F(EngineConverterTest, ConvertToTransliterationWithMultipleSegments) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
 
   {
     Segments segments;
     SetLike(&segments);
-    EXPECT_CALL(*mock_converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    fake_converter->AddStartConversionResult(std::move(segments));
   }
 
   // Convert
@@ -631,8 +791,8 @@ TEST_F(EngineConverterTest, ConvertToTransliterationWithMultipleSegments) {
 }
 
 TEST_F(EngineConverterTest, ConvertToTransliterationWithoutCascadigWindow) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   {
     Segments segments;
     {
@@ -652,8 +812,7 @@ TEST_F(EngineConverterTest, ConvertToTransliterationWithoutCascadigWindow) {
     composer_->InsertCharacterKeyAndPreedit("dvd", "ｄｖｄ");
     FillT13Ns(&segments, composer_.get());
 
-    EXPECT_CALL(*mock_converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    fake_converter->AddStartConversionResult(std::move(segments));
   }
 
   EXPECT_TRUE(converter.ConvertToTransliteration(*composer_,
@@ -969,8 +1128,8 @@ TEST_F(EngineConverterTest, MultiSegmentsConversion) {
 }
 
 TEST_F(EngineConverterTest, Transliterations) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   composer_->InsertCharacterKeyAndPreedit("h", "く");
   composer_->InsertCharacterKeyAndPreedit("J", "ま");
 
@@ -981,8 +1140,7 @@ TEST_F(EngineConverterTest, Transliterations) {
     segment->add_candidate()->value = "クマー";
   }
   FillT13Ns(&segments, composer_.get());
-  EXPECT_CALL(*mock_converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartConversionResult(std::move(segments));
 
   EXPECT_TRUE(converter.Convert(*composer_));
   std::vector<int> expected_indices;
@@ -1022,8 +1180,8 @@ TEST_F(EngineConverterTest, Transliterations) {
 }
 
 TEST_F(EngineConverterTest, T13NWithResegmentation) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   {
     Segments segments;
     Segment* segment = segments.add_segment();
@@ -1043,11 +1201,9 @@ TEST_F(EngineConverterTest, T13NWithResegmentation) {
 
     InsertASCIISequence("kamabokonoinbou", composer_.get());
     FillT13Ns(&segments, composer_.get());
-    EXPECT_CALL(*mock_converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    fake_converter->AddStartConversionResult(std::move(segments));
   }
   EXPECT_TRUE(converter.Convert(*composer_));
-  Mock::VerifyAndClearExpectations(&mock_converter);
   std::vector<int> expected_indices = {0, 0};
   EXPECT_SELECTED_CANDIDATE_INDICES_EQ(converter, expected_indices);
 
@@ -1080,11 +1236,9 @@ TEST_F(EngineConverterTest, T13NWithResegmentation) {
     candidate->value = "ウ";
 
     FillT13Ns(&segments, composer_.get());
-    EXPECT_CALL(*mock_converter, ResizeSegment(_, _, _, _))
-        .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
+    fake_converter->AddResizeSegmentResult(std::move(segments));
   }
   converter.SegmentWidthShrink(*composer_);
-  Mock::VerifyAndClearExpectations(&mock_converter);
   expected_indices.push_back(0);
   EXPECT_SELECTED_CANDIDATE_INDICES_EQ(converter, expected_indices);
 
@@ -1105,8 +1259,8 @@ TEST_F(EngineConverterTest, T13NWithResegmentation) {
 }
 
 TEST_F(EngineConverterTest, ConvertToHalfWidth) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   std::vector<int> expected_indices;
   composer_->InsertCharacterKeyAndPreedit("a", "あ");
   composer_->InsertCharacterKeyAndPreedit("b", "ｂ");
@@ -1119,8 +1273,7 @@ TEST_F(EngineConverterTest, ConvertToHalfWidth) {
     segment->add_candidate()->value = "あべし";
   }
   FillT13Ns(&segments, composer_.get());
-  EXPECT_CALL(*mock_converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartConversionResult(std::move(segments));
   EXPECT_TRUE(converter.ConvertToHalfWidth(*composer_));
   expected_indices.push_back(0);
   EXPECT_FALSE(IsCandidateListVisible(converter));
@@ -1188,8 +1341,8 @@ TEST_F(EngineConverterTest, ConvertToHalfWidth) {
 TEST_F(EngineConverterTest, ConvertToHalfWidth2) {
   // http://b/2517514
   // ConvertToHalfWidth converts punctuations differently w/ or w/o kana.
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   composer_->InsertCharacterKeyAndPreedit("q", "ｑ");
   composer_->InsertCharacterKeyAndPreedit(",", "、");
   composer_->InsertCharacterKeyAndPreedit(".", "。");
@@ -1202,8 +1355,7 @@ TEST_F(EngineConverterTest, ConvertToHalfWidth2) {
     segment->add_candidate()->value = "q､｡";
   }
   FillT13Ns(&segments, composer_.get());
-  EXPECT_CALL(*mock_converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartConversionResult(std::move(segments));
   EXPECT_TRUE(converter.ConvertToHalfWidth(*composer_));
   std::vector<int> expected_indices;
   expected_indices.push_back(0);
@@ -1224,8 +1376,8 @@ TEST_F(EngineConverterTest, ConvertToHalfWidth2) {
 }
 
 TEST_F(EngineConverterTest, SwitchKanaTypeFromCompositionMode) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   composer_->InsertCharacterKeyAndPreedit("a", "あ");
   composer_->InsertCharacterKeyAndPreedit("b", "ｂ");
   composer_->InsertCharacterKeyAndPreedit("c", "ｃ");
@@ -1237,8 +1389,7 @@ TEST_F(EngineConverterTest, SwitchKanaTypeFromCompositionMode) {
     segment->add_candidate()->value = "あべし";
   }
   FillT13Ns(&segments, composer_.get());
-  EXPECT_CALL(*mock_converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartConversionResult(std::move(segments));
   EXPECT_TRUE(converter.SwitchKanaType(*composer_));
   std::vector<int> expected_indices = {0};
   EXPECT_FALSE(IsCandidateListVisible(converter));
@@ -1288,8 +1439,8 @@ TEST_F(EngineConverterTest, SwitchKanaTypeFromCompositionMode) {
 }
 
 TEST_F(EngineConverterTest, SwitchKanaTypeFromConversionMode) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   composer_->EditErase();
   composer_->InsertCharacterKeyAndPreedit("ka", "か");
   composer_->InsertCharacterKeyAndPreedit("n", "ん");
@@ -1302,8 +1453,7 @@ TEST_F(EngineConverterTest, SwitchKanaTypeFromConversionMode) {
     segment->add_candidate()->value = "漢字";
   }
   FillT13Ns(&segments, composer_.get());
-  EXPECT_CALL(*mock_converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartConversionResult(std::move(segments));
   EXPECT_TRUE(converter.Convert(*composer_));
   std::vector<int> expected_indices = {0};
   EXPECT_FALSE(IsCandidateListVisible(converter));
@@ -3318,16 +3468,15 @@ TEST_F(EngineConverterTest, CommitHead) {
 }
 
 TEST_F(EngineConverterTest, CommandCandidate) {
-  auto mock_converter = std::make_shared<MockConverter>();
-  EngineConverter converter(mock_converter, request_, config_);
+  auto fake_converter = std::make_shared<FakeConverter>();
+  EngineConverter converter(fake_converter, request_, config_);
   Segments segments;
   SetAiueo(&segments);
   composer_->InsertCharacterPreedit("あいうえお");
   FillT13Ns(&segments, composer_.get());
   // set COMMAND_CANDIDATE.
   SetCommandCandidate(&segments, 0, 0, converter::Candidate::DEFAULT_COMMAND);
-  EXPECT_CALL(*mock_converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  fake_converter->AddStartConversionResult(std::move(segments));
 
   composer_->InsertCharacterPreedit(kChars_Aiueo);
   EXPECT_TRUE(converter.Convert(*composer_));
@@ -3346,13 +3495,12 @@ TEST_F(EngineConverterTest, CommandCandidateWithCommitCommands) {
   {
     // The first candidate is a command candidate, so
     // CommitFirstSegment resets all conversion.
-    auto mock_converter = std::make_shared<MockConverter>();
-    EngineConverter converter(mock_converter, request_, config_);
+    auto fake_converter = std::make_shared<FakeConverter>();
+    EngineConverter converter(fake_converter, request_, config_);
     Segments segments;
     SetKamaboko(&segments);
     SetCommandCandidate(&segments, 0, 0, converter::Candidate::DEFAULT_COMMAND);
-    EXPECT_CALL(*mock_converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    fake_converter->AddStartConversionResult(std::move(segments));
     converter.Convert(*composer_);
 
     size_t committed_size = 0;
@@ -3369,13 +3517,12 @@ TEST_F(EngineConverterTest, CommandCandidateWithCommitCommands) {
   {
     // The second candidate is a command candidate, so
     // CommitFirstSegment commits all conversion.
-    auto mock_converter = std::make_shared<MockConverter>();
-    EngineConverter converter(mock_converter, request_, config_);
+    auto fake_converter = std::make_shared<FakeConverter>();
+    EngineConverter converter(fake_converter, request_, config_);
     Segments segments;
     SetKamaboko(&segments);
     SetCommandCandidate(&segments, 1, 0, converter::Candidate::DEFAULT_COMMAND);
-    EXPECT_CALL(*mock_converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    fake_converter->AddStartConversionResult(std::move(segments));
     converter.Convert(*composer_);
 
     size_t committed_size = 0;
@@ -3391,13 +3538,12 @@ TEST_F(EngineConverterTest, CommandCandidateWithCommitCommands) {
 
   {
     // The selected suggestion with Id is a command candidate.
-    auto mock_converter = std::make_shared<MockConverter>();
-    EngineConverter converter(mock_converter, request_, config_);
+    auto fake_converter = std::make_shared<FakeConverter>();
+    EngineConverter converter(fake_converter, request_, config_);
     Segments segments;
     SetAiueo(&segments);
     SetCommandCandidate(&segments, 0, 0, converter::Candidate::DEFAULT_COMMAND);
-    EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    fake_converter->AddStartPredictionResult(std::move(segments));
     converter.Suggest(*composer_, Context::default_instance());
 
     size_t committed_size = 0;
@@ -3408,13 +3554,12 @@ TEST_F(EngineConverterTest, CommandCandidateWithCommitCommands) {
 
   {
     // The selected suggestion with Index is a command candidate.
-    auto mock_converter = std::make_shared<MockConverter>();
-    EngineConverter converter(mock_converter, request_, config_);
+    auto fake_converter = std::make_shared<FakeConverter>();
+    EngineConverter converter(fake_converter, request_, config_);
     Segments segments;
     SetAiueo(&segments);
     SetCommandCandidate(&segments, 0, 1, converter::Candidate::DEFAULT_COMMAND);
-    EXPECT_CALL(*mock_converter, StartPrediction(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    fake_converter->AddStartPredictionResult(std::move(segments));
     converter.Suggest(*composer_, Context::default_instance());
 
     size_t committed_size = 0;
@@ -3428,15 +3573,14 @@ TEST_F(EngineConverterTest, ExecuteCommandCandidate) {
   // Enable Incognito mode
   {
     config_->set_incognito_mode(false);
-    auto mock_converter = std::make_shared<MockConverter>();
-    EngineConverter converter(mock_converter, request_, config_);
+    auto fake_converter = std::make_shared<FakeConverter>();
+    EngineConverter converter(fake_converter, request_, config_);
 
     Segments segments;
     SetAiueo(&segments);
     SetCommandCandidate(&segments, 0, 0,
                         converter::Candidate::ENABLE_INCOGNITO_MODE);
-    EXPECT_CALL(*mock_converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    fake_converter->AddStartConversionResult(std::move(segments));
 
     composer_->InsertCharacterPreedit(kChars_Aiueo);
     EXPECT_TRUE(converter.Convert(*composer_));
@@ -3456,15 +3600,14 @@ TEST_F(EngineConverterTest, ExecuteCommandCandidate) {
   // Disable Incognito mode
   {
     config_->set_incognito_mode(false);
-    auto mock_converter = std::make_shared<MockConverter>();
-    EngineConverter converter(mock_converter, request_, config_);
+    auto fake_converter = std::make_shared<FakeConverter>();
+    EngineConverter converter(fake_converter, request_, config_);
 
     Segments segments;
     SetAiueo(&segments);
     SetCommandCandidate(&segments, 0, 0,
                         converter::Candidate::DISABLE_INCOGNITO_MODE);
-    EXPECT_CALL(*mock_converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    fake_converter->AddStartConversionResult(std::move(segments));
 
     composer_->InsertCharacterPreedit(kChars_Aiueo);
     EXPECT_TRUE(converter.Convert(*composer_));
@@ -3484,15 +3627,14 @@ TEST_F(EngineConverterTest, ExecuteCommandCandidate) {
   // Enable Presentation mode
   {
     config_->set_presentation_mode(false);
-    auto mock_converter = std::make_shared<MockConverter>();
-    EngineConverter converter(mock_converter, request_, config_);
+    auto fake_converter = std::make_shared<FakeConverter>();
+    EngineConverter converter(fake_converter, request_, config_);
 
     Segments segments;
     SetAiueo(&segments);
     SetCommandCandidate(&segments, 0, 0,
                         converter::Candidate::ENABLE_PRESENTATION_MODE);
-    EXPECT_CALL(*mock_converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    fake_converter->AddStartConversionResult(std::move(segments));
 
     composer_->InsertCharacterPreedit(kChars_Aiueo);
     EXPECT_TRUE(converter.Convert(*composer_));
@@ -3512,15 +3654,14 @@ TEST_F(EngineConverterTest, ExecuteCommandCandidate) {
   // Disable Presentation mode
   {
     config_->set_incognito_mode(true);
-    auto mock_converter = std::make_shared<MockConverter>();
-    EngineConverter converter(mock_converter, request_, config_);
+    auto fake_converter = std::make_shared<FakeConverter>();
+    EngineConverter converter(fake_converter, request_, config_);
 
     Segments segments;
     SetAiueo(&segments);
     SetCommandCandidate(&segments, 0, 0,
                         converter::Candidate::DISABLE_PRESENTATION_MODE);
-    EXPECT_CALL(*mock_converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    fake_converter->AddStartConversionResult(std::move(segments));
 
     composer_->InsertCharacterPreedit(kChars_Aiueo);
     EXPECT_TRUE(converter.Convert(*composer_));
