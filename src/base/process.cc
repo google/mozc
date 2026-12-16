@@ -60,13 +60,10 @@
 #include <spawn.h>  // for posix_spawn().
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 
 #include <cerrno>
 #endif  // !_WIN32
-
-#ifdef __linux
-#include <sys/types.h>
-#endif  // __linux__
 
 #ifdef __APPLE__
 #include <crt_externs.h>

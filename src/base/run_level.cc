@@ -29,10 +29,6 @@
 
 #include "base/run_level.h"
 
-#ifdef __linux__
-#include <sys/types.h>
-#endif  // __linux__
-
 #ifdef _WIN32
 #include <aclapi.h>
 #include <wil/resource.h>
@@ -46,6 +42,7 @@
 #include "base/win32/win_sandbox.h"
 #include "base/win32/win_util.h"
 #else  // _WIN32
+#include <sys/types.h>
 #include <unistd.h>
 #endif  // _WIN32
 
