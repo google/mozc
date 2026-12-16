@@ -602,11 +602,25 @@ bool UserDictionary::LookupComment(absl::string_view key,
 
 bool UserDictionary::IsSuppressedEntry(absl::string_view key,
                                        absl::string_view value) const {
+  if (!has_suppressed_entries_.load(std::memory_order_relaxed)) {
+    return false;
+  }
   return GetTokens()->IsSuppressedEntry(key, value);
 }
 
 bool UserDictionary::HasSuppressedEntries() const {
-  return GetTokens()->HasSuppressedEntries();
+  return has_suppressed_entries_.load(std::memory_order_relaxed);
+}
+
+void UserDictionary::SetTokens(std::shared_ptr<TokensIndex> tokens) {
+  DCHECK(tokens);
+  // TODO(taku): Concurrent SetTokens() calls can leave `tokens_` and
+  // `has_suppressed_entries_` out of step. We intentionally omit a mutex here
+  // because strict consistency is not required; serialize if needed in the
+  // future.
+  has_suppressed_entries_.store(tokens->HasSuppressedEntries(),
+                                std::memory_order_relaxed);
+  tokens_.store(std::move(tokens));
 }
 
 bool UserDictionary::Reload() {

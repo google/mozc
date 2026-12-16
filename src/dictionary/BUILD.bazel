@@ -151,7 +151,6 @@ mozc_cc_library(
         "//base/strings:japanese",
         "//base/strings:unicode",
         "//protocol:user_dictionary_storage_cc_proto",
-        "//request:conversion_request",
         "@com_google_absl//absl/algorithm:container",
         "@com_google_absl//absl/container:flat_hash_set",
         "@com_google_absl//absl/log",

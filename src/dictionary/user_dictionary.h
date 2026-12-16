@@ -38,7 +38,6 @@
 #include <utility>
 #include <vector>
 
-#include "absl/log/check.h"
 #include "absl/strings/string_view.h"
 #include "base/thread.h"
 #include "dictionary/dictionary_interface.h"
@@ -127,10 +126,7 @@ class UserDictionary : public UserDictionaryInterface {
     return tokens_.load();
   }
 
-  void SetTokens(std::shared_ptr<TokensIndex> tokens) {
-    DCHECK(tokens);
-    tokens_.store(std::move(tokens));
-  }
+  void SetTokens(std::shared_ptr<TokensIndex> tokens);
 
   std::unique_ptr<const UserPos> user_pos_;
   const PosMatcher pos_matcher_;
@@ -139,6 +135,15 @@ class UserDictionary : public UserDictionaryInterface {
   // `tokens_` are set in different thread.
   // TODO(all): use std::atomic<std::shared_ptr> once it gets available.
   AtomicSharedPtr<TokensIndex> tokens_;
+
+  // Mirrors `tokens_->HasSuppressedEntries()` so suppression checks return
+  // early without locking `tokens_` when no suppression word is registered.
+  // IsSuppressedEntry() and HasSuppressedEntries() are invoked per history
+  // entry, token, or candidate (up to thousands of times per keystroke), where
+  // acquiring `AtomicSharedPtr`'s mutex on every call adds noticeable overhead
+  // for the common case with no suppression words.
+  // See https://github.com/google/mozc/discussions/1635.
+  std::atomic<bool> has_suppressed_entries_ = false;
 
   // Signal variable to cancel the dictionary loading thread.
   // We want to immediately cancel the loading thread in the detractor of

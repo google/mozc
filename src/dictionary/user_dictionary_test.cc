@@ -791,6 +791,9 @@ TEST_F(UserDictionaryTest, TestSuppressionDictionary) {
 
   user_dictionary::UserDictionaryStorage storage;
 
+  EXPECT_FALSE(user_dic->HasSuppressedEntries());
+  EXPECT_FALSE(user_dic->IsSuppressedEntry("suppress_key0", "suppress_value0"));
+
   // Create dictionary
   {
     user_dictionary::UserDictionary* dic = storage.add_dictionaries();
@@ -811,6 +814,9 @@ TEST_F(UserDictionaryTest, TestSuppressionDictionary) {
 
     user_dic->Load(storage);
 
+    EXPECT_TRUE(user_dic->HasSuppressedEntries());
+    EXPECT_FALSE(
+        user_dic->IsSuppressedEntry("no_suppress_key0", "no_suppress_value0"));
     for (size_t j = 0; j < 10; ++j) {
       EXPECT_TRUE(user_dic->IsSuppressedEntry(
           absl::StrCat("suppress_key", j), absl::StrCat("suppress_value", j)));
@@ -830,6 +836,7 @@ TEST_F(UserDictionaryTest, TestSuppressionDictionary) {
 
     user_dic->Load(storage);
 
+    EXPECT_FALSE(user_dic->HasSuppressedEntries());
     for (size_t j = 0; j < 10; ++j) {
       EXPECT_FALSE(user_dic->IsSuppressedEntry(
           absl::StrCat("suppress_key", j), absl::StrCat("suppress_value", j)));
