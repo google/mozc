@@ -337,6 +337,132 @@ TEST_F(TableTest, InvalidEntryTest) {
     table.AddRule("a", "test", reasonably_long);
     EXPECT_NE(table.LookUp("a"), nullptr);
   }
+
+  // Empty input rule should be rejected without affecting subsequent rules.
+  {
+    Table table;
+    EXPECT_EQ(table.AddRule("", "output", ""), nullptr);
+    EXPECT_EQ(table.AddRuleWithAttributes("", "output", "z", NEW_CHUNK),
+              nullptr);
+    EXPECT_EQ(table.LookUp(""), nullptr);
+    EXPECT_EQ(table.LookUp("\t"), nullptr);
+    EXPECT_FALSE(table.IsLoopingEntry("a", "z"));
+    EXPECT_NE(table.AddRule("a", "あ", "z"), nullptr);
+  }
+
+  // LoadFromString with empty-input rules should not hang in IsLoopingEntry.
+  {
+    Table table;
+    EXPECT_TRUE(table.LoadFromString("\t\t\na\tあ\tz\n"));
+    EXPECT_EQ(table.LookUp(""), nullptr);
+    const Entry* entry = table.LookUp("a");
+    ASSERT_NE(entry, nullptr);
+    EXPECT_EQ(entry->result(), "あ");
+    EXPECT_EQ(entry->pending(), "z");
+  }
+  {
+    Table table;
+    EXPECT_TRUE(table.LoadFromString("\t\t\tNewChunk\na\tあ\tz\n"));
+    EXPECT_EQ(table.LookUp(""), nullptr);
+    EXPECT_EQ(table.LookUp("\t"), nullptr);
+    EXPECT_NE(table.LookUp("a"), nullptr);
+  }
+
+  // Indirect cycle or unbounded expansion formed by an empty-pending rule.
+  {
+    Table table;
+    EXPECT_TRUE(table.LoadFromString("a\t\tba\nb\t\t\nc\t\ta\n"));
+    EXPECT_NE(table.LookUp("a"), nullptr);
+    EXPECT_NE(table.LookUp("b"), nullptr);
+    EXPECT_EQ(table.LookUp("c"), nullptr);
+  }
+  {
+    Table table;
+    EXPECT_TRUE(table.LoadFromString("a\t\tbaa\nb\t\t\nc\t\ta\n"));
+    EXPECT_NE(table.LookUp("a"), nullptr);
+    EXPECT_NE(table.LookUp("b"), nullptr);
+    EXPECT_EQ(table.LookUp("c"), nullptr);
+  }
+
+  // Case-insensitive looping entries should be detected before insertion.
+  {
+    Table table;
+    EXPECT_TRUE(table.IsLoopingEntry("a", "A"));
+    EXPECT_EQ(table.AddRule("a", "", "A"), nullptr);
+    EXPECT_TRUE(table.LoadFromString("a\t\tA\nb\t\ta\n"));
+    EXPECT_EQ(table.LookUp("a"), nullptr);
+    EXPECT_NE(table.LookUp("b"), nullptr);
+  }
+  {
+    Table table;
+    EXPECT_TRUE(table.LoadFromString("a\t\tB\nb\t\ta\nc\t\ta\n"));
+    EXPECT_NE(table.LookUp("a"), nullptr);
+    EXPECT_EQ(table.LookUp("b"), nullptr);
+    EXPECT_NE(table.LookUp("c"), nullptr);
+  }
+  {
+    // Full-width Latin letters are not case-folded (ASCII-only normalization),
+    // so "ａ" -> "Ａ" is not a loop and does not enable case-sensitive mode.
+    Table table;
+    EXPECT_FALSE(table.IsLoopingEntry("ａ", "Ａ"));
+    EXPECT_NE(table.AddRule("ａ", "", "Ａ"), nullptr);
+    EXPECT_FALSE(table.case_sensitive());
+  }
+  {
+    // Adding an uppercase ASCII input enables case-sensitive mode, so "A" ->
+    // "a" is not a loop.
+    Table table;
+    EXPECT_FALSE(table.IsLoopingEntry("A", "a"));
+    EXPECT_NE(table.AddRule("A", "あ", "a"), nullptr);
+    EXPECT_TRUE(table.case_sensitive());
+  }
+  {
+    // Once case-sensitive mode is enabled, lowercase input with uppercase
+    // pending ("a" -> "A") is not a loop.
+    Table table;
+    ASSERT_NE(table.AddRule("X", "", ""), nullptr);
+    ASSERT_TRUE(table.case_sensitive());
+    EXPECT_FALSE(table.IsLoopingEntry("a", "A"));
+    EXPECT_NE(table.AddRule("a", "あ", "A"), nullptr);
+  }
+  {
+    // Full-width uppercase keys are preserved verbatim, so cycles involving
+    // them are caught regardless of case_sensitive_.
+    Table table;
+    EXPECT_TRUE(table.LoadFromString("Ａ\t\tB\nB\t\tＡ\n"));
+    EXPECT_FALSE(table.case_sensitive());
+    EXPECT_NE(table.LookUp("Ａ"), nullptr);
+    EXPECT_EQ(table.LookUp("B"), nullptr);
+  }
+  {
+    Table table;
+    EXPECT_TRUE(table.LoadFromString("Ａ\t\tＢ\nＢ\t\tＡ\nC\t\tx\n"));
+    EXPECT_TRUE(table.case_sensitive());
+    EXPECT_NE(table.LookUp("Ａ"), nullptr);
+    EXPECT_EQ(table.LookUp("Ｂ"), nullptr);
+    EXPECT_NE(table.LookUp("C"), nullptr);
+  }
+  {
+    // Raw special-key delimiter bytes containing uppercase characters should
+    // also enable case-sensitive mode and not bypass cycle detection.
+    Table table;
+    EXPECT_TRUE(table.LoadFromString(
+        "\u000FA\u000E\t\t\u000FB\u000E\n\u000FB\u000E\t\t\u000FA\u000E\n"
+        "C\t\tx\n"));
+    EXPECT_TRUE(table.case_sensitive());
+    EXPECT_NE(table.LookUp("\u000FA\u000E"), nullptr);
+    EXPECT_EQ(table.LookUp("\u000FB\u000E"), nullptr);
+    EXPECT_NE(table.LookUp("C"), nullptr);
+  }
+  {
+    // A rejected looping rule with NewChunk should not install a "\t" entry or
+    // enable case-sensitive mode.
+    Table table;
+    EXPECT_TRUE(table.LoadFromString("A\t\tA\tNewChunk\n"));
+    EXPECT_EQ(table.LookUp("A"), nullptr);
+    EXPECT_FALSE(table.HasNewChunkEntry("A"));
+    EXPECT_FALSE(table.case_sensitive());
+  }
 }
 
 TEST_F(TableTest, CustomPunctuationsAndSymbols) {
