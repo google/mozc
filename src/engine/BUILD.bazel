@@ -483,7 +483,6 @@ mozc_cc_test(
         "//composer:table",
         "//converter:attribute",
         "//converter:converter_interface",
-        "//converter:converter_mock",
         "//converter:inner_segment",
         "//converter:segments",
         "//converter:segments_matchers",
