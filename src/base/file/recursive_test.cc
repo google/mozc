@@ -29,7 +29,12 @@
 
 #include "base/file/recursive.h"
 
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif  // !_WIN32
+
 #include <fstream>
+#include <string>
 #include <utility>
 
 #include "absl/status/status.h"
@@ -79,6 +84,29 @@ TEST_F(RecursiveTest, DeleteRecursivelyNonExistent) {
   EXPECT_OK(DeleteRecursively(
       FileUtil::JoinPath({dir.path(), "non_existent", "non_existent"})));
 }
+
+#ifndef _WIN32
+TEST_F(RecursiveTest, DeleteRecursivelyUnreadableEmptySubdirectory) {
+  TempDirectory temp = TempDirectory::Default();
+  TempDirectory dir = CreateTempDirectory(temp);
+  const std::string unreadable_dir =
+      FileUtil::JoinPath(dir.path(), "unreadable_subdir");
+  ASSERT_OK(FileUtil::CreateDirectory(unreadable_dir));
+
+  // Restore permissions on scope exit if deletion fails so TempDirectory
+  // cleanup does not leave an unreadable directory behind.
+  struct RestorePermissions {
+    std::string path;
+    ~RestorePermissions() { ::chmod(path.c_str(), 0700); }
+  } restore_permissions{unreadable_dir};
+
+  ASSERT_EQ(::chmod(unreadable_dir.c_str(), 0000), 0);
+
+  EXPECT_OK(DeleteRecursively(dir.path()));
+  EXPECT_TRUE(absl::IsNotFound(FileUtil::DirectoryExists(unreadable_dir)));
+  EXPECT_TRUE(absl::IsNotFound(FileUtil::DirectoryExists(dir.path())));
+}
+#endif  // !_WIN32
 
 }  // namespace
 }  // namespace mozc::file

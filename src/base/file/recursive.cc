@@ -45,7 +45,6 @@
 #include "base/win32/hresult.h"
 #include "base/win32/wide_char.h"
 #else  // _WIN32
-#include <fts.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 
@@ -53,15 +52,14 @@
 
 #include "absl/base/dynamic_annotations.h"
 #include "base/file_util.h"
-#endif  // !_WIN32
 
-#ifdef __APPLE__
-#include <TargetConditionals.h>  // for TARGET_OS_OSX
-#endif                           // __APPLE__
-
-#if defined(__ANDROID__) || (defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
+#if __has_include(<fts.h>)
+#define MOZC_USE_FTS 1
+#include <fts.h>
+#else  // __has_include(<fts.h>)
 #include <ftw.h>
-#endif  // __ANDROID__ || TARGET_OS_IPHONE
+#endif  // !__has_include(<fts.h>)
+#endif  // !_WIN32
 
 namespace mozc::file {
 
@@ -103,11 +101,10 @@ void UnlinkFileOrLog(const char* path) {
 }
 }  // namespace
 
-#if (defined(__linux__) && !defined(__ANDROID__)) || \
-    (defined(TARGET_OS_OSX) && TARGET_OS_OSX)
+#ifdef MOZC_USE_FTS
 
 absl::Status DeleteRecursively(const absl::string_view path) {
-  // fts is not POSIX, but it's available on both Linux and MacOS.
+  // fts is not POSIX, but it's available on Linux, Android, macOS, and iOS.
   std::string path_str =
       to_string(path);  // fts_open takes a non-const pointer.
   char* const files[] = {path_str.data(), nullptr};
@@ -132,6 +129,8 @@ absl::Status DeleteRecursively(const absl::string_view path) {
     ABSL_ANNOTATE_MEMORY_IS_INITIALIZED(ent->fts_path, ent->fts_pathlen + 1);
     switch (ent->fts_info) {
       case FTS_DP:  // directory postorder
+        [[fallthrough]];
+      case FTS_DNR:  // directory which can't be read. will try anyways.
         RemoveDirectoryOrLog(ent->fts_path);
         break;
       case FTS_F:  // regular file
@@ -155,7 +154,7 @@ absl::Status DeleteRecursively(const absl::string_view path) {
   return absl::OkStatus();
 }
 
-#else  // (__linux__ && !__ANDROID__) || TARGET_OS_OSX
+#else  // MOZC_USE_FTS
 
 namespace {
 int FtwDelete(const char* path, const struct stat* sb, int typeflag,
@@ -193,7 +192,7 @@ absl::Status DeleteRecursively(const absl::string_view path) {
   return absl::OkStatus();
 }
 
-#endif  // !(__linux__ && !__ANDROID__) || TARGET_OS_OSX)
+#endif  // !MOZC_USE_FTS
 #endif  // !_WIN32
 
 }  // namespace mozc::file
