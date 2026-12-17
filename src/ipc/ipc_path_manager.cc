@@ -34,6 +34,7 @@
 #include <cstring>
 #include <ctime>
 #include <ios>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -67,6 +68,11 @@
 
 #include "base/mac/mac_util.h"
 #endif  // __APPLE__
+
+#if defined(__FreeBSD__) || defined(__NetBSD__)
+#include <sys/param.h>
+#include <sys/sysctl.h>
+#endif  // __FreeBSD__ || __NetBSD__
 
 #ifdef _WIN32
 // clang-format off
@@ -392,6 +398,33 @@ bool IPCPathManager::IsValidServer(uint32_t pid,
   server_path_ = filename.value();
   server_pid_ = pid;
 #endif  // __linux__
+
+#if defined(__FreeBSD__) || defined(__NetBSD__)
+  // procfs is not always mounted, so ask the kernel instead of reading
+  // /proc/<pid>/exe.
+#ifdef __NetBSD__
+  int name[] = {CTL_KERN, KERN_PROC_ARGS, static_cast<int>(pid),
+                KERN_PROC_PATHNAME};
+#else   // __NetBSD__
+  int name[] = {CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME,
+                static_cast<int>(pid)};
+#endif  // !__NetBSD__
+  char path[MAXPATHLEN];
+  size_t path_len = sizeof(path);
+  if (sysctl(name, std::size(name), path, &path_len, nullptr, 0) < 0) {
+    LOG(ERROR) << "sysctl KERN_PROC_PATHNAME failed";
+    return false;
+  }
+  server_path_ = path;
+  server_pid_ = pid;
+#endif  // __FreeBSD__ || __NetBSD__
+
+#ifdef __OpenBSD__
+  // OpenBSD has no way to look up the executable of another process, so
+  // only the peer's uid, checked in IsPeerValid(), is verified.
+  server_path_ = std::string(server_path);
+  server_pid_ = pid;
+#endif  // __OpenBSD__
 
   MOZC_VLOG(1) << "server path: " << server_path << " " << server_path_;
 
