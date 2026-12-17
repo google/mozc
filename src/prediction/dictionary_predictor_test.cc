@@ -2406,8 +2406,6 @@ TEST_P(TriggerConditionsTest, TriggerConditions) {
   const DictionaryPredictorTestPeer& predictor_peer =
       data_and_predictor->predictor_peer();
 
-  std::vector<Result> results;
-
   config_->set_use_dictionary_suggest(true);
   config_->set_use_realtime_conversion(false);
   if (is_mobile) {

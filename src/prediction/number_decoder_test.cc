@@ -1768,8 +1768,7 @@ TEST_F(NumberDecoderTest, Random) {
       absl::StrAppend(&key, kKeys[absl::Uniform(gen, 0u, std::size(kKeys))]);
     }
     // Check the key does not cause any failure.
-    EXPECT_NO_FATAL_FAILURE(
-        { std::vector<NumberDecoderResult> results = decoder.Decode(key); });
+    EXPECT_NO_FATAL_FAILURE(decoder.Decode(key));
 
     const ConversionRequest request =
         ConversionRequestBuilder().SetKey(key).Build();

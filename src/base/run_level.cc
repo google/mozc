@@ -190,7 +190,8 @@ RunLevel::RunLevelType RunLevel::GetRunLevel(RunLevel::RequestType type) {
     // See http://b/2301066 for details.
     // 'volatile' is used here to make sure calling GetServerDirectory.
     // It internally initializes caches of file paths.
-    const volatile std::string sys_dir = SystemUtil::GetServerDirectory();
+    [[maybe_unused]] const volatile std::string sys_dir =
+        SystemUtil::GetServerDirectory();
 
     // Get the user profile path here because of the same reason.
     // See http://b/2301066 for details.

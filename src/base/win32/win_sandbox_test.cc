@@ -151,16 +151,16 @@ TEST(WinSandboxTest, GetPrivilegesToDisable) {
   ::OpenProcessToken(::GetCurrentProcess(), TOKEN_ALL_ACCESS,
                      process_token.put());
 
-  const std::vector<LUID> lockdown = WinSandbox::GetPrivilegesToDisable(
-      process_token.get(), WinSandbox::USER_LOCKDOWN);
-  const std::vector<LUID> restricted = WinSandbox::GetPrivilegesToDisable(
-      process_token.get(), WinSandbox::USER_RESTRICTED);
-  const std::vector<LUID> limited = WinSandbox::GetPrivilegesToDisable(
-      process_token.get(), WinSandbox::USER_LIMITED);
-  const std::vector<LUID> interactive = WinSandbox::GetPrivilegesToDisable(
-      process_token.get(), WinSandbox::USER_INTERACTIVE);
-  const std::vector<LUID> non_admin = WinSandbox::GetPrivilegesToDisable(
-      process_token.get(), WinSandbox::USER_NON_ADMIN);
+  WinSandbox::GetPrivilegesToDisable(process_token.get(),
+                                     WinSandbox::USER_LOCKDOWN);
+  WinSandbox::GetPrivilegesToDisable(process_token.get(),
+                                     WinSandbox::USER_RESTRICTED);
+  WinSandbox::GetPrivilegesToDisable(process_token.get(),
+                                     WinSandbox::USER_LIMITED);
+  WinSandbox::GetPrivilegesToDisable(process_token.get(),
+                                     WinSandbox::USER_INTERACTIVE);
+  WinSandbox::GetPrivilegesToDisable(process_token.get(),
+                                     WinSandbox::USER_NON_ADMIN);
   const std::vector<LUID> restricted_same_access =
       WinSandbox::GetPrivilegesToDisable(
           process_token.get(), WinSandbox::USER_RESTRICTED_SAME_ACCESS);
@@ -178,18 +178,18 @@ TEST(WinSandboxTest, GetSidsToRestrict) {
 
   const std::vector<Sid> lockdown = WinSandbox::GetSidsToRestrict(
       process_token.get(), WinSandbox::USER_LOCKDOWN);
-  const std::vector<Sid> restricted = WinSandbox::GetSidsToRestrict(
-      process_token.get(), WinSandbox::USER_RESTRICTED);
+  WinSandbox::GetSidsToRestrict(process_token.get(),
+                                WinSandbox::USER_RESTRICTED);
   const std::vector<Sid> limited = WinSandbox::GetSidsToRestrict(
       process_token.get(), WinSandbox::USER_LIMITED);
   const std::vector<Sid> interactive = WinSandbox::GetSidsToRestrict(
       process_token.get(), WinSandbox::USER_INTERACTIVE);
-  const std::vector<Sid> non_admin = WinSandbox::GetSidsToRestrict(
-      process_token.get(), WinSandbox::USER_NON_ADMIN);
-  const std::vector<Sid> restricted_same_access = WinSandbox::GetSidsToRestrict(
-      process_token.get(), WinSandbox::USER_RESTRICTED_SAME_ACCESS);
-  const std::vector<Sid> unprotect = WinSandbox::GetSidsToRestrict(
-      process_token.get(), WinSandbox::USER_UNPROTECTED);
+  WinSandbox::GetSidsToRestrict(process_token.get(),
+                                WinSandbox::USER_NON_ADMIN);
+  WinSandbox::GetSidsToRestrict(process_token.get(),
+                                WinSandbox::USER_RESTRICTED_SAME_ACCESS);
+  WinSandbox::GetSidsToRestrict(process_token.get(),
+                                WinSandbox::USER_UNPROTECTED);
 
   EXPECT_EQ(lockdown.size(), 1);
   VerifySidContained(lockdown, WinNullSid);

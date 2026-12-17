@@ -1241,7 +1241,6 @@ bool Session::ConvertReverse(commands::Command* command) {
   composer::Composer* composer = context_->mutable_composer();
   composer->Reset();
   ClearUndoContext();
-  std::vector<std::string> reading_characters;
   composer->InsertCharacterPreedit(reading);
   composer->set_source_text(composition);
   // start conversion here.
