@@ -35,7 +35,6 @@
 #include <cstdint>
 #include <istream>  // NOLINT
 #include <memory>
-#include <sstream>
 #include <streambuf>
 #include <string>
 #include <utility>
