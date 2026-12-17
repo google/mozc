@@ -104,6 +104,23 @@ bazel_dep(
     version = "2.5.2",
 )
 
+# Explicitly register the hermetic Python toolchain from the root module so it
+# takes precedence over @rules_python//python/runtime_env_toolchains:all
+# registered by dependencies (e.g., abseil-py 2.4.0). Without this, Bazel falls
+# back to host PATH lookup, which resolves Xcode's Python 3.9 on macOS
+# (incompatible with abseil-py 2.4.0+) and fails to locate python.exe under
+# Bazel's sanitized action PATH on Windows.
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.defaults(
+    python_version = "3.14",
+)
+python.toolchain(
+    python_version = "3.14",
+)
+use_repo(python, "pythons_hub")
+
+register_toolchains("@pythons_hub//:all")
+
 # rules_apple: 4.5.2 2026-03-27
 # https://github.com/bazelbuild/rules_apple
 bazel_dep(
