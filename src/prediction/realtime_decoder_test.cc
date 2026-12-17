@@ -31,13 +31,13 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "absl/strings/string_view.h"
 #include "converter/attribute.h"
+#include "converter/candidate.h"
 #include "converter/converter_mock.h"
 #include "converter/immutable_converter_interface.h"
 #include "converter/inner_segment.h"
@@ -270,6 +270,75 @@ TEST(RealtimeDecoderTest, DecodeSuffix) {
       EXPECT_EQ(result.cost, results[0].cost);
     }
   }
+}
+
+TEST(RealtimeDecoderTest, PushBackTopConversionResultPreservesAttributes) {
+  MockConverter converter;
+  MockImmutableConverter immutable_converter;
+  const RealtimeDecoder decoder(immutable_converter, converter);
+
+  constexpr absl::string_view kKey = "ふいんきです";
+
+  {
+    Segments segments;
+    Segment* seg1 = segments.add_segment();
+    seg1->set_key("ふいんき");
+    converter::Candidate* cand1 = seg1->add_candidate();
+    cand1->key = "ふいんき";
+    cand1->value = "雰囲気";
+    cand1->attributes = Attribute::READING_CORRECTION |
+                        Attribute::USER_DICTIONARY | Attribute::BEST_CANDIDATE;
+
+    Segment* seg2 = segments.add_segment();
+    seg2->set_key("です");
+    converter::Candidate* cand2 = seg2->add_candidate();
+    cand2->key = "です";
+    cand2->value = "です";
+    cand2->attributes = Attribute::NO_LEARNING |
+                        Attribute::KEY_EXPANDED_IN_DICTIONARY |
+                        Attribute::USER_SEGMENT_HISTORY_REWRITER |
+                        Attribute::NO_EXTRA_DESCRIPTION;
+
+    EXPECT_CALL(converter, StartConversion(_, _))
+        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  }
+
+  {
+    Segments segments;
+    Segment* seg = segments.add_segment();
+    seg->set_key(kKey);
+    converter::Candidate* cand = seg->add_candidate();
+    cand->key = std::string(kKey);
+    cand->value = "ふいんきです";
+    EXPECT_CALL(immutable_converter, Convert(_, _))
+        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  }
+
+  ConversionRequest::Options options;
+  options.max_conversion_candidates_size = 10;
+  options.use_actual_converter_for_realtime_conversion = true;
+  options.request_type = ConversionRequest::PREDICTION;
+
+  const ConversionRequest convreq = ConversionRequestBuilder()
+                                        .SetOptions(std::move(options))
+                                        .SetKey(kKey)
+                                        .Build();
+
+  const std::vector<Result> results = decoder.Decode(convreq);
+  ASSERT_EQ(results.size(), 2);
+  const Result& top_result = results[0];
+  EXPECT_EQ(top_result.key, kKey);
+  EXPECT_EQ(top_result.value, "雰囲気です");
+  EXPECT_TRUE(top_result.attributes & Attribute::REALTIME_CONVERSION);
+  EXPECT_TRUE(top_result.attributes & Attribute::REALTIME_TOP);
+  EXPECT_TRUE(top_result.attributes & Attribute::NO_VARIANTS_EXPANSION);
+  EXPECT_TRUE(top_result.attributes & Attribute::READING_CORRECTION);
+  EXPECT_TRUE(top_result.attributes & Attribute::USER_DICTIONARY);
+  EXPECT_TRUE(top_result.attributes & Attribute::NO_LEARNING);
+  EXPECT_TRUE(top_result.attributes & Attribute::KEY_EXPANDED_IN_DICTIONARY);
+  EXPECT_TRUE(top_result.attributes & Attribute::USER_SEGMENT_HISTORY_REWRITER);
+  EXPECT_EQ(top_result.attributes & Attribute::BEST_CANDIDATE, 0);
+  EXPECT_EQ(top_result.attributes & Attribute::NO_EXTRA_DESCRIPTION, 0);
 }
 
 }  // namespace mozc::prediction
