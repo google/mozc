@@ -27,11 +27,11 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-// Tests for session converter.
+// Tests for EngineConverter.
 //
-// Note that we have a lot of tests which assume that the converter fills
-// T13Ns. If you want to add test case related to T13Ns, please make sure
-// you set T13Ns to the result for a mock converter.
+// Note that many tests assume that the converter fills T13Ns. When adding a
+// test case that relies on T13Ns with FakeConverter, make sure T13Ns are
+// populated in the fake Segments result.
 
 #include "engine/engine_converter.h"
 
@@ -59,7 +59,6 @@
 #include "converter/inner_segment.h"
 #include "converter/segments.h"
 #include "converter/segments_matchers.h"
-#include "data_manager/testing/test_data_manager.h"
 #include "engine/candidate_list.h"
 #include "engine/engine.h"
 #include "engine/engine_converter_interface.h"
@@ -793,9 +792,6 @@ class EngineConverterTest : public testing::TestWithTempUserProfile {
   std::shared_ptr<composer::Table> table_;
   std::shared_ptr<Request> request_;
   std::shared_ptr<Config> config_;
-
- private:
-  const testing::TestDataManager test_data_manager_;
 };
 
 #define EXPECT_SELECTED_CANDIDATE_INDICES_EQ(converter, indices) \

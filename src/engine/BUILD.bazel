@@ -486,7 +486,6 @@ mozc_cc_test(
         "//converter:inner_segment",
         "//converter:segments",
         "//converter:segments_matchers",
-        "//data_manager/testing:test_data_manager",
         "//protocol:candidate_window_cc_proto",
         "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",

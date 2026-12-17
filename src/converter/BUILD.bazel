@@ -1000,7 +1000,6 @@ mozc_cc_library(
     testonly = True,
     hdrs = ["converter_mock.h"],
     visibility = [
-        "//engine:__pkg__",
         "//prediction:__pkg__",
         "//rewriter:__pkg__",
         "//session:__pkg__",
