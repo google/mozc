@@ -105,6 +105,22 @@ static_assert(!port::IsChromeos());
 static_assert(port::IsApplicationBuild());
 #endif  // __wasm__
 
+#if defined(__unix__) && !defined(__linux__) && !defined(__wasm__)
+static_assert(!port::IsWindows());
+static_assert(!port::IsLinux());
+static_assert(!port::IsLinuxBase());
+static_assert(!port::IsAndroid());
+static_assert(!port::IsAppleBase());
+static_assert(!port::IsMacos());
+static_assert(!port::IsIos());
+static_assert(!port::IsWasm());
+static_assert(!port::IsChromeos());
+static_assert(port::IsUnix());
+static_assert(port::IsApplicationBuild());
+#else   // __unix__ && !__linux__ && !__wasm__
+static_assert(!port::IsUnix());
+#endif  // !__unix__ || __linux__ || __wasm__
+
 #ifdef CHANNEL_DEV
 static_assert(port::IsChannelDev());
 #else   // CHANNEL_DEV

@@ -98,7 +98,7 @@ bool Process::OpenBrowser(absl::string_view url) {
       L"open", win32::Utf8ToWide(url).c_str(), nullptr);
 #endif  // _WIN32
 
-#ifdef __linux__
+#if !defined(_WIN32) && !defined(__APPLE__)
 
 #ifndef MOZC_BROWSER_COMMAND
   // xdg-open which uses kfmclient or gnome-open internally works both on KDE
@@ -107,7 +107,7 @@ bool Process::OpenBrowser(absl::string_view url) {
 #endif  // MOZC_BROWSER_COMMAND
 
   return SpawnProcess(MOZC_BROWSER_COMMAND, url);
-#endif  // __linux__
+#endif  // !_WIN32 && !__APPLE__
 
 #ifdef __APPLE__
   return MacProcess::OpenBrowserForMac(url);
@@ -187,7 +187,7 @@ bool Process::SpawnProcess(absl::string_view path, absl::string_view arg,
   }
 #endif  // __APPLE__
 
-#ifdef __linux__
+#ifndef __APPLE__
   // Do not call posix_spawn() for obviously bad path.
   if (!S_ISREG(statbuf.st_mode)) {
     LOG(ERROR) << "Not a regular file: " << path;
@@ -210,7 +210,7 @@ bool Process::SpawnProcess(absl::string_view path, absl::string_view arg,
   // (www.gnu.org/software/libc/manual/html_node/Heap-Consistency-Checking.html)
   constexpr int kOverwrite = 0;  // Do not overwrite.
   ::setenv("MALLOC_CHECK_", "2", kOverwrite);
-#endif  // __linux__
+#endif  // !__APPLE__
   pid_t tmp_pid = 0;
 
   // Spawn new process.
@@ -377,7 +377,7 @@ bool Process::LaunchErrorMessageDialog(absl::string_view error_type) {
   }
 #endif  // __APPLE__
 
-  if constexpr (port::IsWindows() || port::IsLinux()) {
+  if constexpr (port::IsWindows() || port::IsLinux() || port::IsUnix()) {
     const std::string arg =
         absl::StrCat("--mode=error_message_dialog --error_type=", error_type);
     size_t pid = 0;

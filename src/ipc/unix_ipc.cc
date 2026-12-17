@@ -35,6 +35,10 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#ifdef __FreeBSD__
+#include <sys/ucred.h>
+#endif  // __FreeBSD__
+
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
@@ -118,20 +122,54 @@ bool IsWriteTimeout(int socket, absl::Duration timeout) {
 bool IsPeerValid(int socket, pid_t *pid) {
   *pid = 0;
 
-  struct ucred peer_cred;
-  int peer_cred_len = sizeof(peer_cred);
-  if (getsockopt(socket, SOL_SOCKET, SO_PEERCRED, &peer_cred,
-                 reinterpret_cast<socklen_t *>(&peer_cred_len)) < 0) {
+#if defined(__NetBSD__)
+  // NetBSD has no SO_PEERCRED. LOCAL_PEEREID returns the same information.
+  struct unpcbid peer_cred;
+  socklen_t peer_cred_len = sizeof(peer_cred);
+  if (getsockopt(socket, SOL_LOCAL, LOCAL_PEEREID, &peer_cred,
+                 &peer_cred_len) < 0 ||
+      peer_cred_len != sizeof(peer_cred)) {
     LOG(ERROR) << "cannot get peer credential. Not a Unix socket?";
     return false;
   }
+  const uid_t peer_uid = peer_cred.unp_euid;
+  const pid_t peer_pid = peer_cred.unp_pid;
+#elif defined(__FreeBSD__)
+  // FreeBSD has no SO_PEERCRED. LOCAL_PEERCRED fills in struct xucred.
+  struct xucred peer_cred;
+  socklen_t peer_cred_len = sizeof(peer_cred);
+  if (getsockopt(socket, SOL_LOCAL, LOCAL_PEERCRED, &peer_cred,
+                 &peer_cred_len) < 0 ||
+      peer_cred_len != sizeof(peer_cred) ||
+      peer_cred.cr_version != XUCRED_VERSION) {
+    LOG(ERROR) << "cannot get peer credential. Not a Unix socket?";
+    return false;
+  }
+  const uid_t peer_uid = peer_cred.cr_uid;
+  const pid_t peer_pid = peer_cred.cr_pid;
+#else  // __FreeBSD__
+#if defined(__OpenBSD__)
+  struct sockpeercred peer_cred;
+#else   // __OpenBSD__
+  struct ucred peer_cred;
+#endif  // !__OpenBSD__
+  socklen_t peer_cred_len = sizeof(peer_cred);
+  if (getsockopt(socket, SOL_SOCKET, SO_PEERCRED, &peer_cred,
+                 &peer_cred_len) < 0 ||
+      peer_cred_len != sizeof(peer_cred)) {
+    LOG(ERROR) << "cannot get peer credential. Not a Unix socket?";
+    return false;
+  }
+  const uid_t peer_uid = peer_cred.uid;
+  const pid_t peer_pid = peer_cred.pid;
+#endif  // !__NetBSD__ && !__FreeBSD__
 
-  if (peer_cred.uid != ::geteuid()) {
-    LOG(WARNING) << "uid mismatch." << peer_cred.uid << "!=" << ::geteuid();
+  if (peer_uid != ::geteuid()) {
+    LOG(WARNING) << "uid mismatch." << peer_uid << "!=" << ::geteuid();
     return false;
   }
 
-  *pid = peer_cred.pid;
+  *pid = peer_pid;
 
   return true;
 }
@@ -262,7 +300,10 @@ void IPCClient::Init(absl::string_view name,
     address.sun_family = AF_UNIX;
     absl::SNPrintF(address.sun_path, sizeof(address.sun_path), "%s",
                    server_address);
-    const size_t sun_len = sizeof(address.sun_family) + server_address_length;
+    // sun_path does not start right after sun_family on the BSDs, where
+    // sockaddr_un begins with a one-byte sun_len and sun_family is one byte.
+    const size_t sun_len =
+        offsetof(struct sockaddr_un, sun_path) + server_address_length;
     pid_t pid = 0;
     if (::connect(socket_, reinterpret_cast<const sockaddr *>(&address),
                   sun_len) != 0 ||
@@ -378,15 +419,17 @@ IPCServer::IPCServer(absl::string_view name, int32_t num_connections,
   int on = 1;
   ::setsockopt(socket_, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<char *>(&on),
                sizeof(on));
-  const size_t sun_len = sizeof(addr.sun_family) + server_address_.size();
-  if (is_file_socket) {
-    // Linux does not use files for IPC.
-    ::chmod(server_address_.c_str(), 0600);
-  }
+  const size_t sun_len =
+      offsetof(struct sockaddr_un, sun_path) + server_address_.size();
   if (::bind(socket_, reinterpret_cast<sockaddr *>(&addr), sun_len) != 0) {
     // The UNIX domain socket file (server_address_) already exists?
     LOG(FATAL) << "bind() failed: " << strerror(errno);
     return;
+  }
+  if (is_file_socket) {
+    // bind() creates the socket file, so it can only be chmod()ed after
+    // bind(). Do it before listen(): until then connect() is refused.
+    ::chmod(server_address_.c_str(), 0600);
   }
 
   if (::listen(socket_, num_connections) < 0) {

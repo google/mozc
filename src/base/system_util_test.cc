@@ -56,7 +56,7 @@ TEST_F(SystemUtilTest, GetUserProfileDirectory) {
 #elif defined(__APPLE__)
   // TODO(komatsu): write a test.
 
-#elif defined(__linux__)
+#elif defined(__linux__) || defined(__unix__)
   EnvironMock environ_mock;
   FileUtilMock file_util_mock;
   SystemUtil::SetUserProfileDirectory("");
