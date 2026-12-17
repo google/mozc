@@ -421,14 +421,15 @@ IPCServer::IPCServer(absl::string_view name, int32_t num_connections,
                sizeof(on));
   const size_t sun_len =
       offsetof(struct sockaddr_un, sun_path) + server_address_.size();
-  if (is_file_socket) {
-    // Linux does not use files for IPC.
-    ::chmod(server_address_.c_str(), 0600);
-  }
   if (::bind(socket_, reinterpret_cast<sockaddr *>(&addr), sun_len) != 0) {
     // The UNIX domain socket file (server_address_) already exists?
     LOG(FATAL) << "bind() failed: " << strerror(errno);
     return;
+  }
+  if (is_file_socket) {
+    // bind() creates the socket file, so it can only be chmod()ed after
+    // bind(). Do it before listen(): until then connect() is refused.
+    ::chmod(server_address_.c_str(), 0600);
   }
 
   if (::listen(socket_, num_connections) < 0) {
