@@ -522,6 +522,9 @@ bool ClientImpl::GetConfig(config::Config* config) {
 
   config->Clear();
   *config = output.config();
+  // The config may have been changed by another process (e.g. the config
+  // dialog), so refresh the cached direct mode keys as SetConfig() does.
+  direct_mode_keys_ = KeyInfoUtil::ExtractSortedDirectModeKeys(*config);
   return true;
 }
 
