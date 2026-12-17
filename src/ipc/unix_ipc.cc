@@ -273,6 +273,8 @@ void IPCClient::Init(absl::string_view name,
         ::unlink(server_address.c_str());
       }
       LOG(WARNING) << "connect failed: " << strerror(errno);
+      ::close(socket_);
+      socket_ = kInvalidSocket;
       connected_ = false;
       manager->Clear();
       continue;
