@@ -68,8 +68,9 @@ common:compiler_msvc_like --announce_rc=false
 
 # Make the following workaround for llvm/llvm-project#47432 work.
 # https://github.com/protocolbuffers/protobuf/commit/0e84323cd6fba27c7834b5596f3ef14b7e69e7b8
-build:compiler_msvc_like --per_file_copt="external/protobuf[+]/upb/wire/encode.c@/D__SEH__=1"
-build:compiler_msvc_like --host_per_file_copt="external/protobuf[+]/upb/wire/encode.c@/D__SEH__=1"
+# Can be removed once upgraded to protobuf 38.0+ (which also checks _WIN32).
+build:compiler_msvc_like --per_file_copt="external/protobuf[+]/upb/wire/internal/encoder.c@/D__SEH__=1"
+build:compiler_msvc_like --host_per_file_copt="external/protobuf[+]/upb/wire/internal/encoder.c@/D__SEH__=1"
 
 ## Linux specific options
 build:linux_env --build_tag_filters=-nolinux --copt "-fPIC"
