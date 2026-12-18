@@ -416,7 +416,7 @@ class SessionTest : public testing::TestWithTempUserProfile {
     mobile_request_ = std::make_unique<Request>();
     request_test_util::FillMobileRequest(mobile_request_.get());
 
-    ASSERT_OK_AND_ASSIGN(mock_data_engine_, TestDataEngineFactory::Create());
+    ASSERT_OK_AND_ASSIGN(engine_, TestDataEngineFactory::Create());
 
     t13n_rewriter_ = std::make_unique<TransliterationRewriter>(
         dictionary::PosMatcher(test_data_manager_.GetPosMatcherData()));
@@ -732,7 +732,7 @@ class SessionTest : public testing::TestWithTempUserProfile {
   //    such as user profile dir or global config are set up for unit test.
   //    If you directly define a variable here without std::unique_ptr, its
   //    constructor will be called *BEFORE* SetUp() is called.
-  std::unique_ptr<Engine> mock_data_engine_;
+  std::unique_ptr<Engine> engine_;
   std::unique_ptr<TransliterationRewriter> t13n_rewriter_;
   std::unique_ptr<Request> mobile_request_;
   const testing::TestDataManager test_data_manager_;
@@ -8834,7 +8834,7 @@ TEST_F(SessionTest, UndoKeyAction) {
 TEST_F(SessionTest, DedupAfterUndo) {
   commands::Command command;
   {
-    Session session(*mock_data_engine_);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session, *mobile_request_);
 
     // Undo requires capability DELETE_PRECEDING_TEXT.
@@ -9814,7 +9814,7 @@ TEST_F(SessionTest, ModeChangeOfConvertAtPunctuations) {
 }
 
 TEST_F(SessionTest, SuppressSuggestion) {
-  Session session(*mock_data_engine_);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
