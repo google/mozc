@@ -753,11 +753,7 @@ TEST_F(SessionTest, TestOfTestForSetup) {
 
   // Make sure that the default roman table is initialized.
   {
-    MockEngine engine;
-    std::shared_ptr<MockConverter> converter =
-        CreateEngineConverterMock(&engine);
-
-    Session session(engine);
+    Session session(*engine_);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
     InitSessionToPrecomposition(&session);
@@ -769,10 +765,7 @@ TEST_F(SessionTest, TestOfTestForSetup) {
 }
 
 TEST_F(SessionTest, TestSendKey) {
-  MockEngine engine;
-  auto converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
@@ -807,10 +800,7 @@ TEST_F(SessionTest, TestSendKey) {
 }
 
 TEST_F(SessionTest, UpdateComposition) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
@@ -893,11 +883,8 @@ TEST_F(SessionTest, SendCommand) {
 }
 
 TEST_F(SessionTest, SwitchCompositionMode) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
 
@@ -919,7 +906,7 @@ TEST_F(SessionTest, SwitchCompositionMode) {
   {
     // Confirm that we can change the mode from DIRECT
     // to other modes directly (without IMEOn command).
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToDirect(&session);
 
     commands::Command command;
@@ -1043,10 +1030,7 @@ TEST_F(SessionTest, RevertComposition) {
 }
 
 TEST_F(SessionTest, CompositionMode) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   EXPECT_TRUE(session.CompositionModeHalfASCII(&command));
@@ -1653,10 +1637,7 @@ TEST_F(SessionTest, Transliterations) {
 }
 
 TEST_F(SessionTest, TransliterationOfNegativeNumber) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   InsertCharacterChars("-255", &session, &command);
@@ -1986,10 +1967,7 @@ TEST_F(SessionTest, SwitchKanaType) {
 
 // Rotate input mode among Hiragana, Katakana, and Half Katakana
 TEST_F(SessionTest, CompositionModeSwitchKanaType) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
@@ -2071,10 +2049,7 @@ TEST_F(SessionTest, CompositionModeSwitchKanaType) {
 }
 
 TEST_F(SessionTest, TranslateHalfWidth) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   InsertCharacterChars("abc", &session, &command);
@@ -3159,10 +3134,7 @@ TEST_F(SessionTest, CommitRawTextKanaInput) {
   auto table = std::make_shared<composer::Table>();
   table->AddRule("す゛", "ず", "");
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   session.get_internal_composer_only_for_unittest()->SetTable(table);
   InitSessionToPrecomposition(&session);
 
@@ -3429,11 +3401,8 @@ TEST_F(SessionTest, ClearUndoContextAfterDirectInputAfterConversion) {
 }
 
 TEST_F(SessionTest, TemporaryCompositionModeAfterUndo) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   // This is a unittest against http://b/3423599.
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   // Undo requires capability DELETE_PRECEDING_TEXT.
@@ -3499,11 +3468,8 @@ TEST_F(SessionTest, TemporaryCompositionModeAfterUndo) {
 }
 
 TEST_F(SessionTest, DCHECKFailureAfterUndo) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   // This is a unittest against http://b/3437358.
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Capability capability;
@@ -3598,10 +3564,7 @@ TEST_F(SessionTest, ComposeVoicedSoundMarkAfterUndoIssue5369632) {
   config::Config config;
   config.set_preedit_method(config::Config::KANA);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   session.SetConfig(config);
   InitSessionToPrecomposition(&session);
 
@@ -3633,14 +3596,11 @@ TEST_F(SessionTest, SpaceOnAlphanumeric) {
   commands::Request request;
   commands::Command command;
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   {
     request.set_space_on_alphanumeric(commands::Request::COMMIT);
 
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session, request);
 
     SendKey("A", &session, &command);
@@ -3648,14 +3608,13 @@ TEST_F(SessionTest, SpaceOnAlphanumeric) {
 
     SendKey("Space", &session, &command);
     EXPECT_RESULT("A ", command);
-    Mock::VerifyAndClearExpectations(converter.get());
   }
 
   {
     request.set_space_on_alphanumeric(
         commands::Request::SPACE_OR_CONVERT_COMMITTING_COMPOSITION);
 
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session, request);
 
     SendKey("A", &session, &command);
@@ -3668,14 +3627,13 @@ TEST_F(SessionTest, SpaceOnAlphanumeric) {
     SendKey("a", &session, &command);
     EXPECT_RESULT("A ", command);
     EXPECT_EQ(GetComposition(command), "あ");
-    Mock::VerifyAndClearExpectations(converter.get());
   }
 
   {
     request.set_space_on_alphanumeric(
         commands::Request::SPACE_OR_CONVERT_KEEPING_COMPOSITION);
 
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session, request);
 
     SendKey("A", &session, &command);
@@ -3688,7 +3646,6 @@ TEST_F(SessionTest, SpaceOnAlphanumeric) {
     SendKey("a", &session, &command);
     EXPECT_FALSE(command.output().has_result());
     EXPECT_EQ(GetComposition(command), "A a");
-    Mock::VerifyAndClearExpectations(converter.get());
   }
 }
 
@@ -4024,10 +3981,7 @@ TEST_F(SessionTest, ShortcutFromVK) {
 }
 
 TEST_F(SessionTest, NumpadKey) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
@@ -4134,10 +4088,7 @@ TEST_F(SessionTest, KanaSymbols) {
   config.set_punctuation_method(config::Config::COMMA_PERIOD);
   config.set_symbol_method(config::Config::CORNER_BRACKET_SLASH);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   session.SetConfig(config);
   InitSessionToPrecomposition(&session);
 
@@ -4166,11 +4117,8 @@ TEST_F(SessionTest, KanaSymbols) {
 }
 
 TEST_F(SessionTest, InsertCharacterWithShiftKey) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   {  // Basic behavior
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
     EXPECT_TRUE(SendKey("a", &session, &command));
@@ -4186,7 +4134,7 @@ TEST_F(SessionTest, InsertCharacterWithShiftKey) {
   }
 
   {  // Revert back to the previous input mode.
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
     session.CompositionModeFullKatakana(&command);
@@ -4326,11 +4274,8 @@ TEST_F(SessionTest, ExitTemporaryAlphanumModeAfterCommittingSugesstion3) {
 }
 
 TEST_F(SessionTest, StatusOutput) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   {  // Basic behavior
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
     EXPECT_TRUE(SendKey("a", &session, &command));  // "あ"
@@ -4387,7 +4332,7 @@ TEST_F(SessionTest, StatusOutput) {
   }
 
   {  // Katakana mode + Shift key
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
     session.CompositionModeFullKatakana(&command);
@@ -4805,10 +4750,7 @@ TEST_F(SessionTest, ToggleAlphanumericMode) {
 }
 
 TEST_F(SessionTest, InsertSpace) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
@@ -4845,10 +4787,7 @@ TEST_F(SessionTest, InsertSpace) {
 }
 
 TEST_F(SessionTest, InsertSpaceToggled) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
@@ -4972,9 +4911,6 @@ TEST_F(SessionTest, InsertSpaceFullWidth) {
 }
 
 TEST_F(SessionTest, InsertSpaceWithCompositionMode) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   // First, test against http://b/6027559
   config::Config config;
   {
@@ -4986,7 +4922,7 @@ TEST_F(SessionTest, InsertSpaceWithCompositionMode) {
     config.set_custom_keymap_table(kCustomKeymapTable);
   }
   {
-    Session session(engine);
+    Session session(*engine_);
     auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
@@ -5003,7 +4939,7 @@ TEST_F(SessionTest, InsertSpaceWithCompositionMode) {
     EXPECT_EQ(session.context().state(), ImeContext::PRECOMPOSITION);
   }
   {
-    Session session(engine);
+    Session session(*engine_);
     auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
@@ -5036,7 +4972,7 @@ TEST_F(SessionTest, InsertSpaceWithCompositionMode) {
     config.set_custom_keymap_table(kCustomKeymapTable);
   }
   {
-    Session session(engine);
+    Session session(*engine_);
     auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
@@ -5054,7 +4990,7 @@ TEST_F(SessionTest, InsertSpaceWithCompositionMode) {
     EXPECT_EQ(command.output().mode(), commands::HALF_KATAKANA);
   }
   {
-    Session session(engine);
+    Session session(*engine_);
     auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
@@ -5090,7 +5026,7 @@ TEST_F(SessionTest, InsertSpaceWithCompositionMode) {
     config.set_space_character_form(config::Config::FUNDAMENTAL_FULL_WIDTH);
   }
   {
-    Session session(engine);
+    Session session(*engine_);
     auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
@@ -5109,7 +5045,7 @@ TEST_F(SessionTest, InsertSpaceWithCompositionMode) {
     EXPECT_EQ(command.output().mode(), commands::HALF_ASCII);
   }
   {
-    Session session(engine);
+    Session session(*engine_);
     auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
@@ -5146,7 +5082,7 @@ TEST_F(SessionTest, InsertSpaceWithCompositionMode) {
     config.set_space_character_form(config::Config::FUNDAMENTAL_HALF_WIDTH);
   }
   {
-    Session session(engine);
+    Session session(*engine_);
     auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
@@ -5161,7 +5097,7 @@ TEST_F(SessionTest, InsertSpaceWithCompositionMode) {
     EXPECT_FALSE(command.output().consumed());
   }
   {
-    Session session(engine);
+    Session session(*engine_);
     auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
@@ -5388,10 +5324,7 @@ TEST_F(SessionTest, InsertSpaceInDirectMode) {
   config.set_session_keymap(config::Config::CUSTOM);
   config.set_custom_keymap_table(kCustomKeymapTable);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
   session.SetConfig(config);
   session.SetKeyMapManager(key_map_manager);
@@ -5453,10 +5386,7 @@ TEST_F(SessionTest, InsertSpaceInCompositionMode) {
   config.set_custom_keymap_table(kCustomKeymapTable);
   config.set_space_character_form(config::Config::FUNDAMENTAL_FULL_WIDTH);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
   session.SetConfig(config);
   session.SetKeyMapManager(key_map_manager);
@@ -5575,10 +5505,7 @@ TEST_F(SessionTest, InsertSpaceInConversionMode) {
 }
 
 TEST_F(SessionTest, InsertSpaceFullWidthOnHalfKanaInput) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
@@ -5596,9 +5523,6 @@ TEST_F(SessionTest, InsertSpaceFullWidthOnHalfKanaInput) {
 }
 
 TEST_F(SessionTest, IsFullWidthInsertSpace) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   config::Config config;
   commands::Command command;
   const commands::Input empty_input;
@@ -5609,7 +5533,7 @@ TEST_F(SessionTest, IsFullWidthInsertSpace) {
   {
     // Default config -- follow to the current mode.
     config.set_space_character_form(config::Config::FUNDAMENTAL_INPUT_MODE);
-    Session session(engine);
+    Session session(*engine_);
     SessionTestPeer session_peer(session);
     session.SetConfig(config);
     InitSessionToPrecomposition(&session);
@@ -5642,7 +5566,7 @@ TEST_F(SessionTest, IsFullWidthInsertSpace) {
   {
     // Set config to 'half' -- all mode has to emit half-width space.
     config.set_space_character_form(config::Config::FUNDAMENTAL_HALF_WIDTH);
-    Session session(engine);
+    Session session(*engine_);
     SessionTestPeer session_peer(session);
     session.SetConfig(config);
     InitSessionToPrecomposition(&session);
@@ -5677,7 +5601,7 @@ TEST_F(SessionTest, IsFullWidthInsertSpace) {
     // Set config to 'FULL' -- all mode except for DIRECT emits
     // full-width space.
     config.set_space_character_form(config::Config::FUNDAMENTAL_FULL_WIDTH);
-    Session session(engine);
+    Session session(*engine_);
     SessionTestPeer session_peer(session);
     session.SetConfig(config);
     InitSessionToPrecomposition(&session);
@@ -5714,7 +5638,7 @@ TEST_F(SessionTest, IsFullWidthInsertSpace) {
   {
     // Default config -- follow to the current mode.
     config.set_space_character_form(config::Config::FUNDAMENTAL_INPUT_MODE);
-    Session session(engine);
+    Session session(*engine_);
     SessionTestPeer session_peer(session);
     session.SetConfig(config);
     InitSessionToPrecomposition(&session);
@@ -6024,10 +5948,7 @@ TEST_F(SessionTest, Issue2066906) {
 TEST_F(SessionTest, Issue2187132) {
   // This is a unittest against http://b/2187132
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
@@ -6056,10 +5977,7 @@ TEST_F(SessionTest, Issue2190364) {
   config::Config config;
   config.set_preedit_method(config::Config::KANA);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   session.SetConfig(config);
   InitSessionToPrecomposition(&session);
 
@@ -6080,10 +5998,7 @@ TEST_F(SessionTest, Issue2190364) {
 TEST_F(SessionTest, Issue1556649) {
   // This is a unittest against http://b/1556649
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   InsertCharacterChars("kudoudesu", &session, &command);
@@ -6105,12 +6020,9 @@ TEST_F(SessionTest, Issue1556649) {
 TEST_F(SessionTest, Issue1518994) {
   // This is a unittest against http://b/1518994.
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   // - Can't input space in ascii mode.
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
     EXPECT_TRUE(SendKey("a", &session, &command));
@@ -6124,7 +6036,7 @@ TEST_F(SessionTest, Issue1518994) {
   }
 
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
     EXPECT_TRUE(SendKey("a", &session, &command));
@@ -6140,10 +6052,7 @@ TEST_F(SessionTest, Issue1571043) {
   // This is a unittest against http://b/1571043.
   // - Underline of composition is separated.
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   InsertCharacterChars("aiu", &session, &command);
@@ -6162,10 +6071,7 @@ TEST_F(SessionTest, Issue2217250) {
   // Temporary direct input mode through a special sequence such as
   // www. continues even after committing them
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   InsertCharacterChars("www.", &session, &command);
@@ -6182,10 +6088,7 @@ TEST_F(SessionTest, Issue2223823) {
   // Input mode does not recover like MS-IME by single shift key down
   // and up.
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   SendKey("G", &session, &command);
@@ -6201,10 +6104,7 @@ TEST_F(SessionTest, Issue2223762) {
   // This is a unittest against http://b/2223762.
   // - The first space in half-width alphanumeric mode is full-width.
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
@@ -6282,10 +6182,7 @@ TEST_F(SessionTest, Issue2269058) {
   // - Temporary input mode should not be overridden by a permanent
   //   input mode change.
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
@@ -6303,11 +6200,8 @@ TEST_F(SessionTest, Issue2269058) {
 TEST_F(SessionTest, Issue2272745) {
   // This is a unittest against http://b/2272745.
   // A temporary input mode remains when a composition is canceled.
-
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
 
@@ -6319,7 +6213,7 @@ TEST_F(SessionTest, Issue2272745) {
   }
 
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
 
@@ -6337,10 +6231,7 @@ TEST_F(SessionTest, Issue2282319) {
   config::Config config;
   config.set_session_keymap(config::Config::MSIME);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
   InitSessionToPrecomposition(&session);
   session.SetConfig(config);
@@ -6372,10 +6263,7 @@ TEST_F(SessionTest, Issue2297060) {
   config::Config config;
   config.set_session_keymap(config::Config::MSIME);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
   InitSessionToPrecomposition(&session);
   session.SetConfig(config);
@@ -6437,11 +6325,8 @@ TEST_F(SessionTest, Issue2569789) {
   // After typing "google", the input mode does not come back to the
   // previous input mode.
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
 
@@ -6456,7 +6341,7 @@ TEST_F(SessionTest, Issue2569789) {
   }
 
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
 
@@ -6470,7 +6355,7 @@ TEST_F(SessionTest, Issue2569789) {
   }
 
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
 
@@ -6486,7 +6371,7 @@ TEST_F(SessionTest, Issue2569789) {
   }
 
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
 
@@ -6504,10 +6389,7 @@ TEST_F(SessionTest, Issue2555503) {
   // This is a unittest against http://b/2555503.
   // Mode respects the previous character too much.
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   SendKey("a", &session, &command);
@@ -6527,10 +6409,7 @@ TEST_F(SessionTest, Issue2791640) {
   // This is a unittest against http://b/2791640.
   // Existing preedit should be committed when IME is turned off.
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
@@ -6549,12 +6428,9 @@ TEST_F(SessionTest, Issue2791640) {
 TEST_F(SessionTest, CommitExistingPreeditWhenIMEIsTurnedOff) {
   // Existing preedit should be committed when IME is turned off.
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   // Check "hankaku/zenkaku"
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
 
     commands::Command command;
@@ -6572,7 +6448,7 @@ TEST_F(SessionTest, CommitExistingPreeditWhenIMEIsTurnedOff) {
 
   // Check "kanji"
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
 
     commands::Command command;
@@ -6603,10 +6479,7 @@ TEST_F(SessionTest, SendKeyDirectInputStateTest) {
   config.set_session_keymap(config::Config::CUSTOM);
   config.set_custom_keymap_table(kCustomKeymapTable);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
   session.SetConfig(config);
   session.SetKeyMapManager(key_map_manager);
@@ -6624,10 +6497,7 @@ TEST_F(SessionTest, HandlingDirectInputTableAttribute) {
   table->AddRuleWithAttributes("tt", "っ", "t", composer::DIRECT_INPUT);
   table->AddRuleWithAttributes("ta", "た", "", composer::NO_TABLE_ATTRIBUTE);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   session.get_internal_composer_only_for_unittest()->SetTable(table);
 
@@ -6649,10 +6519,8 @@ TEST_F(SessionTest, HandlingDirectInputTableAttribute) {
 }
 
 TEST_F(SessionTest, IMEOnWithModeTest) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToDirect(&session);
 
     commands::Command command;
@@ -6666,7 +6534,7 @@ TEST_F(SessionTest, IMEOnWithModeTest) {
     EXPECT_SINGLE_SEGMENT("あ", command);
   }
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToDirect(&session);
 
     commands::Command command;
@@ -6678,7 +6546,7 @@ TEST_F(SessionTest, IMEOnWithModeTest) {
     EXPECT_SINGLE_SEGMENT("ア", command);
   }
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToDirect(&session);
 
     commands::Command command;
@@ -6691,7 +6559,7 @@ TEST_F(SessionTest, IMEOnWithModeTest) {
     EXPECT_SINGLE_SEGMENT("ｱ", command);
   }
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToDirect(&session);
 
     commands::Command command;
@@ -6703,7 +6571,7 @@ TEST_F(SessionTest, IMEOnWithModeTest) {
     EXPECT_SINGLE_SEGMENT("ａ", command);
   }
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToDirect(&session);
 
     commands::Command command;
@@ -6717,10 +6585,7 @@ TEST_F(SessionTest, IMEOnWithModeTest) {
 }
 
 TEST_F(SessionTest, CompositionModeConsumed) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   EXPECT_TRUE(session.CompositionModeHiragana(&command));
@@ -6754,10 +6619,7 @@ TEST_F(SessionTest, InputModeConsumedForTestSendKey) {
   config::Config config;
   config.set_session_keymap(config::Config::MSIME);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
   session.SetConfig(config);
   session.SetKeyMapManager(key_map_manager);
@@ -6771,10 +6633,7 @@ TEST_F(SessionTest, InputModeConsumedForTestSendKey) {
 }
 
 TEST_F(SessionTest, CompositionModeOutputHasComposition) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   SendKey("a", &session, &command);
@@ -7304,10 +7163,7 @@ TEST_F(SessionTest, InputSpaceWithKatakanaMode) {
   // This is a unittest against http://b/3203944.
   // Input mode should not be changed when a space key is typed.
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
@@ -7360,10 +7216,7 @@ TEST_F(SessionTest, KeitaiInputToggle) {
   config::Config config;
   config.set_session_keymap(config::Config::MSIME);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
   session.SetConfig(config);
   session.SetKeyMapManager(key_map_manager);
@@ -7498,11 +7351,8 @@ TEST_F(SessionTest, KeitaiInputFlick) {
   config.set_session_keymap(config::Config::MSIME);
   mobile_request_->set_special_romanji_table(Request::TWELVE_KEYS_TO_HIRAGANA);
   commands::Command command;
-
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
   {
-    Session session(engine);
+    Session session(*engine_);
     auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
@@ -7513,11 +7363,10 @@ TEST_F(SessionTest, KeitaiInputFlick) {
     InsertCharacterCodeAndString('3', "ょ", &session, &command);
     InsertCharacterCodeAndString('1', "う", &session, &command);
     EXPECT_EQ(command.output().preedit().segment(0).value(), "はじょう");
-    Mock::VerifyAndClearExpectations(converter.get());
   }
 
   {
-    Session session(engine);
+    Session session(*engine_);
     auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
@@ -7530,11 +7379,10 @@ TEST_F(SessionTest, KeitaiInputFlick) {
     InsertCharacterCodeAndString('3', "ょ", &session, &command);
     InsertCharacterCodeAndString('1', "う", &session, &command);
     EXPECT_EQ(command.output().preedit().segment(0).value(), "はじょう");
-    Mock::VerifyAndClearExpectations(converter.get());
   }
 
   {
-    Session session(engine);
+    Session session(*engine_);
     auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
@@ -7596,7 +7444,6 @@ TEST_F(SessionTest, KeitaiInputFlick) {
     SendKey("6", &session, &command);
     EXPECT_EQ(command.output().preedit().segment(0).value(),
               "あるぱかしんのふくしゅう");
-    Mock::VerifyAndClearExpectations(converter.get());
   }
 }
 
@@ -7605,21 +7452,17 @@ TEST_F(SessionTest, ToggleFlick) {
   config.set_session_keymap(config::Config::MSIME);
   mobile_request_->set_special_romanji_table(Request::TOGGLE_FLICK_TO_HIRAGANA);
   commands::Command command;
-
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
   {
-    Session session(engine);
+    Session session(*engine_);
     auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
     InitSessionToPrecomposition(&session, *mobile_request_);
     InsertCharacterChars("6d*888888;", &session, &command);
     EXPECT_EQ(command.output().preedit().segment(0).value(), "はじょう");
-    Mock::VerifyAndClearExpectations(converter.get());
   }
   {
-    Session session(engine);
+    Session session(*engine_);
     auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
     session.SetConfig(config);
     session.SetKeyMapManager(key_map_manager);
@@ -7690,7 +7533,6 @@ TEST_F(SessionTest, ToggleFlick) {
     EXPECT_EQ(command.output().preedit().segment(0).value(),
               "あるぱかしんのふくしゅう");
     EXPECT_FALSE(command.output().preedit().is_toggleable());
-    Mock::VerifyAndClearExpectations(converter.get());
   }
 }
 
@@ -7923,10 +7765,7 @@ TEST_F(SessionTest, CommitCandidateT13N) {
 }
 
 TEST_F(SessionTest, RequestConvertReverse) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
@@ -7940,10 +7779,7 @@ TEST_F(SessionTest, RequestConvertReverse) {
 }
 
 TEST_F(SessionTest, ConvertReverseFails) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   for (const absl::string_view invalid_input : {
            absl::string_view("改行\n禁止"),
@@ -8170,10 +8006,7 @@ TEST_F(SessionTest, DCHECKFailureAfterConvertReverse) {
 }
 
 TEST_F(SessionTest, LaunchTool) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
 
   {
     commands::Command command;
@@ -8484,10 +8317,7 @@ TEST_F(SessionTest, CommandsAfterZeroQuerySuggest) {
 }
 
 TEST_F(SessionTest, Issue4437420) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   commands::Request request;
@@ -8535,10 +8365,7 @@ TEST_F(SessionTest, Issue4437420) {
 
 // If undo context is empty, key event for UNDO should be echoed back. b/5553298
 TEST_F(SessionTest, Issue5553298) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   // Undo requires capability DELETE_PRECEDING_TEXT.
@@ -8895,10 +8722,7 @@ TEST_F(SessionTest, DedupAfterUndo) {
 }
 
 TEST_F(SessionTest, MoveCursor) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
@@ -8914,10 +8738,7 @@ TEST_F(SessionTest, MoveCursor) {
 }
 
 TEST_F(SessionTest, MoveCursorPrecomposition) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
@@ -8928,10 +8749,7 @@ TEST_F(SessionTest, MoveCursorPrecomposition) {
 }
 
 TEST_F(SessionTest, MoveCursorRightWithCommit) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   commands::Request request;
   request = *mobile_request_;
   request.set_special_romanji_table(
@@ -8959,10 +8777,7 @@ TEST_F(SessionTest, MoveCursorRightWithCommit) {
 }
 
 TEST_F(SessionTest, MoveCursorLeftWithCommit) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   commands::Request request;
   request = *mobile_request_;
   request.set_special_romanji_table(
@@ -9055,10 +8870,7 @@ TEST_F(SessionTest, MoveCursorLeftWithCommitWithZeroQuerySuggestion) {
 }
 
 TEST_F(SessionTest, CommitHead) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   auto table = std::make_shared<composer::Table>();
   table->AddRule("mo", "も", "");
   table->AddRule("zu", "ず", "");
@@ -9080,10 +8892,7 @@ TEST_F(SessionTest, CommitHead) {
 }
 
 TEST_F(SessionTest, PasswordWithToggleAlphabetInput) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
 
   commands::Request request;
   request = *mobile_request_;
@@ -9135,10 +8944,7 @@ TEST_F(SessionTest, PasswordWithToggleAlphabetInput) {
 }
 
 TEST_F(SessionTest, SwitchInputFieldType) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   // initial state is NORMAL
@@ -9156,10 +8962,7 @@ TEST_F(SessionTest, SwitchInputFieldType) {
 }
 
 TEST_F(SessionTest, CursorKeysInPasswordMode) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
 
   commands::Request request;
   request = *mobile_request_;
@@ -9206,10 +9009,7 @@ TEST_F(SessionTest, CursorKeysInPasswordMode) {
 }
 
 TEST_F(SessionTest, BackKeyCommitsPreeditInPasswordMode) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   commands::Request request;
@@ -9883,10 +9683,7 @@ TEST_F(SessionTest, DeleteHistory) {
 }
 
 TEST_F(SessionTest, SendKeyWithKeyStringDirect) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToDirect(&session);
 
   commands::Command command;
@@ -9900,10 +9697,7 @@ TEST_F(SessionTest, SendKeyWithKeyStringDirect) {
 }
 
 TEST_F(SessionTest, SendKeyWithKeyString) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
@@ -9934,10 +9728,7 @@ TEST_F(SessionTest, SendKeyWithKeyString) {
 }
 
 TEST_F(SessionTest, IndirectImeOnOff) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   {
@@ -9984,10 +9775,7 @@ TEST_F(SessionTest, IndirectImeOnOff) {
 }
 
 TEST_F(SessionTest, MakeSureIMEOn) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToDirect(&session);
 
   {
@@ -10039,10 +9827,7 @@ TEST_F(SessionTest, MakeSureIMEOn) {
 }
 
 TEST_F(SessionTest, MakeSureIMEOff) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   {
@@ -10094,10 +9879,7 @@ TEST_F(SessionTest, MakeSureIMEOff) {
 }
 
 TEST_F(SessionTest, MakeSureIMEOffWithCommitComposition) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   // Make sure SessionCommand::TURN_OFF_IME terminates the existing
   // composition.
 
@@ -10165,9 +9947,7 @@ TEST_F(SessionTest, SetConfig) {
   auto config =
       std::make_shared<config::Config>(config::ConfigHandler::DefaultConfig());
   config->set_session_keymap(config::Config::CUSTOM);
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-  Session session(engine);
+  Session session(*engine_);
   SessionTestPeer session_peer(session);
   session_peer.PushUndoContext();
   session.SetConfig(config);
