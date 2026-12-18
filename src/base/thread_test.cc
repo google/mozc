@@ -214,6 +214,49 @@ TEST(AtomicSharedPtrTest, BasicTest) {
   EXPECT_EQ(f1.load(), f2.load());
 }
 
+TEST(AtomicSharedPtrTest, StoreDestroysPreviousValueOutsideMutex) {
+  struct OnDestroy {
+    explicit OnDestroy(std::function<void()> fn) : fn(std::move(fn)) {}
+    ~OnDestroy() {
+      if (fn) fn();
+    }
+    std::function<void()> fn;
+  };
+
+  absl::Notification destroy_started;
+  absl::Notification allow_destroy;
+  AtomicSharedPtr<OnDestroy> ptr;
+  auto next = std::make_shared<OnDestroy>(nullptr);
+  std::shared_ptr<OnDestroy> observed_in_dtor;
+
+  {
+    auto prev = std::make_shared<OnDestroy>([&] {
+      observed_in_dtor = ptr.load();
+      destroy_started.Notify();
+      allow_destroy.WaitForNotification();
+    });
+    ptr.store(std::move(prev));
+  }
+
+  Thread writer([&] { ptr.store(next); });
+  destroy_started.WaitForNotification();
+  EXPECT_EQ(ptr.load(), next);
+  EXPECT_EQ(observed_in_dtor, next);
+  allow_destroy.Notify();
+  writer.Join();
+}
+
+TEST(AtomicSharedPtrTest, StoreReleasesPreviousValueBeforeReturning) {
+  auto prev = std::make_shared<int>(1);
+  auto next = std::make_shared<int>(2);
+  std::weak_ptr<int> weak_prev = prev;
+  AtomicSharedPtr<int> ptr(std::move(prev));
+
+  bool expired_before_full_expr_end = false;
+  (ptr.store(next), expired_before_full_expr_end = weak_prev.expired());
+  EXPECT_TRUE(expired_before_full_expr_end);
+}
+
 TEST(CopyableAtomicTest, BasicTest) {
   CopyableAtomic<int> f1(10);
   CopyableAtomic<int> f2(20);

@@ -310,8 +310,13 @@ class AtomicSharedPtr {
   }
 
   void store(std::shared_ptr<T> ptr) ABSL_LOCKS_EXCLUDED(mutex_) {
-    absl::MutexLock guard(mutex_);
-    ptr_ = std::move(ptr);
+    {
+      absl::MutexLock guard(mutex_);
+      ptr_.swap(ptr);
+    }
+    // Destroy the previous value outside `mutex_` before returning, even on
+    // ABIs where function parameters are destroyed by the caller.
+    ptr.reset();
   }
 
  private:
