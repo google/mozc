@@ -32,33 +32,27 @@
 #include <memory>
 #include <string>
 
+#include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "absl/time/time.h"
 #include "composer/composer.h"
 #include "composer/table.h"
 #include "config/config_handler.h"
-#include "converter/candidate.h"
-#include "converter/converter_interface.h"
-#include "converter/converter_mock.h"
-#include "converter/segments.h"
-#include "engine/engine_converter.h"
+#include "engine/engine.h"
+#include "engine/test_data_engine_factory.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "session/keymap.h"
-#include "testing/gmock.h"
 #include "testing/gunit.h"
+#include "testing/mozctest.h"
 #include "testing/testing_util.h"
 
 namespace mozc {
 namespace session {
 
-using ::mozc::engine::EngineConverter;
-using ::testing::_;
-using ::testing::DoAll;
-using ::testing::Return;
-using ::testing::SetArgPointee;
+class ImeContextTest : public testing::TestWithTempUserProfile {};
 
-TEST(ImeContextTest, DefaultValues) {
+TEST_F(ImeContextTest, DefaultValues) {
   ImeContext context;
   EXPECT_EQ(context.create_time(), absl::InfinitePast());
   EXPECT_EQ(context.last_command_time(), absl::InfinitePast());
@@ -69,13 +63,15 @@ TEST(ImeContextTest, DefaultValues) {
   EXPECT_PROTO_EQ(config::ConfigHandler::DefaultConfig(), context.GetConfig());
 }
 
-TEST(ImeContextTest, BasicTest) {
+TEST_F(ImeContextTest, BasicTest) {
   auto request = std::make_shared<const commands::Request>();
   auto config = std::make_shared<const config::Config>();
   auto keymap = std::make_shared<const keymap::KeyMapManager>();
 
-  auto converter = std::make_shared<MockConverter>();
-  ImeContext context(std::make_unique<EngineConverter>(converter));
+  absl::StatusOr<std::unique_ptr<Engine>> test_engine =
+      TestDataEngineFactory::Create();
+  ASSERT_TRUE(test_engine.ok()) << test_engine.status();
+  ImeContext context((*test_engine)->CreateEngineConverter());
 
   context.set_create_time(absl::FromUnixSeconds(100));
   EXPECT_EQ(context.create_time(), absl::FromUnixSeconds(100));
@@ -105,7 +101,7 @@ TEST(ImeContextTest, BasicTest) {
   EXPECT_EQ(context.output().id(), 1414);
 }
 
-TEST(ImeContextTest, CopyContext) {
+TEST_F(ImeContextTest, CopyContext) {
   auto table = std::make_shared<composer::Table>();
   table->AddRule("a", "あ", "");
   table->AddRule("n", "ん", "");
@@ -116,18 +112,12 @@ TEST(ImeContextTest, CopyContext) {
 
   config->set_session_keymap(config::Config::CHROMEOS);
 
-  auto converter = std::make_shared<MockConverter>();
-
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key("あん");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "庵";
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+  absl::StatusOr<std::unique_ptr<Engine>> test_engine =
+      TestDataEngineFactory::Create();
+  ASSERT_TRUE(test_engine.ok()) << test_engine.status();
 
   {
-    ImeContext source(std::make_unique<EngineConverter>(converter));
+    ImeContext source((*test_engine)->CreateEngineConverter());
     source.SetRequest(request);
     source.SetConfig(config);
     source.SetKeyMapManager(keymap);
@@ -154,7 +144,7 @@ TEST(ImeContextTest, CopyContext) {
     constexpr absl::Time kCreateTime = absl::FromUnixSeconds(100);
     constexpr absl::Time kLastCommandTime = absl::FromUnixSeconds(200);
 
-    ImeContext source(std::make_unique<EngineConverter>(converter));
+    ImeContext source((*test_engine)->CreateEngineConverter());
     source.SetRequest(request);
     source.SetConfig(config);
     source.SetKeyMapManager(keymap);
@@ -165,7 +155,7 @@ TEST(ImeContextTest, CopyContext) {
     source.set_state(ImeContext::CONVERSION);
     source.mutable_composer()->InsertCharacter("a");
     source.mutable_composer()->InsertCharacter("n");
-    source.mutable_converter()->Convert(source.composer());
+    ASSERT_TRUE(source.mutable_converter()->Convert(source.composer()));
     constexpr absl::string_view kQuick = "早い";
     source.mutable_composer()->set_source_text(kQuick);
 
@@ -174,8 +164,9 @@ TEST(ImeContextTest, CopyContext) {
 
     commands::Output output;
     source.converter().FillOutput(source.composer(), &output);
-    EXPECT_EQ(output.preedit().segment_size(), 1);
-    EXPECT_EQ(output.preedit().segment(0).value(), "庵");
+    ASSERT_EQ(output.preedit().segment_size(), 1);
+    const std::string converted_value = output.preedit().segment(0).value();
+    EXPECT_FALSE(converted_value.empty());
 
     ImeContext destination(source);
     EXPECT_EQ(destination.create_time(), kCreateTime);
@@ -186,8 +177,8 @@ TEST(ImeContextTest, CopyContext) {
 
     output.Clear();
     destination.converter().FillOutput(source.composer(), &output);
-    EXPECT_EQ(output.preedit().segment_size(), 1);
-    EXPECT_EQ(output.preedit().segment(0).value(), "庵");
+    ASSERT_EQ(output.preedit().segment_size(), 1);
+    EXPECT_EQ(output.preedit().segment(0).value(), converted_value);
 
     EXPECT_EQ(destination.composer().source_text(), kQuick);
   }
