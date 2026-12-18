@@ -129,6 +129,42 @@ constexpr char kAsciiNine = '9';
 
 }  // namespace
 
+NumberUtil::NumberCharType NumberUtil::GetNumberCharType(char32_t codepoint) {
+  if (kAsciiZero <= codepoint && codepoint <= kAsciiNine) {
+    return NumberCharType::kHalfwidthArabic;
+  }
+  if (0xFF10 <= codepoint && codepoint <= 0xFF19) {
+    return NumberCharType::kFullwidthArabic;
+  }
+  switch (codepoint) {
+    case 0x3007:  // "〇"
+    case 0x96F6:  // "零"
+    case 0x4E00:  // "一"
+    case 0x4E8C:  // "二"
+    case 0x4E09:  // "三"
+    case 0x56DB:  // "四"
+    case 0x4E94:  // "五"
+    case 0x516D:  // "六"
+    case 0x4E03:  // "七"
+    case 0x516B:  // "八"
+    case 0x4E5D:  // "九"
+    case 0x5341:  // "十"
+    case 0x767E:  // "百"
+    case 0x5343:  // "千"
+      return NumberCharType::kKanji;
+    case 0x4E07:  // "万"
+    case 0x5104:  // "億"
+    case 0x5146:  // "兆"
+      return NumberCharType::kKanjiBigUnit;
+    case 0x58F1:  // "壱"
+    case 0x5F10:  // "弐"
+    case 0x53C2:  // "参"
+      return NumberCharType::kOldKanji;
+    default:
+      return NumberCharType::kNone;
+  }
+}
+
 int NumberUtil::SimpleAtoi(absl::string_view str) {
   int integer;
   if (absl::SimpleAtoi(str, &integer)) {
@@ -139,19 +175,11 @@ int NumberUtil::SimpleAtoi(absl::string_view str) {
 
 namespace {
 
-// TODO(hidehiko): Refactoring with GetScriptType in Util class.
 inline bool IsArabicDecimalChar32(char32_t codepoint) {
-  // Halfwidth digit.
-  if (kAsciiZero <= codepoint && codepoint <= kAsciiNine) {
-    return true;
-  }
-
-  // Fullwidth digit.
-  if (0xFF10 <= codepoint && codepoint <= 0xFF19) {
-    return true;
-  }
-
-  return false;
+  const NumberUtil::NumberCharType type =
+      NumberUtil::GetNumberCharType(codepoint);
+  return type == NumberUtil::NumberCharType::kHalfwidthArabic ||
+         type == NumberUtil::NumberCharType::kFullwidthArabic;
 }
 
 }  // namespace

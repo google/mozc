@@ -73,6 +73,34 @@ TEST(CollocationUtilTest, GetNormalizedScript) {
   EXPECT_EQ(result, "%%%");
   CollocationUtil::GetNormalizedScript("％%％", false, &result);
   EXPECT_EQ(result, "%%%");
+
+  // "零" is intentionally not treated as a number in CollocationUtil.
+  CollocationUtil::GetNormalizedScript("零細", true, &result);
+  EXPECT_EQ(result, "零細");
+  CollocationUtil::GetNormalizedScript("零細", false, &result);
+  EXPECT_EQ(result, "零細");
+}
+
+TEST(CollocationUtilTest, IsNumber) {
+  EXPECT_TRUE(CollocationUtil::IsNumber(U'0'));
+  EXPECT_TRUE(CollocationUtil::IsNumber(U'9'));
+  EXPECT_TRUE(CollocationUtil::IsNumber(U'０'));
+  EXPECT_TRUE(CollocationUtil::IsNumber(U'９'));
+  EXPECT_TRUE(CollocationUtil::IsNumber(U'〇'));
+  EXPECT_TRUE(CollocationUtil::IsNumber(U'一'));
+  EXPECT_TRUE(CollocationUtil::IsNumber(U'九'));
+  EXPECT_TRUE(CollocationUtil::IsNumber(U'十'));
+  EXPECT_TRUE(CollocationUtil::IsNumber(U'百'));
+  EXPECT_TRUE(CollocationUtil::IsNumber(U'千'));
+  EXPECT_TRUE(CollocationUtil::IsNumber(U'万'));
+  EXPECT_TRUE(CollocationUtil::IsNumber(U'億'));
+  EXPECT_TRUE(CollocationUtil::IsNumber(U'兆'));
+
+  EXPECT_FALSE(CollocationUtil::IsNumber(U'零'));
+  EXPECT_FALSE(CollocationUtil::IsNumber(U'壱'));
+  EXPECT_FALSE(CollocationUtil::IsNumber(U'あ'));
+  EXPECT_FALSE(CollocationUtil::IsNumber(U'個'));
+  EXPECT_FALSE(CollocationUtil::IsNumber(U'a'));
 }
 
 }  // namespace

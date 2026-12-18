@@ -205,6 +205,31 @@ TEST(NumberUtilTest, SafeStrToDouble) {
   EXPECT_FALSE(NumberUtil::SafeStrToDouble(kString.substr(12, 6), &value));
 }
 
+TEST(NumberUtilTest, GetNumberCharType) {
+  using NumberCharType = NumberUtil::NumberCharType;
+  for (char32_t cp = U'0'; cp <= U'9'; ++cp) {
+    EXPECT_EQ(NumberUtil::GetNumberCharType(cp),
+              NumberCharType::kHalfwidthArabic);
+  }
+  for (char32_t cp = U'０'; cp <= U'９'; ++cp) {
+    EXPECT_EQ(NumberUtil::GetNumberCharType(cp),
+              NumberCharType::kFullwidthArabic);
+  }
+  for (const char32_t cp : {U'〇', U'零', U'一', U'二', U'三', U'四', U'五',
+                            U'六', U'七', U'八', U'九', U'十', U'百', U'千'}) {
+    EXPECT_EQ(NumberUtil::GetNumberCharType(cp), NumberCharType::kKanji);
+  }
+  for (const char32_t cp : {U'万', U'億', U'兆'}) {
+    EXPECT_EQ(NumberUtil::GetNumberCharType(cp), NumberCharType::kKanjiBigUnit);
+  }
+  for (const char32_t cp : {U'壱', U'弐', U'参'}) {
+    EXPECT_EQ(NumberUtil::GetNumberCharType(cp), NumberCharType::kOldKanji);
+  }
+  for (const char32_t cp : {U'a', U'あ', U'個', U'拾', U' '}) {
+    EXPECT_EQ(NumberUtil::GetNumberCharType(cp), NumberCharType::kNone);
+  }
+}
+
 TEST(NumberUtilTest, IsArabicNumber) {
   EXPECT_FALSE(NumberUtil::IsArabicNumber(""));
 

@@ -37,6 +37,7 @@
 #include "absl/container/flat_hash_set.h"
 #include "absl/strings/string_view.h"
 #include "base/container/serialized_string_array.h"
+#include "base/number_util.h"
 #include "base/util.h"
 #include "converter/candidate.h"
 #include "dictionary/pos_matcher.h"
@@ -57,44 +58,26 @@ bool SplitStringIntoNumberAndCounterSuffix(
     if (!Util::SplitFirstChar32(s, &c, &rest)) {
       return false;
     }
-    // Ascii numbers: [0-9]
-    if (0x0030 <= c && c <= 0x0039) {
-      *script_type |= HALFWIDTH_ARABIC;
-      s = rest;
-      continue;
-    }
-    // Full-width arabic numbers: [０-９]
-    if (0xFF10 <= c && c <= 0xFF19) {
-      *script_type |= FULLWIDTH_ARABIC;
-      s = rest;
-      continue;
-    }
-    switch (c) {
-      // Cases where c is one of "〇零一二三四五六七八九十百千".
-      case 0x3007:
-      case 0x4E00:
-      case 0x4E03:
-      case 0x4E09:
-      case 0x4E5D:
-      case 0x4E8C:
-      case 0x4E94:
-      case 0x516B:
-      case 0x516D:
-      case 0x5341:
-      case 0x5343:
-      case 0x56DB:
-      case 0x767E:
-      case 0x96F6:
+    switch (NumberUtil::GetNumberCharType(c)) {
+      case NumberUtil::NumberCharType::kHalfwidthArabic:
+        *script_type |= HALFWIDTH_ARABIC;
+        s = rest;
+        continue;
+      case NumberUtil::NumberCharType::kFullwidthArabic:
+        *script_type |= FULLWIDTH_ARABIC;
+        s = rest;
+        continue;
+      case NumberUtil::NumberCharType::kKanji:
         *script_type |= KANJI;
         s = rest;
         continue;
-      // Cases where c is one of "壱弐参".
-      case 0x58F1:
-      case 0x5F10:
-      case 0x53C2:
+      case NumberUtil::NumberCharType::kOldKanji:
         *script_type |= OLD_KANJI;
         s = rest;
         continue;
+      case NumberUtil::NumberCharType::kKanjiBigUnit:
+      case NumberUtil::NumberCharType::kNone:
+        break;
     }
     break;
   }

@@ -46,6 +46,19 @@ class NumberUtil {
   NumberUtil() = delete;
   NumberUtil(const NumberUtil&) = delete;
   NumberUtil& operator=(const NumberUtil&) = delete;
+  // Character-level numeral classification for a single Unicode code point.
+  enum class NumberCharType {
+    kNone,
+    kHalfwidthArabic,  // '0'-'9'
+    kFullwidthArabic,  // '０'-'９'
+    kKanji,            // "〇零一二三四五六七八九十百千"
+    kKanjiBigUnit,     // "万億兆"
+    kOldKanji,         // "壱弐参"
+  };
+
+  // Classifies a single Unicode code point as a numeral character type.
+  static NumberCharType GetNumberCharType(char32_t codepoint);
+
   // Converts the string to a number and return it.
   static int SimpleAtoi(absl::string_view str);
 

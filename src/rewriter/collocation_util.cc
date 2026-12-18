@@ -33,6 +33,7 @@
 
 #include "absl/strings/str_replace.h"
 #include "absl/strings/string_view.h"
+#include "base/number_util.h"
 #include "base/strings/unicode.h"
 #include "base/util.h"
 
@@ -46,32 +47,21 @@ void CollocationUtil::GetNormalizedScript(const absl::string_view str,
 }
 
 bool CollocationUtil::IsNumber(char32_t c) {
-  if (Util::GetScriptType(c) == Util::NUMBER) {
-    return true;
+  // Exclude "零" (U+96F6) so CollocationRewriter preserves existing entries
+  // containing "零" (e.g. "涙が零れる", "零細企業") in collocation.txt.
+  if (c == 0x96F6) {
+    return false;
   }
-
-  switch (c) {
-    case 0x3007:  // "〇"
-    case 0x4e00:  // "一"
-    case 0x4e8c:  // "二"
-    case 0x4e09:  // "三"
-    case 0x56db:  // "四"
-    case 0x4e94:  // "五"
-    case 0x516d:  // "六"
-    case 0x4e03:  // "七"
-    case 0x516b:  // "八"
-    case 0x4e5d:  // "九"
-    case 0x5341:  // "十"
-    case 0x767e:  // "百"
-    case 0x5343:  // "千"
-    case 0x4e07:  // "万"
-    case 0x5104:  // "億"
-    case 0x5146:  // "兆"
+  switch (NumberUtil::GetNumberCharType(c)) {
+    case NumberUtil::NumberCharType::kHalfwidthArabic:
+    case NumberUtil::NumberCharType::kFullwidthArabic:
+    case NumberUtil::NumberCharType::kKanji:
+    case NumberUtil::NumberCharType::kKanjiBigUnit:
       return true;
-    default:
-      break;
+    case NumberUtil::NumberCharType::kOldKanji:
+    case NumberUtil::NumberCharType::kNone:
+      return false;
   }
-  return false;
 }
 
 void CollocationUtil::RemoveExtraCharacters(const absl::string_view input,
