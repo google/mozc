@@ -270,7 +270,6 @@ mozc_cc_test(
         "//base:util",
         "//composer",
         "//composer:table",
-        "//converter:converter_mock",
         "//converter:segments",
         "//converter:segments_matchers",
         "//dictionary:dictionary_interface",

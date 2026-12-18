@@ -42,7 +42,6 @@
 #include "composer/composer.h"
 #include "composer/table.h"
 #include "converter/candidate.h"
-#include "converter/converter_mock.h"
 #include "converter/segments.h"
 #include "converter/segments_matchers.h"
 #include "dictionary/dictionary_interface.h"
@@ -1275,7 +1274,6 @@ TEST_F(DateRewriterTest, ExtraFormatSyntaxTest) {
     EXPECT_CALL(dictionary,
                 LookupExact(StrEq(DateRewriter::kExtraDatetimeFormatKey), _, _))
         .WillOnce(InvokeCallbackWithUserDictionaryToken{{}});
-    MockConverter converter;
     DateRewriter rewriter(dictionary);
     Segments segments;
     InitSegment("きょう", "今日", &segments);
