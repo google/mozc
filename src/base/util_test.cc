@@ -589,14 +589,15 @@ TEST(UtilTest, BracketTest) {
       {"〝", "〟"},
   }};
 
-  absl::string_view pair;
   for (const BracketPair& bracket : kBracketType) {
-    EXPECT_TRUE(Util::IsOpenBracket(bracket.first, &pair));
-    EXPECT_EQ(pair, bracket.second);
-    EXPECT_TRUE(Util::IsCloseBracket(bracket.second, &pair));
-    EXPECT_EQ(pair, bracket.first);
-    EXPECT_FALSE(Util::IsOpenBracket(bracket.second, &pair));
-    EXPECT_FALSE(Util::IsCloseBracket(bracket.first, &pair));
+    EXPECT_EQ(Util::GetCloseBracket(bracket.first), bracket.second);
+    EXPECT_TRUE(Util::IsOpenBracket(bracket.first));
+    EXPECT_EQ(Util::GetOpenBracket(bracket.second), bracket.first);
+    EXPECT_TRUE(Util::IsCloseBracket(bracket.second));
+    EXPECT_EQ(Util::GetCloseBracket(bracket.second), "");
+    EXPECT_FALSE(Util::IsOpenBracket(bracket.second));
+    EXPECT_EQ(Util::GetOpenBracket(bracket.first), "");
+    EXPECT_FALSE(Util::IsCloseBracket(bracket.first));
   }
 }
 
@@ -678,6 +679,10 @@ TEST(UtilTest, ChopReturns) {
 }
 
 TEST(UtilTest, ScriptType) {
+  EXPECT_TRUE(Util::IsScriptType("", Util::HIRAGANA));
+  EXPECT_TRUE(Util::IsScriptType("", Util::KANJI));
+  EXPECT_EQ(Util::GetScriptType(""), Util::UNKNOWN_SCRIPT);
+
   EXPECT_TRUE(Util::IsScriptType("くどう", Util::HIRAGANA));
   EXPECT_TRUE(Util::IsScriptType("京都", Util::KANJI));
   // (b/4201140)

@@ -180,16 +180,24 @@ class Util {
   // Returns true if |input| looks like a pure English word.
   static bool IsEnglishTransliteration(absl::string_view value);
 
-  // Returns true if key is an open bracket.  If key is an open bracket,
-  // corresponding close bracket is assigned.
-  static bool IsOpenBracket(absl::string_view key,
-                            absl::string_view* close_bracket);
+  // Returns the matching close bracket if `key` is an open bracket, or ""
+  // otherwise.
+  static absl::string_view GetCloseBracket(absl::string_view key);
 
-  // Returns true if key is a close bracket.  If key is a close bracket,
-  // corresponding open bracket is assigned.
-  // Note, `open_bracket` is not terminated with '\0'.
-  static bool IsCloseBracket(absl::string_view key,
-                             absl::string_view* open_bracket);
+  // Returns the matching open bracket if `key` is a close bracket, or ""
+  // otherwise.
+  // Note: the returned string_view is not NUL-terminated.
+  static absl::string_view GetOpenBracket(absl::string_view key);
+
+  // Returns true if `key` is an open bracket.
+  static bool IsOpenBracket(absl::string_view key) {
+    return !GetCloseBracket(key).empty();
+  }
+
+  // Returns true if `key` is a close bracket.
+  static bool IsCloseBracket(absl::string_view key) {
+    return !GetOpenBracket(key).empty();
+  }
 
   // Returns true if input is a bracket pair text (e.g. "「」").
   static bool IsBracketPairText(absl::string_view input);
@@ -224,7 +232,9 @@ class Util {
   // in the |str|.
   static ScriptType GetScriptTypeWithoutSymbols(absl::string_view str);
 
-  // Returns true if all script_type in str is "type"
+  // Returns true if every character in `str` has script type `type`.
+  // Note: returns true for an empty string (vacuous truth); check
+  // `!str.empty()` explicitly if empty strings should be rejected.
   static bool IsScriptType(absl::string_view str, ScriptType type);
 
   // Returns true if the string contains script_type char

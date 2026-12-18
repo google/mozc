@@ -171,10 +171,11 @@ bool FocusCandidateRewriter::Focus(Segments* segments, size_t segment_index,
 
   // left to right
   {
-    absl::string_view left_value = seg.candidate(candidate_index).content_value;
-    absl::string_view right_value;
+    const absl::string_view left_value =
+        seg.candidate(candidate_index).content_value;
 
-    if (Util::IsOpenBracket(left_value, &right_value)) {
+    if (const absl::string_view right_value = Util::GetCloseBracket(left_value);
+        !right_value.empty()) {
       int num_nest = 1;
       for (Segment& target_right_seg :
            segments->all().drop(segment_index + 1)) {
@@ -185,12 +186,11 @@ bool FocusCandidateRewriter::Focus(Segments* segments, size_t segment_index,
         if (!IsValidSegment(target_right_seg)) {
           continue;
         }
-        absl::string_view target_right_value =
+        const absl::string_view target_right_value =
             target_right_seg.candidate(0).content_value;
-        absl::string_view tmp;
-        if (Util::IsOpenBracket(target_right_value, &tmp)) {
+        if (Util::IsOpenBracket(target_right_value)) {
           ++num_nest;
-        } else if (Util::IsCloseBracket(target_right_value, &tmp)) {
+        } else if (Util::IsCloseBracket(target_right_value)) {
           --num_nest;
         }
 
@@ -205,11 +205,11 @@ bool FocusCandidateRewriter::Focus(Segments* segments, size_t segment_index,
 
   // right to left
   {
-    absl::string_view right_value =
+    const absl::string_view right_value =
         seg.candidate(candidate_index).content_value;
-    absl::string_view left_value;
 
-    if (Util::IsCloseBracket(right_value, &left_value)) {
+    if (const absl::string_view left_value = Util::GetOpenBracket(right_value);
+        !left_value.empty()) {
       int num_nest = 1;
       for (int i = segment_index - 1; i >= 0; --i) {
         Segment* target_left_seg = segments->mutable_segment(i);
@@ -221,12 +221,11 @@ bool FocusCandidateRewriter::Focus(Segments* segments, size_t segment_index,
         if (!IsValidSegment(*target_left_seg)) {
           continue;
         }
-        absl::string_view target_left_value =
+        const absl::string_view target_left_value =
             target_left_seg->candidate(0).content_value;
-        absl::string_view tmp;
-        if (Util::IsCloseBracket(target_left_value, &tmp)) {
+        if (Util::IsCloseBracket(target_left_value)) {
           ++num_nest;
-        } else if (Util::IsOpenBracket(target_left_value, &tmp)) {
+        } else if (Util::IsOpenBracket(target_left_value)) {
           --num_nest;
         }
         if (num_nest == 0 && RewriteCandidate(target_left_seg, left_value)) {

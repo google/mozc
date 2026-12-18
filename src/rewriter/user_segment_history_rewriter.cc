@@ -595,10 +595,10 @@ void UserSegmentHistoryRewriter::RememberFirstCandidate(
   if (IsModeEnabled(request, DISABLE_CLOSE_BRACKET_LEARNING)) {
     return;
   }
-  absl::string_view close_bracket_key;
-  absl::string_view close_bracket_value;
-  if (Util::IsOpenBracket(content_key, &close_bracket_key) &&
-      Util::IsOpenBracket(content_value, &close_bracket_value)) {
+  if (const absl::string_view close_bracket_key =
+          Util::GetCloseBracket(content_key),
+      close_bracket_value = Util::GetCloseBracket(content_value);
+      !close_bracket_key.empty() && !close_bracket_value.empty()) {
     Insert(fkey.Single(close_bracket_key, close_bracket_value), force_insert,
            revert_entries);
     if (!context_sensitive) {
@@ -800,9 +800,10 @@ void UserSegmentHistoryRewriter::InsertTriggerKey(
   if (IsModeEnabled(request, DISABLE_CLOSE_BRACKET_LEARNING)) {
     return;
   }
-  absl::string_view close_bracket_key;
-  if (Util::IsOpenBracket(segment.key(), &close_bracket_key)) {
-    const std::string key{close_bracket_key.data(), close_bracket_key.size()};
+  if (const absl::string_view close_bracket_key =
+          Util::GetCloseBracket(segment.key());
+      !close_bracket_key.empty()) {
+    const std::string key(close_bracket_key);
     storage_->Insert(key, reinterpret_cast<const char*>(&v));
   }
 }

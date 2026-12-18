@@ -680,34 +680,26 @@ absl::string_view CloseBracket(absl::string_view pair) {
 
 }  // namespace
 
-bool Util::IsOpenBracket(absl::string_view key,
-                         absl::string_view* close_bracket) {
-  const auto end = kSortedBrackets.end();
-  const auto iter =
-      std::lower_bound(kSortedBrackets.begin(), end, key,
-                       [](absl::string_view pair, absl::string_view key) {
-                         return OpenBracket(pair) < key;
-                       });
-  if (iter == end || OpenBracket(*iter) != key) {
-    return false;
+absl::string_view Util::GetCloseBracket(absl::string_view key) {
+  const auto iter = absl::c_lower_bound(
+      kSortedBrackets, key, [](absl::string_view pair, absl::string_view key) {
+        return OpenBracket(pair) < key;
+      });
+  if (iter == kSortedBrackets.end() || OpenBracket(*iter) != key) {
+    return "";
   }
-  *close_bracket = CloseBracket(*iter);
-  return true;
+  return CloseBracket(*iter);
 }
 
-bool Util::IsCloseBracket(absl::string_view key,
-                          absl::string_view* open_bracket) {
-  const auto end = kSortedBrackets.end();
-  const auto iter =
-      std::lower_bound(kSortedBrackets.begin(), end, key,
-                       [](absl::string_view pair, absl::string_view key) {
-                         return CloseBracket(pair) < key;
-                       });
-  if (iter == end || CloseBracket(*iter) != key) {
-    return false;
+absl::string_view Util::GetOpenBracket(absl::string_view key) {
+  const auto iter = absl::c_lower_bound(
+      kSortedBrackets, key, [](absl::string_view pair, absl::string_view key) {
+        return CloseBracket(pair) < key;
+      });
+  if (iter == kSortedBrackets.end() || CloseBracket(*iter) != key) {
+    return "";
   }
-  *open_bracket = OpenBracket(*iter);
-  return true;
+  return OpenBracket(*iter);
 }
 
 bool Util::IsBracketPairText(absl::string_view input) {
