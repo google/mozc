@@ -136,8 +136,10 @@ class DictionaryPredictor : public PredictorInterface {
   //   the redundant READING_CORRECTION candidate is removed and typing
   //   correction takes precedence without READING_CORRECTION annotations.
   //
-  // For non-kana READING_CORRECTION candidates, only remove the candidate
-  // itself when a |same_value_index| match exists, preserving same-key
+  // Identical (key, value) non-READING_CORRECTION duplicates are skipped when
+  // populating |same_key_index| and |same_value_index|. For non-kana
+  // READING_CORRECTION candidates, only remove the candidate itself when a
+  // different-key |same_value_index| match exists, preserving same-key
   // homophones and skipping GetMissSpelledPosition.
   static void RemoveMissSpelledCandidates(const ConversionRequest& request,
                                           absl::Span<Result> results);

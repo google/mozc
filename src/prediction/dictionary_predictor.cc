@@ -1019,6 +1019,10 @@ void DictionaryPredictor::RemoveMissSpelledCandidates(
           (target_result.attributes & Attribute::READING_CORRECTION)) {
         continue;
       }
+      if (target_result.key == result.key &&
+          target_result.value == result.value) {
+        continue;
+      }
       if (target_result.key == result.key) {
         same_key_index.push_back(j);
       }
@@ -1038,8 +1042,9 @@ void DictionaryPredictor::RemoveMissSpelledCandidates(
       // "いっけん" -> "一献") may share keys with valid homophones
       // (e.g., "一様", "一見"), and GetMissSpelledPosition returns key
       // length for non-kana values. Only drop the READING_CORRECTION entry
-      // when a non-READING_CORRECTION candidate already produced the same
-      // value (e.g., canonical reading or typing correction).
+      // when a non-READING_CORRECTION candidate with a different key already
+      // produced the same value (e.g., canonical reading or typing
+      // correction).
       if (!same_value_index.empty()) {
         result.removed = true;
         MOZC_WORD_LOG(result, "Removed. Non-kana entry (same_value_index).");

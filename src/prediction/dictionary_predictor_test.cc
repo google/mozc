@@ -713,6 +713,49 @@ TEST_F(DictionaryPredictorTest, RemoveMissSpelledCandidatesNonKana) {
   }
 }
 
+TEST_F(DictionaryPredictorTest, RemoveMissSpelledCandidatesSameKeyValue) {
+  // Kana READING_CORRECTION with an identical (key, value) non-corrected
+  // duplicate does not wipe out both copies.
+  {
+    const ConversionRequest req =
+        ConversionRequestBuilder().SetKey("あぼがど").Build();
+    std::vector<Result> results = {
+        CreateResult4("あぼがど", "アボカド",
+                      Attribute::REALTIME_CONVERSION | Attribute::REALTIME_TOP,
+                      Token::READING_CORRECTION),
+        CreateResult4("あぼがど", "アボカド", Attribute::UNIGRAM, Token::NONE),
+    };
+    DictionaryPredictorTestPeer::RemoveMissSpelledCandidates(
+        req, absl::MakeSpan(results));
+
+    ASSERT_EQ(results.size(), 2);
+    EXPECT_FALSE(results[0].removed);
+    EXPECT_FALSE(results[1].removed);
+  }
+
+  // Non-kana READING_CORRECTION with an identical (key, value) non-corrected
+  // duplicate and a same-key homophone preserves candidates.
+  {
+    const ConversionRequest req =
+        ConversionRequestBuilder().SetKey("まんぜん").Build();
+    std::vector<Result> results = {
+        CreateResult4("まんぜん", "万全",
+                      Attribute::REALTIME_CONVERSION | Attribute::REALTIME_TOP,
+                      Token::READING_CORRECTION),
+        CreateResult4("まんぜん", "万全", Attribute::UNIGRAM, Token::NONE),
+        CreateResult4("まんぜん", "漫然", Attribute::REALTIME_CONVERSION,
+                      Token::NONE),
+    };
+    DictionaryPredictorTestPeer::RemoveMissSpelledCandidates(
+        req, absl::MakeSpan(results));
+
+    ASSERT_EQ(results.size(), 3);
+    EXPECT_FALSE(results[0].removed);
+    EXPECT_FALSE(results[1].removed);
+    EXPECT_FALSE(results[2].removed);
+  }
+}
+
 TEST_F(DictionaryPredictorTest, GetLMCost) {
   auto data_and_predictor = std::make_unique<MockDataAndPredictor>();
   DictionaryPredictorTestPeer predictor_peer =
