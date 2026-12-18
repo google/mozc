@@ -525,6 +525,12 @@ bool UserHistoryPredictor::RemoveEntryWithInnerSegment(absl::string_view key,
 
 bool UserHistoryPredictor::ClearHistoryEntry(absl::string_view key,
                                              absl::string_view value) {
+  // Wait for any in-flight syncer (matching ClearAllHistory) so explicit user
+  // deletions are not silently dropped or overwritten by AsyncLoad and stay
+  // consistent with UserSegmentHistoryRewriter. Callers must not hold the
+  // storage_ mutex.
+  storage_.Wait();
+
   bool deleted = false;
 
   // The stored data uses the kPrefixZeroSpace for the prefix space, so
@@ -585,6 +591,12 @@ bool UserHistoryPredictor::AddHistoryEntry(absl::string_view key,
       value.empty() || key.size() > kMaxStringLength ||
       value.size() > kMaxStringLength || !StartsWithValidLetter(value) ||
       EndsWithPunctuation(value)) {
+    return false;
+  }
+
+  // AddHistoryEntry is best-effort learning (matching Finish), so skip without
+  // blocking while a syncer is running.
+  if (storage_.IsSyncerInCriticalSection()) {
     return false;
   }
 

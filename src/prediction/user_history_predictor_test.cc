@@ -30,6 +30,7 @@
 #include "prediction/user_history_predictor.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -52,6 +53,7 @@
 #include "absl/strings/str_format.h"
 #include "absl/strings/str_join.h"
 #include "absl/strings/string_view.h"
+#include "absl/synchronization/notification.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
 #include "absl/types/span.h"
@@ -62,6 +64,7 @@
 #include "base/random.h"
 #include "base/strings/unicode.h"
 #include "base/system_util.h"
+#include "base/thread.h"
 #include "base/util.h"
 #include "composer/composer.h"
 #include "composer/query.h"
@@ -6802,6 +6805,114 @@ TEST_F(UserHistoryPredictorTest,
   const absl::Duration elapsed = absl::Now() - start;
 
   EXPECT_LT(elapsed, absl::Seconds(1));
+}
+
+namespace {
+
+class ScopedNotifier {
+ public:
+  explicit ScopedNotifier(absl::Notification& notification)
+      : notification_(notification) {}
+  ~ScopedNotifier() { Notify(); }
+  ScopedNotifier(const ScopedNotifier&) = delete;
+  ScopedNotifier& operator=(const ScopedNotifier&) = delete;
+
+  void Notify() {
+    if (!notified_) {
+      notified_ = true;
+      notification_.Notify();
+    }
+  }
+
+ private:
+  absl::Notification& notification_;
+  bool notified_ = false;
+};
+
+}  // namespace
+
+TEST_F(UserHistoryPredictorTest,
+       AddHistoryEntryReturnsFalseWhileSyncerIsRunning) {
+  UserHistoryPredictor* predictor = GetUserHistoryPredictorWithClearedHistory();
+  UserHistoryStorage& storage =
+      UserHistoryPredictorTestPeer(*predictor).storage_();
+  ASSERT_TRUE(predictor->AddHistoryEntry("しーど", "シード"));
+
+  constexpr absl::string_view kKey = "てすと";
+  constexpr absl::string_view kValue = "テスト";
+
+  absl::Notification locked;
+  absl::Notification release;
+  Thread helper([&]() {
+    auto lock = storage.AcquireUniqueLock();
+    locked.Notify();
+    release.WaitForNotificationWithTimeout(absl::Seconds(5));
+  });
+  ScopedNotifier release_guard(release);
+
+  ASSERT_TRUE(locked.WaitForNotificationWithTimeout(absl::Seconds(5)));
+  storage.AsyncSave();
+  EXPECT_TRUE(storage.IsSyncerRunning());
+  EXPECT_FALSE(predictor->AddHistoryEntry(kKey, kValue));
+
+  release_guard.Notify();
+  helper.Join();
+  storage.Wait();
+  EXPECT_FALSE(
+      storage.Contains(UserHistoryStorage::Fingerprint(kKey, kValue)));
+}
+
+TEST_F(UserHistoryPredictorTest, ClearHistoryEntryWaitsForAsyncLoad) {
+  UserHistoryPredictor* predictor = GetUserHistoryPredictorWithClearedHistory();
+  UserHistoryStorage& storage =
+      UserHistoryPredictorTestPeer(*predictor).storage_();
+
+  constexpr absl::string_view kKey = "てすと";
+  constexpr absl::string_view kValue = "テスト";
+  const uint64_t fp = UserHistoryStorage::Fingerprint(kKey, kValue);
+
+  // Persist the entry to disk, then erase it only in memory without saving so
+  // ClearHistoryEntry succeeds only after AsyncLoad completes.
+  ASSERT_TRUE(predictor->AddHistoryEntry(kKey, kValue));
+  ASSERT_TRUE(storage.Save());
+  storage.Erase({fp});
+  ASSERT_FALSE(storage.Contains(fp));
+
+  absl::Notification locked;
+  absl::Notification release;
+  absl::Notification caller_started;
+  std::atomic<bool> deleted = false;
+  Thread helper([&]() {
+    auto lock = storage.AcquireUniqueLock();
+    locked.Notify();
+    release.WaitForNotificationWithTimeout(absl::Seconds(5));
+  });
+  ScopedNotifier release_guard(release);
+
+  const bool helper_locked =
+      locked.WaitForNotificationWithTimeout(absl::Seconds(5));
+  bool started = false;
+  if (helper_locked) {
+    storage.AsyncLoad();
+    Thread caller([&]() {
+      caller_started.Notify();
+      deleted.store(predictor->ClearHistoryEntry(kKey, kValue),
+                    std::memory_order_relaxed);
+    });
+    started = caller_started.WaitForNotificationWithTimeout(absl::Seconds(5));
+    release_guard.Notify();
+    caller.Join();
+  }
+  release_guard.Notify();
+  helper.Join();
+  storage.Wait();
+
+  EXPECT_TRUE(helper_locked);
+  EXPECT_TRUE(started);
+  EXPECT_TRUE(deleted.load(std::memory_order_relaxed));
+  const auto entry = storage.Lookup(fp);
+  ASSERT_TRUE(entry);
+  EXPECT_TRUE(entry->removed());
 }
 
 }  // namespace mozc::prediction
