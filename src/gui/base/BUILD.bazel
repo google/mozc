@@ -225,6 +225,9 @@ mozc_cc_library(
             "//base:system_util",
             "//base/mac:mac_util",
         ],
+        windows = [
+            "@com_microsoft_wil//:wil",
+        ],
     ),
 )
 

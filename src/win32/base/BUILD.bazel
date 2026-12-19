@@ -345,6 +345,7 @@ mozc_cc_library(
     target_compatible_with = ["@platforms//os:windows"],
     deps = [
         "//base:system_util",
+        "@com_microsoft_wil//:wil",
     ],
 )
 

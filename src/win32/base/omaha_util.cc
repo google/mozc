@@ -29,37 +29,50 @@
 
 #include "win32/base/omaha_util.h"
 
-#include <atlbase.h>
+#include <wil/resource.h>
 #include <windows.h>
 
+#include <cwchar>
 #include <string>
+#include <string_view>
 
 namespace mozc {
 namespace win32 {
 #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
 namespace {
-using ATL::CRegKey;
-
 const wchar_t kClientStateKey[] =
     L"Software\\Google\\Update\\ClientState\\"
     L"{DDCCD2A9-025E-4142-BCEB-F467B88CF830}";
 const wchar_t kChannelKeyName[] = L"ap";
 
-LONG OpenClientStateKey(CRegKey* key, REGSAM base_sam) {
+LONG OpenClientStateKey(HKEY* key, REGSAM base_sam) {
   const REGSAM sam_desired = base_sam | KEY_WOW64_32KEY;
-  return key->Create(HKEY_LOCAL_MACHINE, kClientStateKey, REG_NONE,
-                     REG_OPTION_NON_VOLATILE, sam_desired);
+  return ::RegCreateKeyExW(HKEY_LOCAL_MACHINE, kClientStateKey, 0, nullptr,
+                           REG_OPTION_NON_VOLATILE, sam_desired, nullptr,
+                           key, nullptr);
+}
+
+// Writes a null-terminated string |value| as a REG_SZ value.
+LONG SetStringValue(HKEY key, const wchar_t* name, const wchar_t* value) {
+  return ::RegSetValueExW(key, name, 0, REG_SZ,
+                          reinterpret_cast<const BYTE*>(value),
+                          (std::wcslen(value) + 1) * sizeof(wchar_t));
+}
+
+LONG SetDWORDValue(HKEY key, const wchar_t* name, DWORD value) {
+  return ::RegSetValueExW(key, name, 0, REG_DWORD,
+                          reinterpret_cast<const BYTE*>(&value), sizeof(value));
 }
 }  // namespace
 
 // Writes a REG_SZ channel name into "ap" in Mozc's client state key.
 bool OmahaUtil::WriteChannel(const std::wstring& value) {
-  CRegKey key;
-  LONG result = OpenClientStateKey(&key, KEY_READ | KEY_WRITE);
+  wil::unique_hkey key;
+  LONG result = OpenClientStateKey(key.put(), KEY_READ | KEY_WRITE);
   if (ERROR_SUCCESS != result) {
     return false;
   }
-  result = key.SetStringValue(kChannelKeyName, value.c_str());
+  result = SetStringValue(key.get(), kChannelKeyName, value.c_str());
   if (ERROR_SUCCESS != result) {
     return false;
   }
@@ -68,31 +81,38 @@ bool OmahaUtil::WriteChannel(const std::wstring& value) {
 
 // Reads a REG_SZ channel name from "ap" in Mozc's client state key.
 std::wstring OmahaUtil::ReadChannel() {
-  CRegKey key;
-  LONG result = OpenClientStateKey(&key, KEY_READ);
+  wil::unique_hkey key;
+  LONG result = OpenClientStateKey(key.put(), KEY_READ);
   if (ERROR_SUCCESS != result) {
     return L"";
   }
   wchar_t buf[512];
-  ULONG buf_size = std::size(buf);
-  result = key.QueryStringValue(kChannelKeyName, buf, &buf_size);
+  DWORD type = REG_NONE;
+  DWORD num_bytes = sizeof(buf);
+  result = ::RegQueryValueExW(key.get(), kChannelKeyName, nullptr, &type,
+                              reinterpret_cast<BYTE*>(buf), &num_bytes);
   if (ERROR_SUCCESS != result) {
     return L"";
   }
-  return std::wstring(buf);
+  if (type != REG_SZ && type != REG_EXPAND_SZ) {
+    return L"";
+  }
+  // The stored string is not necessarily null-terminated.
+  const std::wstring_view value(buf, num_bytes / sizeof(wchar_t));
+  return std::wstring(value.substr(0, value.find(L'\0')));
 }
 
 bool OmahaUtil::ClearOmahaError() {
-  CRegKey key;
-  LONG result = OpenClientStateKey(&key, KEY_READ | KEY_WRITE);
+  wil::unique_hkey key;
+  LONG result = OpenClientStateKey(key.put(), KEY_READ | KEY_WRITE);
   if (ERROR_SUCCESS != result) {
     return false;
   }
-  result = key.SetDWORDValue(L"InstallerResult", 0);
+  result = SetDWORDValue(key.get(), L"InstallerResult", 0);
   if (ERROR_SUCCESS != result) {
     return false;
   }
-  result = key.SetStringValue(L"InstallerResultUIString", L"");
+  result = SetStringValue(key.get(), L"InstallerResultUIString", L"");
   if (ERROR_SUCCESS != result) {
     return false;
   }
@@ -101,12 +121,12 @@ bool OmahaUtil::ClearOmahaError() {
 
 bool OmahaUtil::WriteOmahaError(const std::wstring& ui_message,
                                 const std::wstring& header) {
-  CRegKey key;
-  LONG result = OpenClientStateKey(&key, KEY_READ | KEY_WRITE);
+  wil::unique_hkey key;
+  LONG result = OpenClientStateKey(key.put(), KEY_READ | KEY_WRITE);
   if (ERROR_SUCCESS != result) {
     return false;
   }
-  result = key.SetDWORDValue(L"InstallerResult", 1);
+  result = SetDWORDValue(key.get(), L"InstallerResult", 1);
   if (ERROR_SUCCESS != result) {
     return false;
   }
@@ -117,7 +137,8 @@ bool OmahaUtil::WriteOmahaError(const std::wstring& ui_message,
 
   // This message will be displayed by Omaha meta installer in the error
   // dialog.
-  result = key.SetStringValue(L"InstallerResultUIString", message.c_str());
+  result =
+      SetStringValue(key.get(), L"InstallerResultUIString", message.c_str());
   if (ERROR_SUCCESS != result) {
     return false;
   }
@@ -125,8 +146,8 @@ bool OmahaUtil::WriteOmahaError(const std::wstring& ui_message,
 }
 
 bool OmahaUtil::ClearChannel() {
-  CRegKey key;
-  LONG result = OpenClientStateKey(&key, KEY_READ | KEY_WRITE);
+  wil::unique_hkey key;
+  LONG result = OpenClientStateKey(key.put(), KEY_READ | KEY_WRITE);
   if (ERROR_SUCCESS != result) {
     // The parent key is already deleted. It's OK.
     return true;
@@ -135,7 +156,7 @@ bool OmahaUtil::ClearChannel() {
     // The value does not exist. It's OK.
     return true;
   }
-  result = key.DeleteValue(kChannelKeyName);
+  result = ::RegDeleteValueW(key.get(), kChannelKeyName);
   if (ERROR_SUCCESS != result) {
     return false;
   }
