@@ -30,7 +30,6 @@
 #include "renderer/win32/indicator_window.h"
 
 #include <atlbase.h>
-#include <atltypes.h>
 #include <atlwin.h>
 #include <wil/resource.h>
 #include <windows.h>
@@ -77,7 +76,7 @@ typedef CWinTraits<WS_POPUP | WS_DISABLED, WS_EX_LAYERED | WS_EX_TOOLWINDOW |
 
 struct Sprite {
   wil::unique_hbitmap bitmap;
-  CPoint offset;
+  POINT offset = {};
 };
 
 // Timer event IDs
@@ -139,7 +138,7 @@ class IndicatorWindow::WindowImpl
 
     alpha_ = 255;
     current_image_ = sprites_[commands::DIRECT].bitmap.get();
-    CPoint offset = sprites_[commands::DIRECT].offset;
+    POINT offset = sprites_[commands::DIRECT].offset;
     if (!status.has_activated() || !status.has_mode() || !status.activated()) {
       current_image_ = sprites_[commands::DIRECT].bitmap.get();
       offset = sprites_[commands::DIRECT].offset;
@@ -160,8 +159,8 @@ class IndicatorWindow::WindowImpl
       HideIndicator();
       return;
     }
-    top_left_ = CPoint(indicator_layout.window_rect.left - offset.x,
-                       indicator_layout.window_rect.bottom - offset.y);
+    top_left_ = {indicator_layout.window_rect.left - offset.x,
+                 indicator_layout.window_rect.bottom - offset.y};
     UpdateWindow();
 
     // Start fading out.
@@ -178,15 +177,15 @@ class IndicatorWindow::WindowImpl
   void UpdateWindow() {
     BITMAP bm = {};
     ::GetObject(current_image_, sizeof(bm), &bm);
-    CSize size(bm.bmWidth, bm.bmHeight);
+    SIZE size = {bm.bmWidth, bm.bmHeight};
 
     wil::unique_hdc dc(::CreateCompatibleDC(nullptr));
 
     // Fading out animation.
-    CPoint top_left = top_left_;
+    POINT top_left = top_left_;
     top_left.y += (255 - alpha_) / 32;
 
-    CPoint src_left_top(0, 0);
+    POINT src_left_top = {0, 0};
     BLENDFUNCTION func = {AC_SRC_OVER, 0, alpha_, AC_SRC_ALPHA};
 
     {
@@ -321,7 +320,7 @@ class IndicatorWindow::WindowImpl
   }
 
   HBITMAP current_image_;
-  CPoint top_left_;
+  POINT top_left_ = {};
   BYTE alpha_;
   double dpi_scaling_;
   std::vector<Sprite> sprites_;
