@@ -211,7 +211,7 @@ class SerializedStringArray {
     if (data_.size() < sizeof(uint32_t)) [[unlikely]] {
       return 0;
     }
-    return LoadUnaligned<uint32_t>(data_.data());
+    return LoadUnalignedLittle<uint32_t>(data_.data());
   }
 
   value_type operator[](size_t i) const { return DataAt(data_.data(), i); }
@@ -261,17 +261,17 @@ class SerializedStringArray {
   }
 
   static uint64_t OffsetAt(const char* data, uint32_t index) {
-    return LoadUnaligned<uint32_t>(data +
-                                   static_cast<size_t>(EntryByteOffset(index)));
+    return LoadUnalignedLittle<uint32_t>(
+        data + static_cast<size_t>(EntryByteOffset(index)));
   }
 
   static uint64_t LengthAt(const char* data, uint32_t index) {
-    return LoadUnaligned<uint32_t>(
+    return LoadUnalignedLittle<uint32_t>(
         data + static_cast<size_t>(EntryByteOffset(index)) + sizeof(uint32_t));
   }
 
   static absl::string_view DataAt(const char* data, size_t index) {
-    if (data == nullptr || index >= LoadUnaligned<uint32_t>(data))
+    if (data == nullptr || index >= LoadUnalignedLittle<uint32_t>(data))
         [[unlikely]] {
       return absl::string_view();
     }
