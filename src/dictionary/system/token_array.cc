@@ -27,7 +27,7 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-#include "storage/louds/bit_vector_based_array.h"
+#include "dictionary/system/token_array.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -39,8 +39,7 @@
 #include "storage/louds/simple_succinct_bit_vector_index.h"
 
 namespace mozc {
-namespace storage {
-namespace louds {
+namespace dictionary {
 namespace {
 
 // Select1 is not used, so cache is unnecessary.
@@ -49,7 +48,7 @@ constexpr size_t kLb1CacheSize = 0;
 
 }  // namespace
 
-bool BitVectorBasedArray::Open(absl::Span<const uint8_t> image) {
+bool TokenArray::Open(absl::Span<const uint8_t> image) {
   Close();
   constexpr size_t kHeaderSize = 4 * sizeof(uint32_t);
   if (image.size() < kHeaderSize) {
@@ -85,21 +84,21 @@ bool BitVectorBasedArray::Open(absl::Span<const uint8_t> image) {
   return true;
 }
 
-void BitVectorBasedArray::Close() {
+void TokenArray::Close() {
   index_.Reset();
   base_length_ = 0;
   step_length_ = 0;
   data_ = {};
 }
 
-const char* BitVectorBasedArray::Get(size_t index, size_t* length) const {
+const char* TokenArray::Get(size_t index, size_t* length) const {
   DCHECK(length);
   const absl::Span<const uint8_t> span = GetSpan(index);
   *length = span.size();
   return reinterpret_cast<const char*>(span.data());
 }
 
-absl::Span<const uint8_t> BitVectorBasedArray::GetSpan(size_t index) const {
+absl::Span<const uint8_t> TokenArray::GetSpan(size_t index) const {
   const int num_0bits = index_.GetNum0Bits();
   if (num_0bits <= 1 || index >= static_cast<size_t>(num_0bits - 1))
       [[unlikely]] {
@@ -127,6 +126,5 @@ absl::Span<const uint8_t> BitVectorBasedArray::GetSpan(size_t index) const {
                        static_cast<size_t>(elem_length));
 }
 
-}  // namespace louds
-}  // namespace storage
+}  // namespace dictionary
 }  // namespace mozc

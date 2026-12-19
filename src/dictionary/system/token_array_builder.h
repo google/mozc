@@ -27,56 +27,58 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-#ifndef MOZC_STORAGE_LOUDS_BIT_VECTOR_BASED_ARRAY_H_
-#define MOZC_STORAGE_LOUDS_BIT_VECTOR_BASED_ARRAY_H_
+#ifndef MOZC_DICTIONARY_SYSTEM_TOKEN_ARRAY_BUILDER_H_
+#define MOZC_DICTIONARY_SYSTEM_TOKEN_ARRAY_BUILDER_H_
 
 #include <cstddef>
-#include <cstdint>
+#include <string>
+#include <vector>
 
 #include "absl/strings/string_view.h"
-#include "absl/types/span.h"
-#include "storage/louds/simple_succinct_bit_vector_index.h"
 
 namespace mozc {
-namespace storage {
-namespace louds {
+namespace dictionary {
 
-// Implementation of an array of variable length of data by using bit vector
-// supporting Rank/Select operations.
-class BitVectorBasedArray {
+class TokenArrayBuilder {
  public:
-  BitVectorBasedArray() = default;
-  BitVectorBasedArray(const BitVectorBasedArray &) = delete;
-  BitVectorBasedArray &operator=(const BitVectorBasedArray &) = delete;
+  // Initial values of base_length_ and step_length_ is (4, 1) bytes.
+  TokenArrayBuilder() : built_(false), base_length_(4), step_length_(1) {}
+  TokenArrayBuilder(const TokenArrayBuilder&) = delete;
+  TokenArrayBuilder& operator=(const TokenArrayBuilder&) = delete;
 
-  bool Open(absl::Span<const uint8_t> image);
-  bool Open(absl::string_view image) {
-    return Open(absl::MakeConstSpan(
-        reinterpret_cast<const uint8_t*>(image.data()), image.size()));
-  }
-  void Close();
+  // Adds the element to the builder.
+  // The length of the element would be ceiling by padding '\x00' bytes to the
+  // end. Please see also comments for SetSize below.
+  void Add(std::string element);
 
-  // Returns a pointer to the element and its length. Sets *length = 0 if
-  // |index| or the computed element range is out of bounds.
-  // Note: the result may contain '\0' chars, or may NOT be '\0'-terminated.
-  const char *Get(size_t index, size_t *length) const;
+  // Sets size related parameters. The size of each element will be ceiling
+  // (when the image is built) as follows:
+  // - if the length of a element is less than or equal to base_length,
+  //   the length in the image should be base_length.
+  // - otherwise, the length in the image should be
+  //   "base_length + N * step_length", where N is a positive integer.
+  // For example, let base_length be '4' and step_length be '2';
+  // - "" would be stored as "\x00\x00\x00\x00".
+  // - "a" would be stored as "a\x00\x00\x00"
+  // - "abcd" would be stored as "abcd"
+  // - "abcde" would be stored as "abcde\x00"
+  // Note that the '\0' terminator should *NOT* be stored in the image.
+  void SetSize(size_t base_length, size_t step_length);
 
-  // Returns the element slice as a byte span, or an empty span if |index| or
-  // the computed element range is out of bounds.
-  absl::Span<const uint8_t> GetSpan(size_t index) const;
+  void Build();
 
-  // Returns the backing payload byte span following the bit-vector index.
-  absl::Span<const uint8_t> data() const { return data_; }
+  absl::string_view image() const;
 
  private:
-  SimpleSuccinctBitVectorIndex index_;
-  uint32_t base_length_ = 0;
-  uint32_t step_length_ = 0;
-  absl::Span<const uint8_t> data_;
+  bool built_;
+  std::vector<std::string> elements_;
+  size_t base_length_;
+  size_t step_length_;
+
+  std::string image_;
 };
 
-}  // namespace louds
-}  // namespace storage
+}  // namespace dictionary
 }  // namespace mozc
 
-#endif  // MOZC_STORAGE_LOUDS_BIT_VECTOR_BASED_ARRAY_H_
+#endif  // MOZC_DICTIONARY_SYSTEM_TOKEN_ARRAY_BUILDER_H_

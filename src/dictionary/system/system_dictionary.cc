@@ -82,15 +82,14 @@
 #include "dictionary/file/dictionary_file.h"
 #include "dictionary/system/codec.h"
 #include "dictionary/system/key_expansion_table.h"
+#include "dictionary/system/token_array.h"
 #include "dictionary/system/token_decode_iterator.h"
 #include "dictionary/system/words_info.h"
-#include "storage/louds/bit_vector_based_array.h"
 #include "storage/louds/louds_trie.h"
 
 namespace mozc {
 namespace dictionary {
 
-using ::mozc::storage::louds::BitVectorBasedArray;
 using ::mozc::storage::louds::LoudsTrie;
 
 namespace {
@@ -155,7 +154,7 @@ void BuildHiraganaExpansionTable(const SystemDictionaryCodec& codec,
 }
 
 inline absl::Span<const uint8_t> GetTokenArraySpan(
-    const BitVectorBasedArray& token_array, int key_id) {
+    const TokenArray& token_array, int key_id) {
   return token_array.GetSpan(static_cast<size_t>(key_id));
 }
 
@@ -186,7 +185,7 @@ class TokenScanIterator {
   TokenScanIterator(const TokenScanIterator&) = delete;
   TokenScanIterator& operator=(const TokenScanIterator&) = delete;
   TokenScanIterator(const SystemDictionaryCodec& codec,
-                    const BitVectorBasedArray& token_array)
+                    const TokenArray& token_array)
       : codec_(codec),
         tokens_data_(token_array.data()),
         termination_flag_(codec.GetTokensTerminationFlag()),
@@ -279,7 +278,7 @@ class SystemDictionary::ReverseLookupIndex {
   ReverseLookupIndex(const ReverseLookupIndex&) = delete;
   ReverseLookupIndex& operator=(const ReverseLookupIndex&) = delete;
   ReverseLookupIndex(const SystemDictionaryCodec& codec,
-                     const BitVectorBasedArray& token_array) {
+                     const TokenArray& token_array) {
     // Gets id size.
     int value_id_max = -1;
     for (TokenScanIterator iter(codec, token_array); !iter.Done();
@@ -721,7 +720,7 @@ namespace {
 template <typename Func>
 void RunCallbackOnEachPrefix(
     const LoudsTrie& key_trie, const LoudsTrie& value_trie,
-    const BitVectorBasedArray& token_array, const SystemDictionaryCodec& codec,
+    const TokenArray& token_array, const SystemDictionaryCodec& codec,
     absl::Span<const uint32_t> frequent_pos, absl::string_view key,
     absl::string_view encoded_key, DictionaryInterface::Callback* callback,
     Func token_filter) {

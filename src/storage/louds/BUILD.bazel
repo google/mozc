@@ -95,64 +95,6 @@ mozc_cc_test(
 )
 
 mozc_cc_library(
-    name = "bit_vector_based_array",
-    srcs = ["bit_vector_based_array.cc"],
-    hdrs = ["bit_vector_based_array.h"],
-    visibility = [
-        "//:__subpackages__",
-    ],
-    deps = [
-        ":simple_succinct_bit_vector_index",
-        "//base:bits",
-        "@com_google_absl//absl/log:check",
-        "@com_google_absl//absl/strings:string_view",
-        "@com_google_absl//absl/types:span",
-    ],
-)
-
-mozc_cc_library(
-    name = "bit_vector_based_array_builder",
-    srcs = ["bit_vector_based_array_builder.cc"],
-    hdrs = ["bit_vector_based_array_builder.h"],
-    visibility = [
-        "//:__subpackages__",
-    ],
-    deps = [
-        ":bit_stream",
-        "//base:bits",
-        "@com_google_absl//absl/log:check",
-        "@com_google_absl//absl/strings:string_view",
-    ],
-)
-
-mozc_cc_test(
-    name = "bit_vector_based_array_test",
-    size = "small",
-    srcs = ["bit_vector_based_array_test.cc"],
-    deps = [
-        ":bit_vector_based_array",
-        ":bit_vector_based_array_builder",
-        "//testing:gunit_main",
-        "@com_google_absl//absl/strings:string_view",
-        "@com_google_absl//absl/types:span",
-    ],
-)
-
-mozc_cc_test(
-    name = "bit_vector_based_array_benchmark_test",
-    size = "small",
-    srcs = ["bit_vector_based_array_benchmark_test.cc"],
-    tags = ["manual"],
-    deps = [
-        ":bit_vector_based_array",
-        ":bit_vector_based_array_builder",
-        "//testing:gunit_main",
-        "@com_google_absl//absl/base:no_destructor",
-        "@com_google_absl//absl/strings:string_view",
-    ],
-)
-
-mozc_cc_library(
     name = "simple_succinct_bit_vector_index",
     srcs = ["simple_succinct_bit_vector_index.cc"],
     hdrs = ["simple_succinct_bit_vector_index.h"],
@@ -190,6 +132,7 @@ mozc_cc_library(
     name = "bit_stream",
     srcs = ["bit_stream.cc"],
     hdrs = ["bit_stream.h"],
+    visibility = ["//dictionary/system:__pkg__"],
     deps = [
         "@com_google_absl//absl/log:check",
         "@com_google_absl//absl/strings:string_view",
