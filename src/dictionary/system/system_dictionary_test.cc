@@ -30,6 +30,7 @@
 #include "dictionary/system/system_dictionary.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <iterator>
@@ -43,6 +44,7 @@
 #include "absl/container/btree_set.h"
 #include "absl/flags/declare.h"
 #include "absl/flags/flag.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
 #include "absl/strings/string_view.h"
@@ -938,6 +940,103 @@ TEST_F(SystemDictionaryTest, ShouldNotUseSmallCostEncodingForHeteronyms) {
     EXPECT_TRUE(callback.found())
         << "Token " << i << " was not found: " << PrintToken(*source_tokens[i]);
   }
+}
+
+TEST_F(SystemDictionaryTest, LookupPrefixHandlesNonNullTerminatedView) {
+  Token short_token = {"かっこ", "カッコ", 100, 1, 1, Token::NONE};
+  Token trailing_token = {"かっこう", "カッコウ", 100, 1, 1, Token::NONE};
+
+  std::vector<Token*> source_tokens = {&short_token, &trailing_token};
+  std::unique_ptr<SystemDictionary> system_dic =
+      BuildSystemDictionary(source_tokens, source_tokens.size());
+  ASSERT_TRUE(system_dic);
+
+  // Exact-sized heap buffer without a trailing NUL terminator catches any
+  // accidental strlen(key.data()) under ASan.
+  const absl::string_view kQuery = "かつこ";
+  const std::vector<char> non_null_terminated(kQuery.begin(), kQuery.end());
+  const absl::string_view non_null_view(non_null_terminated.data(),
+                                        non_null_terminated.size());
+  {
+    CheckTokenExistenceCallback exact_cb(&short_token);
+    const std::vector<char> exact_buf(short_token.key.begin(),
+                                      short_token.key.end());
+    system_dic->LookupPrefix(
+        absl::string_view(exact_buf.data(), exact_buf.size()), &exact_cb);
+    EXPECT_TRUE(exact_cb.found());
+
+    CheckTokenExistenceCallback expanded_cb(&short_token);
+    expanded_cb.SetKanaModifierInsensitiveConversion(true);
+    system_dic->LookupPrefix(non_null_view, &expanded_cb);
+    EXPECT_TRUE(expanded_cb.found());
+  }
+
+  // Non-NUL-terminated prefix slice with trailing characters must not match
+  // tokens beyond the slice length.
+  {
+    const absl::string_view prefix_slice =
+        absl::string_view(trailing_token.key).substr(0, short_token.key.size());
+    CheckTokenExistenceCallback trailing_cb(&trailing_token);
+    system_dic->LookupPrefix(prefix_slice, &trailing_cb);
+    EXPECT_FALSE(trailing_cb.found());
+
+    CheckTokenExistenceCallback expanded_trailing_cb(&trailing_token);
+    expanded_trailing_cb.SetKanaModifierInsensitiveConversion(true);
+    system_dic->LookupPrefix(prefix_slice, &expanded_trailing_cb);
+    EXPECT_FALSE(expanded_trailing_cb.found());
+  }
+}
+
+TEST_F(SystemDictionaryTest, ReverseLookupIndexIgnoresOutOfBoundsValueIds) {
+  Token t0 = {"あ", "亜", 500, 1, 1, Token::NONE};
+  Token t1 = {"い", "伊", 600, 2, 2, Token::NONE};
+  std::vector<Token*> source_tokens = {&t0, &t1};
+  BuildAndWriteSystemDictionary(source_tokens, source_tokens.size(), dic_fn_);
+
+  absl::StatusOr<std::string> raw_file = FileUtil::GetContents(dic_fn_);
+  ASSERT_OK(raw_file);
+
+  // Corrupt the 2-byte crammed value ID right before the 0xff token-array
+  // terminator so the second token claims a huge out-of-bounds value ID.
+  const size_t term_pos = raw_file->rfind('\xff');
+  ASSERT_NE(term_pos, std::string::npos);
+  ASSERT_GE(term_pos, 3u);
+  (*raw_file)[term_pos - 2] = '\xff';
+  (*raw_file)[term_pos - 1] = '\xff';
+
+  std::vector<uint32_t> aligned_words((raw_file->size() + 3) / 4, 0);
+  std::copy_n(raw_file->data(), raw_file->size(),
+              reinterpret_cast<char*>(aligned_words.data()));
+
+#ifdef NDEBUG
+  absl::StatusOr<std::unique_ptr<SystemDictionary>> dic =
+      SystemDictionary::Builder(
+          reinterpret_cast<const char*>(aligned_words.data()),
+          static_cast<int>(raw_file->size()))
+          .SetOptions(SystemDictionary::ENABLE_REVERSE_LOOKUP_INDEX)
+          .Build();
+  ASSERT_OK(dic);
+
+  CollectTokenCallback valid_cb;
+  (*dic)->LookupReverse("亜", &valid_cb);
+  EXPECT_FALSE(valid_cb.tokens().empty());
+
+  CollectTokenCallback corrupted_cb;
+  (*dic)->LookupReverse("伊", &corrupted_cb);
+  EXPECT_TRUE(corrupted_cb.tokens().empty());
+#elif defined(EXPECT_DEATH)
+  EXPECT_DEATH(
+      {
+        absl::StatusOr<std::unique_ptr<SystemDictionary>> dic =
+            SystemDictionary::Builder(
+                reinterpret_cast<const char*>(aligned_words.data()),
+                static_cast<int>(raw_file->size()))
+                .SetOptions(SystemDictionary::ENABLE_REVERSE_LOOKUP_INDEX)
+                .Build();
+        (void)dic;
+      },
+      "");
+#endif  // NDEBUG
 }
 
 }  // namespace

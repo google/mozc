@@ -272,6 +272,23 @@ struct ReverseLookupResult {
   int id_in_key_trie;
 };
 
+// Returns true if `value_id` is a valid index into `value_trie_`
+// (`0 <= value_id < max_num_values`). `-1` is a normal sentinel for tokens
+// without a value_trie_ entry (hiragana/katakana/same-as-prev). Any other
+// out-of-range ID indicates malformed dictionary data and triggers DLOG(FATAL)
+// when `log_on_error` is true.
+inline bool IsValidReverseLookupValueId(int value_id, uint32_t max_num_values,
+                                        bool log_on_error) {
+  if (static_cast<uint32_t>(value_id) < max_num_values) {
+    return true;
+  }
+  if (log_on_error && value_id != -1) {
+    DLOG(FATAL) << "Out-of-bounds reverse lookup value_id: " << value_id
+                << " max_num_values=" << max_num_values;
+  }
+  return false;
+}
+
 }  // namespace
 
 class SystemDictionary::ReverseLookupCache {
@@ -295,16 +312,33 @@ class SystemDictionary::ReverseLookupIndex {
   ReverseLookupIndex(const ReverseLookupIndex&) = delete;
   ReverseLookupIndex& operator=(const ReverseLookupIndex&) = delete;
   ReverseLookupIndex(const SystemDictionaryCodec& codec,
-                     const BitVectorBasedArray& token_array) {
-    // Gets id size.
+                     const BitVectorBasedArray& token_array,
+                     int max_num_values) {
+    // Guard against an empty or malformed value_trie_.
+    if (max_num_values <= 0) {
+      if (max_num_values < 0) {
+        DLOG(FATAL) << "Negative value_trie num_keys: " << max_num_values;
+      }
+      index_size_ = 0;
+      return;
+    }
+    const uint32_t max_values = static_cast<uint32_t>(max_num_values);
+    // Gets id size, ignoring out-of-range value IDs from malformed tokens so
+    // allocation stays bounded by value_trie.num_keys().
     int value_id_max = -1;
     for (TokenScanIterator iter(codec, token_array); !iter.Done();
          iter.Next()) {
       const TokenScanIterator::Result& result = iter.Get();
-      value_id_max = std::max(value_id_max, result.value_id);
+      if (IsValidReverseLookupValueId(result.value_id, max_values,
+                                      /*log_on_error=*/true)) {
+        value_id_max = std::max(value_id_max, result.value_id);
+      }
     }
 
-    CHECK_GE(value_id_max, 0);
+    if (value_id_max < 0) {
+      index_size_ = 0;
+      return;
+    }
     index_size_ = static_cast<size_t>(value_id_max) + 1;
     index_ = std::make_unique<ReverseLookupResultArray[]>(index_size_);
 
@@ -312,7 +346,8 @@ class SystemDictionary::ReverseLookupIndex {
     for (TokenScanIterator iter(codec, token_array); !iter.Done();
          iter.Next()) {
       const TokenScanIterator::Result& result = iter.Get();
-      if (result.value_id != -1) {
+      if (IsValidReverseLookupValueId(result.value_id, max_values,
+                                      /*log_on_error=*/false)) {
         DCHECK_LT(static_cast<size_t>(result.value_id), index_size_);
         ++(index_[result.value_id].size);
       }
@@ -327,7 +362,8 @@ class SystemDictionary::ReverseLookupIndex {
     for (TokenScanIterator iter(codec, token_array); !iter.Done();
          iter.Next()) {
       const TokenScanIterator::Result& result = iter.Get();
-      if (result.value_id == -1) {
+      if (!IsValidReverseLookupValueId(result.value_id, max_values,
+                                       /*log_on_error=*/false)) {
         continue;
       }
 
@@ -355,6 +391,11 @@ class SystemDictionary::ReverseLookupIndex {
       const absl::btree_set<uint32_t>& id_set,
       absl::btree_multimap<uint32_t, ReverseLookupResult>& result_map) const {
     for (const uint32_t id : id_set) {
+      // Normal when trailing value_trie_ IDs are not referenced by any indexed
+      // token (or were skipped as malformed in release builds).
+      if (id >= index_size_) {
+        continue;
+      }
       const ReverseLookupResultArray& result_array = index_[id];
       for (size_t i = 0; i < result_array.size; ++i) {
         result_map.emplace(id, result_array.results[i]);
@@ -494,8 +535,8 @@ void SystemDictionary::InitReverseLookupIndex() {
   if (reverse_lookup_index_ != nullptr) {
     return;
   }
-  reverse_lookup_index_ =
-      std::make_unique<ReverseLookupIndex>(codec_, token_array_);
+  reverse_lookup_index_ = std::make_unique<ReverseLookupIndex>(
+      codec_, token_array_, value_trie_.num_keys());
 }
 
 bool SystemDictionary::HasKey(absl::string_view key) const {
@@ -925,7 +966,7 @@ void SystemDictionary::LookupPrefix(absl::string_view key,
 
   if (!callback->IsKanaModifierInsensitiveConversion()) {
     RunCallbackOnEachPrefix(key_trie_, value_trie_, token_array_, codec_,
-                            frequent_pos_, key.data(), encoded_key, callback,
+                            frequent_pos_, key, encoded_key, callback,
                             // Select all tokens.
                             [](const TokenInfo& token_info) { return true; });
     return;
@@ -934,9 +975,9 @@ void SystemDictionary::LookupPrefix(absl::string_view key,
   char actual_key_buffer[LoudsTrie::kMaxDepth + 1];
   std::string actual_prefix;
   actual_prefix.reserve(key.size() * 3);
-  LookupPrefixWithKeyExpansionImpl(
-      key.data(), encoded_key, hiragana_expansion_table_, callback,
-      LoudsTrie::Node(), 0, false, actual_key_buffer, &actual_prefix);
+  LookupPrefixWithKeyExpansionImpl(key, encoded_key, hiragana_expansion_table_,
+                                   callback, LoudsTrie::Node(), 0, false,
+                                   actual_key_buffer, &actual_prefix);
 }
 
 void SystemDictionary::LookupExact(absl::string_view key,
