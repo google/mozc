@@ -40,7 +40,6 @@
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "base/util.h"
-#include "base/vlog.h"
 #include "dictionary/dictionary_token.h"
 #include "dictionary/system/words_info.h"
 
@@ -199,7 +198,11 @@ std::string EncodeDecodeKeyImpl(absl::string_view src) {
     } else {
       code -= offset;
     }
-    DCHECK_GT(code, 0);
+    // Guard against NUL bytes from malformed key_trie_ data or caller input.
+    if (code == 0) {
+      DLOG(FATAL) << "Unexpected NUL codepoint in dictionary key";
+      continue;
+    }
     Util::CodepointToUtf8Append(code, &dst);
   }
   return dst;
@@ -389,15 +392,103 @@ uint8_t ReadFlags(uint8_t val) {
   return ret;
 }
 
+constexpr size_t kMinEncodedTokenBytes = 2;
+constexpr size_t kMaxEncodedTokenBytes = 9;
+
+// Byte length of the POS field indexed by (flags & kPosTypeFlagMask) >> 2.
+constexpr uint8_t kPosEncodedBytes[4] = {1, 3, 2, 0};
+static_assert((kFrequentPosFlag >> 2) == 0);
+static_assert((kFullPosFlag >> 2) == 1);
+static_assert((kMonoPosFlag >> 2) == 2);
+static_assert((kSameAsPrevPosFlag >> 2) == 3);
+
+size_t GetPosEncodedBytes(uint8_t flags) {
+  return kPosEncodedBytes[(flags & kPosTypeFlagMask) >> 2];
+}
+
+size_t GetValueEncodedBytes(uint8_t flags) {
+  if ((flags & kValueTypeFlagMask) == kNormalValueFlag) {
+    return (flags & kCrammedIDFlag) ? 2 : 3;
+  }
+  return 0;
+}
+
+// Validates that `[p, end)` contains at least `needed` bytes for a multi-byte
+// encoded value entry. Fails loudly via DLOG(FATAL) on truncated malformed
+// value_trie_ data in debug builds and fails closed in release builds.
+inline bool HasEncodedValueBytes(const uint8_t* p, const uint8_t* end,
+                                 size_t needed) {
+  if (static_cast<size_t>(end - p) < needed) {
+    DLOG(FATAL) << "Truncated encoded value: remaining=" << (end - p)
+                << " needed=" << needed;
+    return false;
+  }
+  return true;
+}
+
+// Decodes a `kValueCharMarkCodepoint` sequence starting at `p`, advancing `p`
+// and storing the decoded codepoint in `c`. Returns false on truncated
+// malformed `value_trie_` data.
+inline bool DecodeCodepointValue(const uint8_t*& p, const uint8_t* end,
+                                 int& c) {
+  if (!HasEncodedValueBytes(p, end, 2)) {
+    return false;
+  }
+  const size_t needed = 2 + ((p[1] & kValueCharMarkCodepointMiddle0) ? 0 : 1) +
+                        ((p[1] & kValueCharMarkCodepointRight0) ? 0 : 1);
+  if (!HasEncodedValueBytes(p, end, needed)) {
+    return false;
+  }
+  c = ((p[1] & kValueCharMarkCodepointLeftMask) << 16);
+  int pos = 2;
+  if (!(p[1] & kValueCharMarkCodepointMiddle0)) {
+    c += (p[pos++] << 8);
+  }
+  if (!(p[1] & kValueCharMarkCodepointRight0)) {
+    c += p[pos++];
+  }
+  p += pos;
+  return true;
+}
+
+// Validates that `data` (already checked for `>= kMinEncodedTokenBytes`) holds
+// a complete encoded token, given the byte offset of the cost field
+// (`cost_offset`) and the combined POS + value byte length (`extra_bytes`).
+inline bool HasValidEncodedTokenBounds(absl::Span<const uint8_t> data,
+                                       size_t cost_offset, size_t extra_bytes) {
+  const size_t size = data.size();
+  if (size >= kMaxEncodedTokenBytes) {
+    return true;
+  }
+  if (size <= cost_offset) {
+    DLOG(FATAL) << "Truncated encoded token before cost: size=" << size
+                << " cost_offset=" << cost_offset;
+    return false;
+  }
+  const size_t cost_bytes = (data[cost_offset] & kSmallCostFlag) ? 1 : 2;
+  const size_t total_bytes = 1 + cost_bytes + extra_bytes;
+  if (size < total_bytes) {
+    DLOG(FATAL) << "Truncated encoded token: size=" << size
+                << " total_bytes=" << total_bytes;
+    return false;
+  }
+  return true;
+}
+
 void DecodeCost(absl::Span<const uint8_t> data, TokenInfo& token_info,
                 size_t& offset) {
   DCHECK(token_info.token);
-  if (data[offset] & kSmallCostFlag) {
-    token_info.token->cost = ((data[offset] & kSmallCostMask) << 8);
+  // `DecodeToken` validated the full token length; index via `data.data()` to
+  // avoid redundant `absl::Span::operator[]` hardening checks.
+  const uint8_t* ptr = data.data();
+  DCHECK_LT(offset, data.size());
+  if (ptr[offset] & kSmallCostFlag) {
+    token_info.token->cost = ((ptr[offset] & kSmallCostMask) << 8);
     offset += 1;
   } else {
-    token_info.token->cost = (data[offset] << 8);
-    token_info.token->cost += data[offset + 1];
+    DCHECK_LT(offset + 1, data.size());
+    token_info.token->cost = (ptr[offset] << 8);
+    token_info.token->cost += ptr[offset + 1];
     offset += 2;
   }
 }
@@ -405,11 +496,15 @@ void DecodeCost(absl::Span<const uint8_t> data, TokenInfo& token_info,
 void DecodePos(absl::Span<const uint8_t> data, uint8_t flags,
                TokenInfo& token_info, size_t& offset) {
   DCHECK(token_info.token);
+  // `DecodeToken` validated the full token length; index via `data.data()` to
+  // avoid redundant `absl::Span::operator[]` hardening checks.
+  const uint8_t* ptr = data.data();
   const uint8_t pos_flag = (flags & kPosTypeFlagMask);
   Token* token = token_info.token;
   switch (pos_flag) {
     case kFrequentPosFlag: {
-      const int pos_id = data[offset];
+      DCHECK_LT(offset, data.size());
+      const int pos_id = ptr[offset];
       token_info.pos_type = TokenInfo::FREQUENT_POS;
       token_info.id_in_frequent_pos_map = pos_id;
       offset += 1;
@@ -420,17 +515,19 @@ void DecodePos(absl::Span<const uint8_t> data, uint8_t flags,
       break;
     }
     case kMonoPosFlag: {
-      const uint16_t id = ((data[offset + 1] << 8) | data[offset]);
+      DCHECK_LT(offset + 1, data.size());
+      const uint16_t id = ((ptr[offset + 1] << 8) | ptr[offset]);
       token->lid = id;
       token->rid = id;
       offset += 2;
       break;
     }
     case kFullPosFlag: {
-      token->lid = data[offset];
-      token->lid += ((data[offset + 1] & 0x0f) << 8);
-      token->rid = (data[offset + 1] >> 4);
-      token->rid += (data[offset + 2] << 4);
+      DCHECK_LT(offset + 2, data.size());
+      token->lid = ptr[offset];
+      token->lid += ((ptr[offset + 1] & 0x0f) << 8);
+      token->rid = (ptr[offset + 1] >> 4);
+      token->rid += (ptr[offset + 2] << 4);
       offset += 3;
       break;
     }
@@ -443,6 +540,9 @@ void DecodePos(absl::Span<const uint8_t> data, uint8_t flags,
 
 void DecodeValueInfo(absl::Span<const uint8_t> data, uint8_t flags,
                      TokenInfo& token_info, size_t& offset) {
+  // `DecodeToken` validated the full token length; index via `data.data()` to
+  // avoid redundant `absl::Span::operator[]` hardening checks.
+  const uint8_t* ptr = data.data();
   const uint8_t value_flag = (flags & kValueTypeFlagMask);
   switch (value_flag) {
     case kAsIsHiraganaValueFlag: {
@@ -459,12 +559,14 @@ void DecodeValueInfo(absl::Span<const uint8_t> data, uint8_t flags,
     }
     case kNormalValueFlag: {
       token_info.value_type = TokenInfo::DEFAULT_VALUE;
-      uint32_t id = ((data[offset + 1] << 8) | data[offset]);
+      DCHECK_LT(offset + 1, data.size());
+      uint32_t id = ((ptr[offset + 1] << 8) | ptr[offset]);
       if (flags & kCrammedIDFlag) {
-        id |= ((data[0] & kUpperCrammedIDMask) << 16);
+        id |= ((ptr[0] & kUpperCrammedIDMask) << 16);
         offset += 2;
       } else {
-        id |= (data[offset + 2] << 16);
+        DCHECK_LT(offset + 2, data.size());
+        id |= (ptr[offset + 2] << 16);
         offset += 3;
       }
       token_info.id_in_value_trie = id;
@@ -477,22 +579,43 @@ void DecodeValueInfo(absl::Span<const uint8_t> data, uint8_t flags,
   }
 }
 
-// Get value id only for reverse conversion
-void ReadValueInfo(absl::Span<const uint8_t> data, uint8_t flags, int& value_id,
+// Reads the value ID for reverse conversion. Returns false if |data| does not
+// contain enough bytes through the value field.
+bool ReadValueInfo(absl::Span<const uint8_t> data, uint8_t flags, int& value_id,
                    size_t& offset) {
-  value_id = -1;
   const uint8_t value_flag = (flags & kValueTypeFlagMask);
   if (value_flag == kNormalValueFlag) {
-    uint32_t id = ((data[offset + 1] << 8) | data[offset]);
+    const size_t value_bytes = (flags & kCrammedIDFlag) ? 2 : 3;
+    // Guard against truncated malformed token streams.
+    if (data.size() < offset + value_bytes) {
+      DLOG(FATAL) << "Truncated token value field: size=" << data.size()
+                  << " needed=" << (offset + value_bytes);
+      value_id = -1;
+      return false;
+    }
+    // Bounds are validated above; index via `data.data()` to avoid redundant
+    // `absl::Span::operator[]` hardening checks.
+    const uint8_t* ptr = data.data();
+    uint32_t id = ((ptr[offset + 1] << 8) | ptr[offset]);
     if (flags & kCrammedIDFlag) {
-      id |= ((data[0] & kUpperCrammedIDMask) << 16);
+      id |= ((ptr[0] & kUpperCrammedIDMask) << 16);
       offset += 2;
     } else {
-      id |= (data[offset + 2] << 16);
+      id |= (ptr[offset + 2] << 16);
       offset += 3;
     }
     value_id = id;
+    return true;
   }
+  // Guard against truncated malformed token streams.
+  if (data.size() < offset) {
+    DLOG(FATAL) << "Truncated token before value field: size=" << data.size()
+                << " offset=" << offset;
+    value_id = -1;
+    return false;
+  }
+  value_id = -1;
+  return true;
 }
 
 }  // namespace
@@ -591,12 +714,14 @@ std::string SystemDictionaryCodec::EncodeValue(absl::string_view src) const {
       if (right != 0) {
         dst.push_back(right);
       }
-    } else {
-      DCHECK_LE(c, 0x10ffff);
-      // Other charaters encoded into 3bytes.
+    } else if (c <= 0x10ffff) {
+      // Other characters encoded into 3 bytes.
       dst.push_back(kValueCharMarkOtherUcs2);
       dst.push_back((c >> 8) & 255);
       dst.push_back(c & 255);
+    } else {
+      // Guard against invalid Unicode codepoints (> U+10FFFF).
+      DLOG(FATAL) << "Codepoint out of Unicode range: " << c;
     }
   }
 
@@ -619,36 +744,45 @@ std::string SystemDictionaryCodec::DecodeValue(absl::string_view src) const {
       c = 0x30a1 + p[0] - kValueKatakanaOffset;
       p += 1;
     } else if (cc == kValueCharMarkAscii) {
+      if (!HasEncodedValueBytes(p, end, 2)) {
+        break;
+      }
       // Ascii
       c = p[1];
       p += 2;
     } else if (cc == kValueCharMarkXX00) {
+      if (!HasEncodedValueBytes(p, end, 2)) {
+        break;
+      }
       // xx00
       c = (p[1] << 8);
       p += 2;
     } else if (cc == kValueCharMarkCodepoint) {
       // UCS4
-      c = ((p[1] & kValueCharMarkCodepointLeftMask) << 16);
-      int pos = 2;
-      if (!(p[1] & kValueCharMarkCodepointMiddle0)) {
-        c += (p[pos++] << 8);
+      if (!DecodeCodepointValue(p, end, c)) {
+        break;
       }
-      if (!(p[1] & kValueCharMarkCodepointRight0)) {
-        c += p[pos++];
-      }
-      p += pos;
     } else if (cc == kValueCharMarkOtherUcs2) {
+      if (!HasEncodedValueBytes(p, end, 3)) {
+        break;
+      }
       // other
       c = (p[1] << 8);
       c += p[2];
       p += 3;
-    } else if (cc < kValueHiraganaOffset) {
+    } else if (kValueKanjiOffset <= cc && cc < kValueHiraganaOffset) {
+      if (!HasEncodedValueBytes(p, end, 2)) {
+        break;
+      }
       // Frequent kanji
       c = (((p[0] - kValueKanjiOffset) << 8) + 0x4e00);
       c += p[1];
       p += 2;
     } else {
-      MOZC_VLOG(1) << "should never come here";
+      // Guard against malformed byte values in value_trie_.
+      DLOG(FATAL) << "Invalid encoded value byte: " << cc;
+      p += 1;
+      continue;
     }
     Util::CodepointToUtf8Append(c, &dst);
   }
@@ -709,10 +843,22 @@ std::string SystemDictionaryCodec::EncodeToken(
 bool SystemDictionaryCodec::DecodeToken(absl::Span<const uint8_t> data,
                                         TokenInfo& token_info,
                                         size_t& read_bytes) const {
-  DCHECK(!data.empty());
   DCHECK(token_info.token);
+  // Guard against truncated malformed token streams.
+  if (data.size() < kMinEncodedTokenBytes) {
+    DLOG(FATAL) << "Truncated encoded token: size=" << data.size();
+    read_bytes = 0;
+    return false;
+  }
 
   const uint8_t flags = ReadFlags(data[0]);
+  const size_t pos_bytes = GetPosEncodedBytes(flags);
+  if (!HasValidEncodedTokenBounds(data, /*cost_offset=*/1 + pos_bytes,
+                                  pos_bytes + GetValueEncodedBytes(flags))) {
+    read_bytes = 0;
+    return false;
+  }
+
   if (flags & kSpellingCorrectionFlag) {
     token_info.token->attributes = Token::READING_CORRECTION;
   }
@@ -721,33 +867,36 @@ bool SystemDictionaryCodec::DecodeToken(absl::Span<const uint8_t> data,
   DecodePos(data, flags, token_info, offset);        // <= 3bytes
   DecodeCost(data, token_info, offset);              // <= 2bytes
   DecodeValueInfo(data, flags, token_info, offset);  // <= 3bytes
-  DCHECK_LE(offset, 9u);
+  DCHECK_LE(offset, kMaxEncodedTokenBytes);
   read_bytes = offset;
   return !(flags & kLastTokenFlag);
 }
 
 bool SystemDictionaryCodec::ReadTokenForReverseLookup(
     absl::Span<const uint8_t> data, int& value_id, size_t& read_bytes) const {
-  DCHECK(!data.empty());
+  // Guard against truncated malformed token streams.
+  if (data.size() < kMinEncodedTokenBytes) {
+    DLOG(FATAL) << "Truncated token for reverse lookup: size=" << data.size();
+    value_id = -1;
+    read_bytes = 0;
+    return false;
+  }
 
   const uint8_t flags = ReadFlags(data[0]);
-  size_t offset = 1;
-  // Read pos
-  const uint8_t pos_flag = (flags & kPosTypeFlagMask);
-  if (pos_flag == kFrequentPosFlag) {
-    offset += 1;
-  } else if (pos_flag == kMonoPosFlag) {
-    offset += 2;
-  } else if (pos_flag == kFullPosFlag) {
-    offset += 3;
+  size_t offset = 1 + GetPosEncodedBytes(flags);
+  // Guard against truncated malformed token streams.
+  if (data.size() <= offset) {
+    DLOG(FATAL) << "Truncated token before cost: size=" << data.size()
+                << " offset=" << offset;
+    value_id = -1;
+    read_bytes = 0;
+    return false;
   }
-  // Read cost
-  if ((data[offset] & kSmallCostFlag)) {
-    offset += 1;
-  } else {
-    offset += 2;
+  offset += (data[offset] & kSmallCostFlag) ? 1 : 2;
+  if (!ReadValueInfo(data, flags, value_id, offset)) {
+    read_bytes = 0;
+    return false;
   }
-  ReadValueInfo(data, flags, value_id, offset);
   read_bytes = offset;
   return !(flags & kLastTokenFlag);
 }

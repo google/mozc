@@ -215,7 +215,16 @@ class TokenScanIterator {
   };
 
   void NextInternal() {
-    if (tokens_data_[offset_] == termination_flag_) {
+    // Guard against malformed token streams missing the termination flag.
+    if (offset_ >= tokens_data_.size()) {
+      DLOG(FATAL) << "TokenScanIterator reached end without termination flag: "
+                  << "offset=" << offset_ << " size=" << tokens_data_.size();
+      state_ = DONE;
+      return;
+    }
+    const uint8_t* ptr = tokens_data_.data();
+    // Normal end-of-table sentinel (0xff).
+    if (ptr[offset_] == termination_flag_) {
       state_ = DONE;
       return;
     }
@@ -223,9 +232,16 @@ class TokenScanIterator {
     result_.value_id = -1;
     result_.index = index_;
     result_.tokens_offset = tokens_offset_;
-    const bool is_last_token = !(codec_.ReadTokenForReverseLookup(
-        tokens_data_.subspan(offset_), result_.value_id, read_bytes));
-    if (is_last_token) {
+    const bool has_more = codec_.ReadTokenForReverseLookup(
+        absl::MakeConstSpan(ptr + offset_, tokens_data_.size() - offset_),
+        result_.value_id, read_bytes);
+    // Stop if ReadTokenForReverseLookup failed on malformed data (already
+    // logged by ReadTokenForReverseLookup).
+    if (read_bytes == 0) {
+      state_ = DONE;
+      return;
+    }
+    if (!has_more) {
       size_t tokens_size = offset_ + read_bytes - tokens_offset_;
       if (tokens_size < kMinTokenArrayBlobSize) {
         tokens_size = kMinTokenArrayBlobSize;

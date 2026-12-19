@@ -47,7 +47,6 @@ mozc_cc_library(
     deps = [
         ":words_info",
         "//base:util",
-        "//base:vlog",
         "//dictionary:dictionary_token",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:check",
@@ -62,11 +61,14 @@ mozc_cc_test(
     srcs = ["codec_test.cc"],
     deps = [
         ":codec",
+        ":token_decode_iterator",
         ":words_info",
         "//base:random",
         "//base:util",
         "//base/container:arena",
         "//dictionary:dictionary_token",
+        "//storage/louds:louds_trie",
+        "//storage/louds:louds_trie_builder",
         "//testing:gunit_main",
         "@com_google_absl//absl/log:check",
         "@com_google_absl//absl/random:distributions",

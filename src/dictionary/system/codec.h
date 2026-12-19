@@ -81,14 +81,16 @@ class SystemDictionaryCodec {
   // Compress tokens
   std::string EncodeTokens(absl::Span<const TokenInfo> tokens) const;
 
-  // Decompress a token.
+  // Decompresses a token. Returns false and sets read_bytes = 0 if |data| does
+  // not contain enough bytes for the encoded token; otherwise sets read_bytes
+  // to the consumed byte length and returns false iff this token is the last
+  // token for the key.
   bool DecodeToken(absl::Span<const uint8_t> data, TokenInfo& token_info,
                    size_t& read_bytes) const;
 
-  // Read a token for reverse lookup
-  // If the token have value id, assign it to |id_in_value_trie|
-  // otherwise assign -1
-  // Return false if a token is the last token for a certain key
+  // Reads a token for reverse lookup. If the token has a value id, assigns it
+  // to value_id; otherwise assigns -1. Returns false if |data| is truncated
+  // (read_bytes = 0) or if the token is the last token for a certain key.
   bool ReadTokenForReverseLookup(absl::Span<const uint8_t> data, int& value_id,
                                  size_t& read_bytes) const;
 

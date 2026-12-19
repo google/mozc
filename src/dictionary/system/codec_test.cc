@@ -44,7 +44,10 @@
 #include "base/random.h"
 #include "base/util.h"
 #include "dictionary/dictionary_token.h"
+#include "dictionary/system/token_decode_iterator.h"
 #include "dictionary/system/words_info.h"
+#include "storage/louds/louds_trie.h"
+#include "storage/louds/louds_trie_builder.h"
 #include "testing/gunit.h"
 
 namespace mozc {
@@ -709,6 +712,235 @@ TEST_F(SystemDictionaryCodecTest, CodecTest) {
     EXPECT_EQ(decoded, original);
     EXPECT_EQ(codec->GetDecodedKeyLength(encoded), decoded.size());
   }
+}
+
+TEST_F(SystemDictionaryCodecTest, TruncatedSpanDecodeTokenFailsClosed) {
+  auto codec = std::make_unique<SystemDictionaryCodec>();
+  for (int trial = 0; trial < 30; ++trial) {
+    ResetAllTokens();
+    InitTokens(1);
+    SetRandPos();
+    SetRandCost();
+    SetRandValue();
+    SetRandLabel();
+    const std::string encoded = codec->EncodeTokens(source_tokens_);
+    ASSERT_FALSE(encoded.empty());
+
+#ifdef NDEBUG
+    for (size_t prefix_len = 0; prefix_len < encoded.size(); ++prefix_len) {
+      const std::vector<uint8_t> truncated(
+          reinterpret_cast<const uint8_t*>(encoded.data()),
+          reinterpret_cast<const uint8_t*>(encoded.data()) + prefix_len);
+      Token token;
+      TokenInfo decoded_info(&token);
+      size_t read_bytes = 999;
+      EXPECT_FALSE(codec->DecodeToken(truncated, decoded_info, read_bytes));
+      EXPECT_EQ(read_bytes, 0u);
+
+      int value_id = 42;
+      read_bytes = 999;
+      EXPECT_FALSE(
+          codec->ReadTokenForReverseLookup(truncated, value_id, read_bytes));
+      EXPECT_EQ(value_id, -1);
+      EXPECT_EQ(read_bytes, 0u);
+    }
+#endif  // NDEBUG
+
+    const absl::Span<const uint8_t> full_span(
+        reinterpret_cast<const uint8_t*>(encoded.data()), encoded.size());
+    Token token;
+    TokenInfo decoded_info(&token);
+    size_t read_bytes = 0;
+    EXPECT_FALSE(codec->DecodeToken(full_span, decoded_info, read_bytes));
+    EXPECT_EQ(read_bytes, encoded.size());
+  }
+
+#if !defined(NDEBUG) && defined(EXPECT_DEATH)
+  // Verify DLOG(FATAL) fires on representative truncated token lengths in debug
+  // builds (short header, mid-token, and truncated value field).
+  ResetAllTokens();
+  InitTokens(1);
+  source_tokens_[0].pos_type = TokenInfo::DEFAULT_POS;
+  source_tokens_[0].token->lid = 100;
+  source_tokens_[0].token->rid = 200;
+  source_tokens_[0].cost_type = TokenInfo::DEFAULT_COST;
+  source_tokens_[0].token->cost = 1234;
+  source_tokens_[0].value_type = TokenInfo::DEFAULT_VALUE;
+  source_tokens_[0].id_in_value_trie = 100000;
+  const std::string encoded = codec->EncodeTokens(source_tokens_);
+  ASSERT_GT(encoded.size(), 3u);
+
+  const std::vector<size_t> truncated_lengths = {1u, 2u, encoded.size() - 1};
+  for (size_t prefix_len : truncated_lengths) {
+    const std::vector<uint8_t> truncated(
+        reinterpret_cast<const uint8_t*>(encoded.data()),
+        reinterpret_cast<const uint8_t*>(encoded.data()) + prefix_len);
+    EXPECT_DEATH(
+        {
+          Token token;
+          TokenInfo decoded_info(&token);
+          size_t read_bytes = 0;
+          codec->DecodeToken(truncated, decoded_info, read_bytes);
+        },
+        "Truncated encoded token");
+    EXPECT_DEATH(
+        {
+          int value_id = 0;
+          size_t read_bytes = 0;
+          codec->ReadTokenForReverseLookup(truncated, value_id, read_bytes);
+        },
+        "Truncated token");
+  }
+#endif  // !defined(NDEBUG) && defined(EXPECT_DEATH)
+}
+
+TEST_F(SystemDictionaryCodecTest, TruncatedAndMalformedDecodeValueFailsClosed) {
+  auto codec = std::make_unique<SystemDictionaryCodec>();
+  const std::vector<std::string> samples = {
+      "A",
+      Util::CodepointToUtf8(0x0100),
+      "★",
+      "漢",
+      Util::CodepointToUtf8(0x20000),
+      Util::CodepointToUtf8(0x20100),
+      Util::CodepointToUtf8(0x20001),
+      "𠮟",
+  };
+  EXPECT_TRUE(codec->DecodeValue("").empty());
+  for (const std::string& sample : samples) {
+    const std::string encoded = codec->EncodeValue(sample);
+    ASSERT_FALSE(encoded.empty());
+#ifdef NDEBUG
+    for (size_t prefix_len = 1; prefix_len < encoded.size(); ++prefix_len) {
+      const std::string truncated = encoded.substr(0, prefix_len);
+      EXPECT_TRUE(codec->DecodeValue(truncated).empty());
+    }
+#endif  // NDEBUG
+    EXPECT_EQ(codec->DecodeValue(encoded), sample);
+  }
+#ifdef NDEBUG
+  EXPECT_TRUE(codec->DecodeValue(absl::string_view("\x00", 1)).empty());
+#elif defined(EXPECT_DEATH)
+  const std::string encoded_ascii = codec->EncodeValue("A");
+  ASSERT_GT(encoded_ascii.size(), 1u);
+  EXPECT_DEATH(codec->DecodeValue(encoded_ascii.substr(0, 1)), "");
+
+  const std::string encoded_codepoint = codec->EncodeValue("𠮟");
+  ASSERT_GT(encoded_codepoint.size(), 2u);
+  EXPECT_DEATH(codec->DecodeValue(encoded_codepoint.substr(0, 2)),
+               "Truncated encoded value");
+  EXPECT_DEATH(codec->DecodeValue(
+                   encoded_codepoint.substr(0, encoded_codepoint.size() - 1)),
+               "Truncated encoded value");
+
+  EXPECT_DEATH(codec->DecodeValue(absl::string_view("\x00", 1)), "");
+#endif  // NDEBUG
+}
+
+TEST_F(SystemDictionaryCodecTest, TokenDecodeIteratorBoundsChecks) {
+  SystemDictionaryCodec codec;
+  storage::louds::LoudsTrieBuilder trie_builder;
+  trie_builder.Add(codec.EncodeValue("漢字"));
+  trie_builder.Build();
+  storage::louds::LoudsTrie value_trie;
+  ASSERT_TRUE(value_trie.Open(trie_builder.image()));
+
+  const std::vector<uint32_t> frequent_pos = {(10u << 16) | 20u};
+
+  // Empty span stops immediately without dereferencing memory.
+#ifdef NDEBUG
+  {
+    TokenDecodeIterator iter(codec, value_trie, frequent_pos, "かんじ", {});
+    EXPECT_TRUE(iter.Done());
+  }
+#elif defined(EXPECT_DEATH)
+  EXPECT_DEATH(
+      (TokenDecodeIterator(codec, value_trie, frequent_pos, "かんじ", {})), "");
+#endif  // NDEBUG
+
+  // First token valid, second token truncated: yields first token then stops.
+  ResetAllTokens();
+  InitTokens(2);
+  source_tokens_[0].pos_type = TokenInfo::FREQUENT_POS;
+  source_tokens_[0].id_in_frequent_pos_map = 0;
+  source_tokens_[0].cost_type = TokenInfo::DEFAULT_COST;
+  source_tokens_[0].token->cost = 1234;
+  source_tokens_[0].value_type = TokenInfo::DEFAULT_VALUE;
+  source_tokens_[0].id_in_value_trie =
+      trie_builder.GetId(codec.EncodeValue("漢字"));
+
+  source_tokens_[1].pos_type = TokenInfo::SAME_AS_PREV_POS;
+  source_tokens_[1].cost_type = TokenInfo::DEFAULT_COST;
+  source_tokens_[1].token->cost = 2345;
+  source_tokens_[1].value_type = TokenInfo::AS_IS_HIRAGANA;
+
+  const std::string encoded = codec.EncodeTokens(source_tokens_);
+  ASSERT_GT(encoded.size(), 2u);
+  const std::vector<uint8_t> truncated(
+      reinterpret_cast<const uint8_t*>(encoded.data()),
+      reinterpret_cast<const uint8_t*>(encoded.data()) + encoded.size() - 1);
+  {
+    TokenDecodeIterator iter(codec, value_trie, frequent_pos, "かんじ",
+                             truncated);
+    ASSERT_FALSE(iter.Done());
+    EXPECT_EQ(iter.Get().token->value, "漢字");
+    EXPECT_EQ(iter.Get().token->lid, 10);
+    EXPECT_EQ(iter.Get().token->rid, 20);
+#ifdef NDEBUG
+    iter.Next();
+    EXPECT_TRUE(iter.Done());
+#elif defined(EXPECT_DEATH)
+    EXPECT_DEATH(iter.Next(), "");
+#endif  // NDEBUG
+  }
+
+  // Out-of-bounds frequent_pos index stops immediately.
+  const absl::Span<const uint8_t> encoded_span(
+      reinterpret_cast<const uint8_t*>(encoded.data()), encoded.size());
+#ifdef NDEBUG
+  {
+    TokenDecodeIterator iter(codec, value_trie, /*frequent_pos=*/{}, "かんじ",
+                             encoded_span);
+    EXPECT_TRUE(iter.Done());
+  }
+#elif defined(EXPECT_DEATH)
+  EXPECT_DEATH((TokenDecodeIterator(codec, value_trie, /*frequent_pos=*/{},
+                                    "かんじ", encoded_span)),
+               "");
+#endif  // NDEBUG
+}
+
+TEST_F(SystemDictionaryCodecTest, MalformedNullAndOverrangeCodepointsAreSafe) {
+  SystemDictionaryCodec codec;
+  const absl::string_view key_with_nulls("a\0b\0", 4);
+  const absl::string_view overrange_utf8(
+      "\xF8\x88\x80\x80\x80"
+      "A",
+      6);
+  storage::louds::LoudsTrie empty_value_trie;
+  constexpr uint8_t kMalformedSameAsPrevFirstToken[] = {0x8f, 0x81};
+
+#ifdef NDEBUG
+  EXPECT_EQ(codec.DecodeKey(codec.EncodeKey(key_with_nulls)), "ab");
+  EXPECT_EQ(codec.DecodeKey(absl::string_view("\0\0", 2)), "");
+
+  // Overrange 5-byte UTF-8 sequence (> U+10FFFF) is skipped in release builds.
+  EXPECT_EQ(codec.DecodeValue(codec.EncodeValue(overrange_utf8)), "A");
+
+  // First token carrying SAME_AS_PREV_VALUE (with no preceding value_trie ID)
+  // stops cleanly in release builds.
+  TokenDecodeIterator iter(codec, empty_value_trie, /*frequent_pos=*/{}, "あ",
+                           kMalformedSameAsPrevFirstToken);
+  EXPECT_TRUE(iter.Done());
+#elif defined(EXPECT_DEATH)
+  EXPECT_DEATH(codec.EncodeKey(key_with_nulls), "");
+  EXPECT_DEATH(codec.DecodeKey(absl::string_view("\0\0", 2)), "");
+  EXPECT_DEATH(codec.EncodeValue(overrange_utf8), "");
+  EXPECT_DEATH((TokenDecodeIterator(codec, empty_value_trie,
+                                    /*frequent_pos=*/{}, "あ",
+                                    kMalformedSameAsPrevFirstToken)),
+               "");
+#endif  // NDEBUG
 }
 
 }  // namespace dictionary
