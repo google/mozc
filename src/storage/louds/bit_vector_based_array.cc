@@ -52,6 +52,7 @@ constexpr size_t kLb1CacheSize = 0;
 bool BitVectorBasedArray::Open(absl::Span<const uint8_t> image) {
   Close();
   constexpr size_t kHeaderSize = 4 * sizeof(uint32_t);
+  // Reject empty or truncated images.
   if (image.size() < kHeaderSize) {
     return false;
   }
@@ -79,6 +80,11 @@ bool BitVectorBasedArray::Open(absl::Span<const uint8_t> image) {
 
   index_.Init(ptr, static_cast<int>(index_length), kLb0CacheSize,
               kLb1CacheSize);
+  // Reject bit vectors without any 0-bit element delimiters.
+  if (index_.GetNum0Bits() <= 0) {
+    Close();
+    return false;
+  }
   base_length_ = base_length;
   step_length_ = step_length;
   data_ = image.subspan(kHeaderSize + index_length);
@@ -96,6 +102,10 @@ const char* BitVectorBasedArray::Get(size_t index, size_t* length) const {
   DCHECK(length);
   const absl::Span<const uint8_t> span = GetSpan(index);
   *length = span.size();
+  // Return a non-null empty string for out-of-bounds or empty spans.
+  if (span.empty()) {
+    return "";
+  }
   return reinterpret_cast<const char*>(span.data());
 }
 

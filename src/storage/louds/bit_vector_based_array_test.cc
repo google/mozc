@@ -94,11 +94,43 @@ TEST_F(BitVectorBasedArrayTest, Get) {
 
   // Out-of-range element index returns an empty slice safely.
   size_t oob_length = 123;
-  array.Get(1000, &oob_length);
+  const char* oob_ptr = array.Get(1000, &oob_length);
   EXPECT_EQ(oob_length, 0);
+  EXPECT_NE(oob_ptr, nullptr);
   EXPECT_TRUE(array.GetSpan(1000).empty());
 
   array.Close();
+}
+
+TEST_F(BitVectorBasedArrayTest, QueriesAreSafeWhenClosedOrReopenFails) {
+  const auto expect_empty_closed_state = [](const BitVectorBasedArray& array) {
+    size_t length = 123;
+    const char* ptr = array.Get(0, &length);
+    EXPECT_EQ(length, 0);
+    EXPECT_NE(ptr, nullptr);
+    EXPECT_TRUE(array.GetSpan(0).empty());
+    EXPECT_TRUE(array.data().empty());
+  };
+
+  BitVectorBasedArray array;
+  expect_empty_closed_state(array);
+
+  BitVectorBasedArrayBuilder builder;
+  builder.Add("mozc");
+  builder.SetSize(4, 2);
+  builder.Build();
+  ASSERT_TRUE(array.Open(builder.image()));
+  EXPECT_EQ(array.GetSpan(0).size(), 4);
+
+  // A failed re-Open must reset previously opened spans instead of leaving
+  // stale pointers behind.
+  EXPECT_FALSE(array.Open(absl::string_view("short")));
+  expect_empty_closed_state(array);
+
+  ASSERT_TRUE(array.Open(builder.image()));
+  EXPECT_EQ(array.GetSpan(0).size(), 4);
+  array.Close();
+  expect_empty_closed_state(array);
 }
 
 TEST_F(BitVectorBasedArrayTest, RejectsInvalidHeaderAndElementBounds) {
@@ -108,6 +140,11 @@ TEST_F(BitVectorBasedArrayTest, RejectsInvalidHeaderAndElementBounds) {
 
   alignas(uint32_t) uint32_t short_buf[3] = {4, 4, 2};
   EXPECT_FALSE(array.Open(AsByteSpan(short_buf)));
+
+  // A 15-byte prefix of an otherwise valid image must be rejected before
+  // reading the 16-byte header.
+  alignas(uint32_t) uint32_t truncated_header[5] = {4, 4, 2, 0, 0x00u};
+  EXPECT_FALSE(array.Open(AsByteSpan(truncated_header).first(15)));
 
   // index_length exceeds remaining_bytes (both large and off-by-1).
   {
@@ -144,6 +181,12 @@ TEST_F(BitVectorBasedArrayTest, RejectsInvalidHeaderAndElementBounds) {
     EXPECT_FALSE(array.Open(AsByteSpan(unaligned_idx)));
   }
 
+  // Bit vector with zero 0-bits (all 1s) is rejected.
+  {
+    alignas(uint32_t) uint32_t all_ones[5] = {4, 4, 1, 0, 0xffffffffu};
+    EXPECT_FALSE(array.Open(AsByteSpan(all_ones)));
+  }
+
   // Header passes Open(), but base_length exceeds remaining payload bytes.
   {
     alignas(uint32_t) uint32_t truncated_payload[6] = {
@@ -156,8 +199,9 @@ TEST_F(BitVectorBasedArrayTest, RejectsInvalidHeaderAndElementBounds) {
     };
     ASSERT_TRUE(array.Open(AsByteSpan(truncated_payload)));
     size_t length = 999;
-    array.Get(0, &length);
+    const char* ptr = array.Get(0, &length);
     EXPECT_EQ(length, 0);
+    EXPECT_NE(ptr, nullptr);
     EXPECT_TRUE(array.GetSpan(0).empty());
   }
 }

@@ -51,6 +51,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -156,6 +157,11 @@ void BuildHiraganaExpansionTable(const SystemDictionaryCodec& codec,
 
 inline absl::Span<const uint8_t> GetTokenArraySpan(
     const BitVectorBasedArray& token_array, int key_id) {
+  // Guard against invalid negative key IDs from malformed trie lookups.
+  if (key_id < 0) {
+    DLOG(FATAL) << "Negative key_id in GetTokenArraySpan: " << key_id;
+    return {};
+  }
   return token_array.GetSpan(static_cast<size_t>(key_id));
 }
 
@@ -205,6 +211,10 @@ class TokenScanIterator {
 
   void Next() {
     DCHECK_NE(state_, DONE);
+    // Fail-closed guard for release builds if a caller advances past DONE.
+    if (state_ == DONE) {
+      return;
+    }
     NextInternal();
   }
 
@@ -241,14 +251,30 @@ class TokenScanIterator {
       state_ = DONE;
       return;
     }
+    DCHECK_LE(read_bytes, tokens_data_.size() - offset_);
     if (!has_more) {
       size_t tokens_size = offset_ + read_bytes - tokens_offset_;
       if (tokens_size < kMinTokenArrayBlobSize) {
         tokens_size = kMinTokenArrayBlobSize;
       }
-      tokens_offset_ += static_cast<uint32_t>(tokens_size);
-      ++index_;
-      offset_ = tokens_offset_;
+      // Guard against malformed token streams where padding to
+      // kMinTokenArrayBlobSize would exceed the remaining token payload or
+      // overflow Result fields. In release builds, clamp offset_ to the end so
+      // the token already decoded into result_ is still yielded on this
+      // iteration and the next Next() terminates cleanly at offset_ >= size().
+      if (tokens_size > tokens_data_.size() - tokens_offset_ ||
+          tokens_size > std::numeric_limits<uint32_t>::max() - tokens_offset_ ||
+          index_ == std::numeric_limits<int>::max()) {
+        DLOG(FATAL) << "Token blob padding exceeds bounds or overflows fields: "
+                    << "tokens_offset=" << tokens_offset_
+                    << " tokens_size=" << tokens_size
+                    << " size=" << tokens_data_.size() << " index=" << index_;
+        offset_ = tokens_data_.size();
+      } else {
+        tokens_offset_ += static_cast<uint32_t>(tokens_size);
+        ++index_;
+        offset_ = tokens_offset_;
+      }
     } else {
       offset_ += read_bytes;
     }
@@ -939,6 +965,11 @@ SystemDictionary::LookupPrefixWithKeyExpansionImpl(
   if (key_pos == encoded_key.size()) {
     return Callback::TRAVERSE_CONTINUE;
   }
+  // Normal bound for overlong user queries exceeding LoudsTrie::kMaxDepth
+  // (actual_key_buffer has size LoudsTrie::kMaxDepth + 1).
+  if (key_pos >= LoudsTrie::kMaxDepth) {
+    return Callback::TRAVERSE_CONTINUE;
+  }
   const char current_char = encoded_key[key_pos];
   const ExpandedKey& chars = table.ExpandKey(current_char);
   for (key_trie_.MoveToFirstChild(&node); key_trie_.IsValidNode(node);
@@ -1022,7 +1053,13 @@ inline void AddKeyIdsOfAllPrefixes(const LoudsTrie& trie, absl::string_view key,
                                    absl::btree_set<uint32_t>& key_ids) {
   trie.PrefixSearch(key, [&](absl::string_view key, size_t prefix_len,
                              const LoudsTrie& trie, LoudsTrie::Node node) {
-    key_ids.insert(static_cast<uint32_t>(trie.GetKeyIdOfTerminalNode(node)));
+    const int id = trie.GetKeyIdOfTerminalNode(node);
+    // Guard against malformed trie terminal nodes returning negative IDs.
+    if (id < 0) {
+      DLOG(FATAL) << "Negative key ID from terminal node: " << id;
+      return;
+    }
+    key_ids.insert(static_cast<uint32_t>(id));
   });
 }
 
@@ -1138,6 +1175,13 @@ void SystemDictionary::RegisterReverseLookupResults(
     for (auto result_itr = range.first; result_itr != range.second;
          ++result_itr) {
       const ReverseLookupResult& reverse_result = result_itr->second;
+      // Guard against malformed reverse lookup offsets beyond tokens_data.
+      if (reverse_result.tokens_offset >= tokens_data.size()) {
+        DLOG(FATAL) << "ReverseLookupResult tokens_offset out of bounds: "
+                    << "offset=" << reverse_result.tokens_offset
+                    << " size=" << tokens_data.size();
+        continue;
+      }
 
       const absl::string_view encoded_key =
           key_trie_.RestoreKeyString(reverse_result.id_in_key_trie, buffer);

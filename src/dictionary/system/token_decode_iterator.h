@@ -113,6 +113,10 @@ inline TokenDecodeIterator::TokenDecodeIterator(
 
 inline void TokenDecodeIterator::Next() {
   DCHECK_NE(state_, DONE);
+  // Fail-closed guard for release builds if a caller advances past DONE.
+  if (state_ == DONE) {
+    return;
+  }
   if (state_ == LAST_TOKEN) {
     state_ = DONE;
     return;
@@ -121,6 +125,12 @@ inline void TokenDecodeIterator::Next() {
 }
 
 inline void TokenDecodeIterator::NextInternal() {
+  // Guard against empty token spans from malformed or out-of-bounds lookups.
+  if (data_.empty()) {
+    DLOG(FATAL) << "Empty token span in TokenDecodeIterator";
+    state_ = DONE;
+    return;
+  }
   // Reset token_info with preserving some needed info in previous token.
   const int prev_id_in_value_trie = token_info_.id_in_value_trie;
   token_info_.Clear();
@@ -159,6 +169,10 @@ inline void TokenDecodeIterator::NextInternal() {
   data_.remove_prefix(read_bytes);
   if (!has_more) {
     state_ = LAST_TOKEN;
+  } else if (data_.empty()) {
+    // Guard against malformed token streams missing kLastTokenFlag at span end.
+    DLOG(FATAL) << "Encoded token stream ended without kLastTokenFlag";
+    state_ = LAST_TOKEN;
   }
 
   // Fill remaining values.
@@ -191,8 +205,10 @@ inline void TokenDecodeIterator::NextInternal() {
       break;
     }
     default: {
-      LOG(DFATAL) << "unknown value_type: " << token_info_.value_type;
-      break;
+      // Guard against corrupted value_type values outside the enum.
+      DLOG(FATAL) << "unknown value_type: " << token_info_.value_type;
+      state_ = DONE;
+      return;
     }
   }
 
@@ -202,8 +218,9 @@ inline void TokenDecodeIterator::NextInternal() {
 
   if (token_info_.pos_type == TokenInfo::FREQUENT_POS) {
     // Guard against malformed frequent_pos indices exceeding the table bounds.
-    if (static_cast<size_t>(token_info_.id_in_frequent_pos_map) >=
-        frequent_pos_.size()) {
+    if (token_info_.id_in_frequent_pos_map < 0 ||
+        static_cast<size_t>(token_info_.id_in_frequent_pos_map) >=
+            frequent_pos_.size()) {
       DLOG(FATAL) << "Out-of-bounds frequent_pos index: id="
                   << token_info_.id_in_frequent_pos_map
                   << " size=" << frequent_pos_.size();

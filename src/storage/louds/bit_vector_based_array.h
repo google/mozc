@@ -56,8 +56,8 @@ class BitVectorBasedArray {
   }
   void Close();
 
-  // Returns a pointer to the element and its length. Sets *length = 0 if
-  // |index| or the computed element range is out of bounds.
+  // Returns a pointer to the element and its length. Returns ("", *length = 0)
+  // if |index| or the computed element range is out of bounds.
   // Note: the result may contain '\0' chars, or may NOT be '\0'-terminated.
   const char *Get(size_t index, size_t *length) const;
 
