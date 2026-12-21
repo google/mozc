@@ -265,11 +265,7 @@ TextDictionaryLoader::LoadReadingCorrectionTokens(
     token->lid = max_cost_token->lid;
     token->rid = max_cost_token->rid;
     token->cost = max_cost_token->cost + kCostPenalty;
-    // We don't set READING_CORRECTION. The entries in reading_correction
-    // data are also stored in rewriter/correction_rewriter.cc.
-    // reading_correction_rewriter annotates the spelling correction
-    // notations.
-    token->attributes = Token::NONE;
+    token->attributes = Token::READING_CORRECTION;
     tokens.push_back(std::move(token));
     ++reading_correction_size;
     if (--*limit <= 0) {

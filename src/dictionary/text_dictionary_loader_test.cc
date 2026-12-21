@@ -249,11 +249,15 @@ TEST_F(TextDictionaryLoaderTest, ReadingCorrectionTest) {
   loader->Load(dic_filename, reading_correction_filename);
   absl::Span<const std::unique_ptr<Token>> tokens = loader->tokens();
   ASSERT_EQ(tokens.size(), 4);
+  EXPECT_EQ(tokens[0]->key, "foo");
+  EXPECT_EQ(tokens[0]->value, "bar");
+  EXPECT_EQ(tokens[0]->attributes, Token::NONE);
   EXPECT_EQ(tokens[3]->key, "foobar_error");
   EXPECT_EQ(tokens[3]->value, "foobar");
   EXPECT_EQ(tokens[3]->lid, 10);
   EXPECT_EQ(tokens[3]->rid, 20);
   EXPECT_EQ(tokens[3]->cost, 30 + 2302);
+  EXPECT_EQ(tokens[3]->attributes, Token::READING_CORRECTION);
 }
 
 }  // namespace dictionary
