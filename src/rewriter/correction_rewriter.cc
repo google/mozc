@@ -56,6 +56,36 @@ namespace mozc {
 using ::mozc::converter::Attribute;
 using ::mozc::converter::Candidate;
 
+namespace {
+
+bool HasTypedContentKey(const Segments& segments, size_t seg_idx,
+                        const Candidate& candidate) {
+  if (candidate.content_key.empty()) {
+    return false;
+  }
+  const size_t span = candidate.effective_converted_segment_count();
+  if (span == 1) {
+    return absl::StartsWith(segments.conversion_segment(seg_idx).key(),
+                            candidate.content_key);
+  }
+  const size_t end_seg =
+      std::min(seg_idx + span, segments.conversion_segments_size());
+  absl::string_view remaining = candidate.content_key;
+  for (size_t i = seg_idx; i < end_seg; ++i) {
+    const absl::string_view seg_key = segments.conversion_segment(i).key();
+    if (remaining.size() <= seg_key.size()) {
+      return absl::StartsWith(seg_key, remaining);
+    }
+    if (!absl::StartsWith(remaining, seg_key)) {
+      return false;
+    }
+    remaining.remove_prefix(seg_key.size());
+  }
+  return false;
+}
+
+}  // namespace
+
 // Returns "アボ*カ*ド" from {content_key=あぼがど, content_value=アボカド}
 // It extracts the minimum span where the reading is different.
 std::optional<std::string> CorrectionRewriter::GetDisplayValueForKatakana(
@@ -215,7 +245,9 @@ bool CorrectionRewriter::Rewrite(const ConversionRequest& request,
   const commands::Request::DisplayValueCapability capability =
       request.request().display_value_capability();
 
-  for (Segment& segment : segments->conversion_segments()) {
+  for (size_t seg_idx = 0; seg_idx < segments->conversion_segments_size();
+       ++seg_idx) {
+    Segment& segment = *segments->mutable_conversion_segment(seg_idx);
     if (segment.candidates_size() == 0) {
       continue;
     }
@@ -225,7 +257,13 @@ bool CorrectionRewriter::Rewrite(const ConversionRequest& request,
       // In this case, update the candidate description.
       const converter::Candidate& candidate = segment.candidate(j);
 
-      if (LookupCorrection(candidate.content_key, candidate.content_value,
+      // Do not annotate untyped suffixes of user history candidates via table
+      // lookup (e.g., "さい" -> "サイゼリヤ" from history "さいぜりあ").
+      const bool skip_table_lookup =
+          (candidate.attributes & Attribute::USER_HISTORY_PREDICTION) &&
+          !HasTypedContentKey(*segments, seg_idx, candidate);
+      if (!skip_table_lookup &&
+          LookupCorrection(candidate.content_key, candidate.content_value,
                            &results)) {
         CHECK_GT(results.size(), 0);
         // results.size() should be 1, but we don't check it here.
@@ -260,7 +298,10 @@ bool CorrectionRewriter::Rewrite(const ConversionRequest& request,
     const size_t kInsertPosition =
         std::min<size_t>(3, segment.candidates_size());
     const Candidate top_candidate = segment.candidate(0);
-    if (!LookupCorrection(top_candidate.content_key, "", &results)) {
+    // Do not insert or promote corrections when the top candidate's content_key
+    // has not been fully typed yet (e.g., prefix prediction or user history).
+    if (!HasTypedContentKey(*segments, seg_idx, top_candidate) ||
+        !LookupCorrection(top_candidate.content_key, "", &results)) {
       continue;
     }
     // Entries in reading_correction.tsv are added to the system dictionary with

@@ -386,4 +386,337 @@ TEST_F(CorrectionRewriterTest,
 
 TEST_F(CorrectionRewriterTest, RewriteWithDisplayValueForKatakanaTest) {
 }
+
+TEST_F(CorrectionRewriterTest, SkipUntypedUserHistoryCandidates) {
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<engine::Modules> modules,
+                       engine::ModulesPresetBuilder().Build(
+                           std::make_unique<testing::TestDataManager>()));
+
+  std::unique_ptr<CorrectionRewriter> rewriter = CreateRewriter(
+      *modules, {"サイゼリヤ", "バドミントン", "雰囲気"},
+      {"さいぜりあ", "ばとみんとん", "ふいんき"},
+      {"さいぜりや", "ばどみんとん", "ふんいき"});
+
+  config::Config config;
+  config::ConfigHandler::GetDefaultConfig(&config);
+  config.set_use_spelling_correction(true);
+
+  {
+    // Prefix user history Katakana candidate: skip table lookup so untyped
+    // suffixes are not annotated.
+    Segments segments;
+    Segment* segment = AddSegment("さい", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("さいぜりあ", "サイゼリヤ", "さいぜりあ", "サイゼリヤ",
+                     segment);
+    candidate->attributes |= converter::Attribute::USER_HISTORY_PREDICTION;
+    commands::Request request;
+    request.set_display_value_capability(commands::Request::PLAIN_TEXT);
+    EXPECT_FALSE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    ASSERT_EQ(segments.conversion_segment(0).candidates_size(), 1);
+    EXPECT_FALSE(segments.conversion_segment(0).candidate(0).attributes &
+                 converter::Attribute::READING_CORRECTION);
+    EXPECT_TRUE(
+        segments.conversion_segment(0).candidate(0).display_value.empty());
+    EXPECT_TRUE(
+        segments.conversion_segment(0).candidate(0).description.empty());
+  }
+
+  {
+    // Prefix user history Kanji candidate: skip table lookup.
+    Segments segments;
+    Segment* segment = AddSegment("ふい", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("ふいんき", "雰囲気", "ふいんき", "雰囲気", segment);
+    candidate->attributes |= converter::Attribute::USER_HISTORY_PREDICTION;
+    commands::Request request;
+    request.set_display_value_capability(commands::Request::NOT_SUPPORTED);
+    EXPECT_FALSE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    ASSERT_EQ(segments.conversion_segment(0).candidates_size(), 1);
+    EXPECT_FALSE(segments.conversion_segment(0).candidate(0).attributes &
+                 converter::Attribute::READING_CORRECTION);
+    EXPECT_TRUE(
+        segments.conversion_segment(0).candidate(0).description.empty());
+  }
+
+  {
+    // Full-key user history Katakana candidate: still annotated.
+    Segments segments;
+    Segment* segment = AddSegment("さいぜりあ", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("さいぜりあ", "サイゼリヤ", "さいぜりあ", "サイゼリヤ",
+                     segment);
+    candidate->attributes |= converter::Attribute::USER_HISTORY_PREDICTION;
+    commands::Request request;
+    request.set_display_value_capability(commands::Request::PLAIN_TEXT);
+    EXPECT_TRUE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    ASSERT_EQ(segments.conversion_segment(0).candidates_size(), 1);
+    EXPECT_TRUE(segments.conversion_segment(0).candidate(0).attributes &
+                converter::Attribute::READING_CORRECTION);
+  }
+
+  {
+    // Full-key user history Kanji candidate with functional suffix: still
+    // annotated.
+    Segments segments;
+    Segment* segment = AddSegment("ふいんきを", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("ふいんきを", "雰囲気を", "ふいんき", "雰囲気", segment);
+    candidate->attributes |= converter::Attribute::USER_HISTORY_PREDICTION;
+    commands::Request request;
+    request.set_display_value_capability(commands::Request::NOT_SUPPORTED);
+    EXPECT_TRUE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    ASSERT_EQ(segments.conversion_segment(0).candidates_size(), 1);
+    EXPECT_TRUE(segments.conversion_segment(0).candidate(0).attributes &
+                converter::Attribute::READING_CORRECTION);
+    EXPECT_EQ(segments.conversion_segment(0).candidate(0).description,
+              "<もしかして: ふんいき>");
+  }
+
+  {
+    // Typing-corrected user history candidate whose content_key does not match
+    // segment key: skip table lookup.
+    Segments segments;
+    Segment* segment = AddSegment("ふいんこ", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("ふいんき", "雰囲気", "ふいんき", "雰囲気", segment);
+    candidate->attributes |= converter::Attribute::USER_HISTORY_PREDICTION;
+    commands::Request request;
+    request.set_display_value_capability(commands::Request::NOT_SUPPORTED);
+    EXPECT_FALSE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    ASSERT_EQ(segments.conversion_segment(0).candidates_size(), 1);
+    EXPECT_FALSE(segments.conversion_segment(0).candidate(0).attributes &
+                 converter::Attribute::READING_CORRECTION);
+    EXPECT_TRUE(
+        segments.conversion_segment(0).candidate(0).description.empty());
+  }
+
+  {
+    // User history candidate from RomanFuzzyLookupEntry already has
+    // READING_CORRECTION and keeps its "<もしかして>" description.
+    Segments segments;
+    Segment* segment = AddSegment("よろすく", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("よろしく", "よろしく", "よろしく", "よろしく", segment);
+    candidate->attributes |= (converter::Attribute::USER_HISTORY_PREDICTION |
+                              converter::Attribute::READING_CORRECTION);
+    commands::Request request;
+    request.set_display_value_capability(commands::Request::NOT_SUPPORTED);
+    EXPECT_TRUE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    EXPECT_TRUE(segments.conversion_segment(0).candidate(0).attributes &
+                converter::Attribute::READING_CORRECTION);
+    EXPECT_EQ(segments.conversion_segment(0).candidate(0).description,
+              "<もしかして>");
+  }
+
+  {
+    // Merged conversion candidate carrying both USER_HISTORY_PREDICTION and
+    // READING_CORRECTION still uses the table lookup to preserve the
+    // corrected reading rather than falling back to "<もしかして>".
+    Segments segments;
+    Segment* segment = AddSegment("ふいんき", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("ふいんき", "雰囲気", "ふいんき", "雰囲気", segment);
+    candidate->attributes |= (converter::Attribute::USER_HISTORY_PREDICTION |
+                              converter::Attribute::READING_CORRECTION);
+    commands::Request request;
+    request.set_display_value_capability(commands::Request::NOT_SUPPORTED);
+    EXPECT_TRUE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    EXPECT_TRUE(segments.conversion_segment(0).candidate(0).attributes &
+                converter::Attribute::READING_CORRECTION);
+    EXPECT_EQ(segments.conversion_segment(0).candidate(0).description,
+              "<もしかして: ふんいき>");
+  }
+
+  {
+    // Non-history dictionary prefix candidate: still annotated.
+    Segments segments;
+    Segment* segment = AddSegment("ばとみ", &segments);
+    AddCandidate("ばとみんとん", "バドミントン", "ばとみんとん", "バドミントン",
+                 segment);
+    commands::Request request;
+    request.set_display_value_capability(commands::Request::PLAIN_TEXT);
+    EXPECT_TRUE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    EXPECT_TRUE(segments.conversion_segment(0).candidate(0).attributes &
+                converter::Attribute::READING_CORRECTION);
+  }
+}
+
+TEST_F(CorrectionRewriterTest,
+       SkipInsertOrPromoteWhenTopCandidateHasUntypedSuffix) {
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<engine::Modules> modules,
+                       engine::ModulesPresetBuilder().Build(
+                           std::make_unique<testing::TestDataManager>()));
+
+  std::unique_ptr<CorrectionRewriter> rewriter =
+      CreateRewriter(*modules, {"サイゼリヤ"}, {"さいぜりあ"}, {"さいぜりや"});
+
+  config::Config config;
+  config::ConfigHandler::GetDefaultConfig(&config);
+  config.set_use_spelling_correction(true);
+  commands::Request request;
+  request.set_display_value_capability(commands::Request::PLAIN_TEXT);
+
+  {
+    // Prefix user history top_candidate: do not insert correction candidate.
+    Segments segments;
+    Segment* segment = AddSegment("さい", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("さいぜりあ", "サイゼリア", "さいぜりあ", "サイゼリア",
+                     segment);
+    candidate->attributes |= converter::Attribute::USER_HISTORY_PREDICTION;
+    EXPECT_FALSE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    EXPECT_EQ(segments.conversion_segment(0).candidates_size(), 1);
+  }
+
+  {
+    // Prefix non-history top_candidate: do not insert correction candidate.
+    Segments segments;
+    Segment* segment = AddSegment("さい", &segments);
+    AddCandidate("さいぜりあ", "サイゼリア", "さいぜりあ", "サイゼリア",
+                 segment);
+    EXPECT_FALSE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    EXPECT_EQ(segments.conversion_segment(0).candidates_size(), 1);
+  }
+
+  {
+    // Full-key user history top_candidate: insert correction candidate.
+    Segments segments;
+    Segment* segment = AddSegment("さいぜりあ", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("さいぜりあ", "サイゼリア", "さいぜりあ", "サイゼリア",
+                     segment);
+    candidate->attributes |= converter::Attribute::USER_HISTORY_PREDICTION;
+    EXPECT_TRUE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    ASSERT_EQ(segments.conversion_segment(0).candidates_size(), 2);
+    EXPECT_EQ(segments.conversion_segment(0).candidate(1).value, "サイゼリヤ");
+    EXPECT_TRUE(segments.conversion_segment(0).candidate(1).attributes &
+                converter::Attribute::READING_CORRECTION);
+  }
+
+  {
+    // Full-key user history top_candidate: promote existing correction
+    // candidate from index 4 to kInsertPosition (3).
+    Segments segments;
+    Segment* segment = AddSegment("さいぜりあ", &segments);
+    converter::Candidate* top =
+        AddCandidate("さいぜりあ", "サイゼリア", "さいぜりあ", "サイゼリア",
+                     segment);
+    top->attributes |= converter::Attribute::USER_HISTORY_PREDICTION;
+    AddCandidate("さいぜりあ", "さいぜりあ", "さいぜりあ", "さいぜりあ",
+                 segment);
+    AddCandidate("さいぜりあ", "ｻｲｾﾞﾘｱ", "さいぜりあ", "ｻｲｾﾞﾘｱ", segment);
+    AddCandidate("さいぜりあ", "Saizeriya", "さいぜりあ", "Saizeriya", segment);
+    AddCandidate("さいぜりあ", "サイゼリヤ", "さいぜりあ", "サイゼリヤ",
+                 segment);
+    EXPECT_TRUE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    ASSERT_EQ(segments.conversion_segment(0).candidates_size(), 5);
+    EXPECT_EQ(segments.conversion_segment(0).candidate(3).value, "サイゼリヤ");
+    EXPECT_TRUE(segments.conversion_segment(0).candidate(3).attributes &
+                converter::Attribute::READING_CORRECTION);
+  }
+}
+
+TEST_F(CorrectionRewriterTest, MultiSegmentCandidates) {
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<engine::Modules> modules,
+                       engine::ModulesPresetBuilder().Build(
+                           std::make_unique<testing::TestDataManager>()));
+
+  std::unique_ptr<CorrectionRewriter> rewriter = CreateRewriter(
+      *modules, {"交通の便"}, {"こうつうのびん"}, {"こうつうのべん"});
+
+  config::Config config;
+  config::ConfigHandler::GetDefaultConfig(&config);
+  config.set_use_spelling_correction(true);
+  commands::Request request;
+  request.set_display_value_capability(commands::Request::NOT_SUPPORTED);
+
+  {
+    // Multi-segment USER_HISTORY_PREDICTION candidate whose content_key spans
+    // multiple conversion segments: still annotated.
+    Segments segments;
+    Segment* seg0 = AddSegment("こうつうの", &segments);
+    AddSegment("びん", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("こうつうのびん", "交通の便", "こうつうのびん", "交通の便",
+                     seg0);
+    candidate->attributes |= converter::Attribute::USER_HISTORY_PREDICTION;
+    candidate->converted_segment_count = 2;
+    EXPECT_TRUE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    EXPECT_TRUE(segments.conversion_segment(0).candidate(0).attributes &
+                converter::Attribute::READING_CORRECTION);
+    EXPECT_EQ(segments.conversion_segment(0).candidate(0).description,
+              "<もしかして: こうつうのべん>");
+  }
+
+  {
+    // Multi-segment USER_HISTORY_PREDICTION candidate with functional suffix:
+    // still annotated.
+    Segments segments;
+    Segment* seg0 = AddSegment("こうつうの", &segments);
+    AddSegment("びんが", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("こうつうのびんが", "交通の便が", "こうつうのびん",
+                     "交通の便", seg0);
+    candidate->attributes |= converter::Attribute::USER_HISTORY_PREDICTION;
+    candidate->converted_segment_count = 2;
+    EXPECT_TRUE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    EXPECT_TRUE(segments.conversion_segment(0).candidate(0).attributes &
+                converter::Attribute::READING_CORRECTION);
+    EXPECT_EQ(segments.conversion_segment(0).candidate(0).description,
+              "<もしかして: こうつうのべん>");
+  }
+
+  {
+    // Multi-segment USER_HISTORY_PREDICTION candidate with untyped suffix:
+    // skip table lookup.
+    Segments segments;
+    Segment* seg0 = AddSegment("こうつうの", &segments);
+    AddSegment("び", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("こうつうのびん", "交通の便", "こうつうのびん", "交通の便",
+                     seg0);
+    candidate->attributes |= converter::Attribute::USER_HISTORY_PREDICTION;
+    candidate->converted_segment_count = 2;
+    EXPECT_FALSE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    EXPECT_FALSE(segments.conversion_segment(0).candidate(0).attributes &
+                 converter::Attribute::READING_CORRECTION);
+    EXPECT_TRUE(
+        segments.conversion_segment(0).candidate(0).description.empty());
+  }
+
+  {
+    // Multi-segment top_candidate: insert correction candidate.
+    Segments segments;
+    Segment* seg0 = AddSegment("こうつうの", &segments);
+    AddSegment("びん", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("こうつうのびん", "交通の瓶", "こうつうのびん", "交通の瓶",
+                     seg0);
+    candidate->attributes |= converter::Attribute::USER_HISTORY_PREDICTION;
+    candidate->converted_segment_count = 2;
+    EXPECT_TRUE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    ASSERT_EQ(segments.conversion_segment(0).candidates_size(), 2);
+    EXPECT_EQ(segments.conversion_segment(0).candidate(1).value, "交通の便");
+    EXPECT_TRUE(segments.conversion_segment(0).candidate(1).attributes &
+                converter::Attribute::READING_CORRECTION);
+    EXPECT_EQ(segments.conversion_segment(0).candidate(1).description,
+              "<もしかして: こうつうのべん>");
+  }
+
+  {
+    // Multi-segment top_candidate with untyped suffix: do not insert
+    // correction candidate.
+    Segments segments;
+    Segment* seg0 = AddSegment("こうつうの", &segments);
+    AddSegment("び", &segments);
+    converter::Candidate* candidate =
+        AddCandidate("こうつうのびん", "交通の瓶", "こうつうのびん", "交通の瓶",
+                     seg0);
+    candidate->attributes |= converter::Attribute::USER_HISTORY_PREDICTION;
+    candidate->converted_segment_count = 2;
+    EXPECT_FALSE(rewriter->Rewrite(ConvReq(config, request), &segments));
+    EXPECT_EQ(segments.conversion_segment(0).candidates_size(), 1);
+  }
+}
 }  // namespace mozc
