@@ -149,27 +149,27 @@ TEST(SerializedStringArrayTest, VerifyDataRejectsMalformedImages) {
   // 32-bit header size wraparound: 4 + 8 * 0x20000000 wraps to 4 in uint32_t.
   {
     std::string overflow_header(16, '\0');
-    StoreUnaligned<uint32_t>(0x20000000u, overflow_header.begin());
+    StoreUnalignedLittle<uint32_t>(0x20000000u, overflow_header.begin());
     EXPECT_FALSE(SerializedStringArray::VerifyData(overflow_header));
   }
 
   // 32-bit offset + length wraparound: 0xFFFFFFFF + 1 wraps to 0 in uint32_t.
   {
     std::string offset_len_overflow(16, '\0');
-    auto iter =
-        StoreUnaligned<uint32_t>(uint32_t{1}, offset_len_overflow.begin());
-    iter = StoreUnaligned<uint32_t>(0xFFFFFFFFu, iter);
-    StoreUnaligned<uint32_t>(uint32_t{1}, iter);
+    auto iter = StoreUnalignedLittle<uint32_t>(uint32_t{1},
+                                               offset_len_overflow.begin());
+    iter = StoreUnalignedLittle<uint32_t>(0xFFFFFFFFu, iter);
+    StoreUnalignedLittle<uint32_t>(uint32_t{1}, iter);
     EXPECT_FALSE(SerializedStringArray::VerifyData(offset_len_overflow));
   }
 
   // String reaching exact end of buffer without room for terminating '\0'.
   {
     std::string missing_terminator_space(14, '\0');
-    auto iter =
-        StoreUnaligned<uint32_t>(uint32_t{1}, missing_terminator_space.begin());
-    iter = StoreUnaligned<uint32_t>(uint32_t{12}, iter);
-    iter = StoreUnaligned<uint32_t>(uint32_t{2}, iter);
+    auto iter = StoreUnalignedLittle<uint32_t>(
+        uint32_t{1}, missing_terminator_space.begin());
+    iter = StoreUnalignedLittle<uint32_t>(uint32_t{12}, iter);
+    iter = StoreUnalignedLittle<uint32_t>(uint32_t{2}, iter);
     missing_terminator_space[12] = 'a';
     missing_terminator_space[13] = 'b';
     EXPECT_FALSE(SerializedStringArray::VerifyData(missing_terminator_space));
@@ -178,9 +178,10 @@ TEST(SerializedStringArrayTest, VerifyDataRejectsMalformedImages) {
   // Empty string at exact end of buffer (offset = 12, len = 0 in 12-byte buf).
   {
     std::string zero_len_at_end(12, '\0');
-    auto iter = StoreUnaligned<uint32_t>(uint32_t{1}, zero_len_at_end.begin());
-    iter = StoreUnaligned<uint32_t>(uint32_t{12}, iter);
-    StoreUnaligned<uint32_t>(uint32_t{0}, iter);
+    auto iter =
+        StoreUnalignedLittle<uint32_t>(uint32_t{1}, zero_len_at_end.begin());
+    iter = StoreUnalignedLittle<uint32_t>(uint32_t{12}, iter);
+    StoreUnalignedLittle<uint32_t>(uint32_t{0}, iter);
     EXPECT_FALSE(SerializedStringArray::VerifyData(zero_len_at_end));
   }
 
@@ -195,7 +196,8 @@ TEST(SerializedStringArrayTest, VerifyDataRejectsMalformedImages) {
   {
     std::string overlapping_offset(kTestData);
     // Overwrite string[1] offset (bytes 12..15) with string[0]'s offset (28).
-    StoreUnaligned<uint32_t>(uint32_t{28}, overlapping_offset.begin() + 12);
+    StoreUnalignedLittle<uint32_t>(uint32_t{28},
+                                   overlapping_offset.begin() + 12);
     EXPECT_FALSE(SerializedStringArray::VerifyData(overlapping_offset));
   }
 }

@@ -229,6 +229,36 @@ inline T LittleToHost(const T n) {
   return HostToLittle(n);
 }
 
+// Loads a value of type T stored in the little endian byte order from
+// std::to_address(iter) and returns it in the host byte order. Use this
+// function to read the little endian data files.
+//
+// REQUIRES: Iterator points to a contiguous memory region.
+template <typename T, typename Iterator>
+  requires(std::contiguous_iterator<Iterator> && std::integral<T>)
+inline T LoadUnalignedLittle(Iterator iter) {
+  return LittleToHost(LoadUnaligned<T>(iter));
+}
+
+// LoadUnalignedAdvanceLittle() advances the iterator in addition to
+// LoadUnalignedLittle() to point to the element immediately after the loaded
+// value.
+template <typename T, typename Iterator>
+inline T LoadUnalignedAdvanceLittle(Iterator& iter) {
+  return LittleToHost(LoadUnalignedAdvance<T>(iter));
+}
+
+// Stores a value of type T to std::to_address(iter) in the little endian byte
+// order. Returns an iterator pointing the element immediately after the stored
+// value.
+//
+// REQUIRES: Iterator points to a contiguous memory region.
+template <typename T, typename Iterator>
+  requires(std::contiguous_iterator<Iterator> && std::integral<T>)
+inline Iterator StoreUnalignedLittle(const T value, Iterator iter) {
+  return StoreUnaligned<T>(HostToLittle(value), iter);
+}
+
 namespace bits_internal {
 
 template <typename T, typename Iterator>

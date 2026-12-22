@@ -73,7 +73,7 @@ bool SerializedStringArray::VerifyData(absl::string_view data) {
     LOG(ERROR) << "Array size is missing";
     return false;
   }
-  const uint32_t size = LoadUnaligned<uint32_t>(data.data());
+  const uint32_t size = LoadUnalignedLittle<uint32_t>(data.data());
 
   const uint64_t min_required_data_size = EntryByteOffset(size);
   if (data.size() < min_required_data_size) {
