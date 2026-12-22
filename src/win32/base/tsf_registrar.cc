@@ -29,12 +29,13 @@
 
 #include "win32/base/tsf_registrar.h"
 
-#include <atlbase.h>
 #include <msctf.h>
 #include <objbase.h>
 #include <wil/com.h>
+#include <wil/resource.h>
 #include <windows.h>
 
+#include <cwchar>
 #include <string>
 #include <string_view>
 
@@ -84,6 +85,14 @@ const GUID kCategories[] = {
     GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT,        // It supports Win8 systray.
 };
 
+// Writes a null-terminated string |value| as a REG_SZ value.  The default
+// value of |key| is updated when |name| is nullptr.
+LONG SetStringValue(HKEY key, const wchar_t* name, const wchar_t* value) {
+  return ::RegSetValueExW(key, name, 0, REG_SZ,
+                          reinterpret_cast<const BYTE*>(value),
+                          (std::wcslen(value) + 1) * sizeof(wchar_t));
+}
+
 }  // namespace
 
 // Register this module as a COM server.
@@ -108,9 +117,9 @@ HRESULT TsfRegistrar::RegisterCOMServer(const wchar_t* path, DWORD length,
   //  * The ProgID of this module (optional);
   //  * The absolute path to this module;
   //  * The threading model of this module.
-  ATL::CRegKey parent;
-  LONG result = parent.Open(HKEY_CLASSES_ROOT, &kTipInfoKeyPrefix[0],
-                            reg_flags);
+  wil::unique_hkey parent;
+  LONG result = ::RegOpenKeyExW(HKEY_CLASSES_ROOT, &kTipInfoKeyPrefix[0], 0,
+                                reg_flags, parent.put());
   if (result != ERROR_SUCCESS) {
     return HRESULT_FROM_WIN32(result);
   }
@@ -123,34 +132,44 @@ HRESULT TsfRegistrar::RegisterCOMServer(const wchar_t* path, DWORD length,
     return E_OUTOFMEMORY;
   }
 
-  ATL::CRegKey key;
-  result = key.Create(parent, &ime_key[0], REG_NONE, REG_OPTION_NON_VOLATILE,
-                      reg_flags, nullptr, nullptr);
+  wil::unique_hkey key;
+  result = ::RegCreateKeyExW(parent.get(), &ime_key[0], 0, nullptr,
+                             REG_OPTION_NON_VOLATILE, reg_flags, nullptr,
+                             key.put(), nullptr);
   if (result != ERROR_SUCCESS) {
     return HRESULT_FROM_WIN32(result);
   }
 
   std::wstring description = Utf8ToWide(mozc::kProductNameInEnglish);
 
-  result = key.SetStringValue(nullptr, description.c_str(), REG_SZ);
+  result = SetStringValue(key.get(), nullptr, description.c_str());
   if (result != ERROR_SUCCESS) {
     return HRESULT_FROM_WIN32(result);
   }
 
   // Write the absolute path to this module and its threading model.
   // Windows use these values to load this module and set it up.
-  result = key.SetKeyValue(&kTipInProcServer32[0], &path[0], nullptr);
+  wil::unique_hkey inproc_server_key;
+  result = ::RegCreateKeyExW(key.get(), &kTipInProcServer32[0], 0, nullptr,
+                             REG_OPTION_NON_VOLATILE, reg_flags, nullptr,
+                             inproc_server_key.put(), nullptr);
   if (result != ERROR_SUCCESS) {
     return HRESULT_FROM_WIN32(result);
   }
 
-  result = key.SetKeyValue(&kTipInProcServer32[0], &kTipTextServiceModel[0],
-                           &kTipThreadingModel[0]);
+  result = SetStringValue(inproc_server_key.get(), nullptr, &path[0]);
   if (result != ERROR_SUCCESS) {
     return HRESULT_FROM_WIN32(result);
   }
 
-  return HRESULT_FROM_WIN32(key.Close());
+  result = SetStringValue(inproc_server_key.get(), &kTipThreadingModel[0],
+                          &kTipTextServiceModel[0]);
+  if (result != ERROR_SUCCESS) {
+    return HRESULT_FROM_WIN32(result);
+  }
+
+  inproc_server_key.reset();
+  return HRESULT_FROM_WIN32(::RegCloseKey(key.release()));
 }
 
 // Unregisters this module from Windows.
@@ -165,16 +184,17 @@ void TsfRegistrar::UnregisterCOMServer(COMServerBitness bitness) {
     return;
   }
 
-  const REGSAM reg_flags = AdjustRegFlagBitness(KEY_READ | KEY_WRITE, bitness);
-  ATL::CRegKey key;
-  HRESULT result = key.Open(HKEY_CLASSES_ROOT, &kTipInfoKeyPrefix[0],
-                            reg_flags);
+  // RegDeleteTreeW requires DELETE access.
+  const REGSAM reg_flags =
+      AdjustRegFlagBitness(KEY_READ | KEY_WRITE | DELETE, bitness);
+  wil::unique_hkey key;
+  LONG result = ::RegOpenKeyExW(HKEY_CLASSES_ROOT, &kTipInfoKeyPrefix[0], 0,
+                                reg_flags, key.put());
   if (result != ERROR_SUCCESS) {
     return;
   }
 
-  key.RecurseDeleteKey(&ime_key[0]);
-  key.Close();
+  ::RegDeleteTreeW(key.get(), &ime_key[0]);
 }
 
 // Register this COM server to the profile store for input processors.

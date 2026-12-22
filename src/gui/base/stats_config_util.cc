@@ -30,12 +30,14 @@
 #include "gui/base/stats_config_util.h"
 
 #ifdef _WIN32
-#include <atlbase.h>
+// clang-format off
+#include <windows.h>
 #include <lmcons.h>
 #include <sddl.h>
 #include <shlobj.h>
 #include <time.h>
-#include <windows.h>
+#include <wil/resource.h>
+// clang-format on
 #endif  // _WIN32
 
 #ifdef __APPLE__
@@ -76,6 +78,18 @@ class WinStatsConfigUtilImpl {
   static bool SetEnabled(bool val);
 };
 
+// Reads a REG_DWORD value named |name| in |key|.
+LONG QueryDWORDValue(HKEY key, const wchar_t* name, DWORD* value) {
+  DWORD type = REG_NONE;
+  DWORD size = sizeof(*value);
+  const LONG result = ::RegQueryValueExW(key, name, nullptr, &type,
+                                         reinterpret_cast<BYTE*>(value), &size);
+  if (result != ERROR_SUCCESS) {
+    return result;
+  }
+  return type == REG_DWORD ? ERROR_SUCCESS : ERROR_INVALID_DATA;
+}
+
 bool WinStatsConfigUtilImpl::IsEnabled() {
   if constexpr (port::IsChannelDev()) {
     return true;
@@ -84,25 +98,27 @@ bool WinStatsConfigUtilImpl::IsEnabled() {
     // Like the crash handler, check the "ClientStateMedium" key first.
     // Then we check "ClientState" key.
     {
-      ATL::CRegKey key_medium;
-      LONG result = key_medium.Open(HKEY_LOCAL_MACHINE,
-                                    kOmahaUsageKeyForEveryone, sam_desired);
+      wil::unique_hkey key_medium;
+      LONG result =
+          ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, kOmahaUsageKeyForEveryone, 0,
+                          sam_desired, key_medium.put());
       if (result == ERROR_SUCCESS && key_medium) {
         DWORD value = 0;
-        result = key_medium.QueryDWORDValue(kSendStatsName, value);
+        result = QueryDWORDValue(key_medium.get(), kSendStatsName, &value);
         if (result == ERROR_SUCCESS) {
           return (value != 0);
         }
       }
     }  // Close |key_medium|
 
-    ATL::CRegKey key;
-    LONG result = key.Open(HKEY_LOCAL_MACHINE, kOmahaUsageKey, sam_desired);
+    wil::unique_hkey key;
+    LONG result = ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, kOmahaUsageKey, 0,
+                                  sam_desired, key.put());
     if (result != ERROR_SUCCESS || !key) {
       return false;
     }
     DWORD value = 0;
-    result = key.QueryDWORDValue(kSendStatsName, value);
+    result = QueryDWORDValue(key.get(), kSendStatsName, &value);
     if (result != ERROR_SUCCESS) {
       return false;
     }
@@ -118,15 +134,18 @@ bool WinStatsConfigUtilImpl::SetEnabled(bool val) {
   // We always returns true in DevChannel.
   constexpr bool kReturnCodeInError = port::IsChannelDev();
 
-  ATL::CRegKey key;
+  wil::unique_hkey key;
   constexpr REGSAM sam_desired = KEY_WRITE | KEY_WOW64_32KEY;
-  LONG result = key.Create(HKEY_LOCAL_MACHINE, kOmahaUsageKey, REG_NONE,
-                           REG_OPTION_NON_VOLATILE, sam_desired);
+  LONG result = ::RegCreateKeyExW(HKEY_LOCAL_MACHINE, kOmahaUsageKey, 0,
+                                  nullptr, REG_OPTION_NON_VOLATILE, sam_desired,
+                                  nullptr, key.put(), nullptr);
   if (ERROR_SUCCESS != result) {
     return kReturnCodeInError;
   }
 
-  result = key.SetDWORDValue(kSendStatsName, val ? 1 : 0);
+  const DWORD data = val ? 1 : 0;
+  result = ::RegSetValueExW(key.get(), kSendStatsName, 0, REG_DWORD,
+                            reinterpret_cast<const BYTE*>(&data), sizeof(data));
   if (ERROR_SUCCESS != result) {
     return kReturnCodeInError;
   }
