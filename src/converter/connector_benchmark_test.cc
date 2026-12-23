@@ -97,8 +97,8 @@ MatrixSize GetMatrixSize(absl::string_view connection_data) {
   constexpr size_t kRsizeOffset = 4;
   constexpr size_t kLsizeOffset = 6;
   CHECK_GE(connection_data.size(), kHeaderSize);
-  return {LoadUnaligned<uint16_t>(connection_data.data() + kRsizeOffset),
-          LoadUnaligned<uint16_t>(connection_data.data() + kLsizeOffset)};
+  return {LoadUnalignedLittle<uint16_t>(connection_data.data() + kRsizeOffset),
+          LoadUnalignedLittle<uint16_t>(connection_data.data() + kLsizeOffset)};
 }
 
 void BM_Create(benchmark::State& state) {

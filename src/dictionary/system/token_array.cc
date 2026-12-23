@@ -56,10 +56,10 @@ bool TokenArray::Open(absl::Span<const uint8_t> image) {
     return false;
   }
   const uint8_t* ptr = image.data();
-  const uint32_t index_length = LoadUnalignedAdvance<uint32_t>(ptr);
-  const uint32_t base_length = LoadUnalignedAdvance<uint32_t>(ptr);
-  const uint32_t step_length = LoadUnalignedAdvance<uint32_t>(ptr);
-  const uint32_t padding = LoadUnalignedAdvance<uint32_t>(ptr);
+  const uint32_t index_length = LoadUnalignedAdvanceLittle<uint32_t>(ptr);
+  const uint32_t base_length = LoadUnalignedAdvanceLittle<uint32_t>(ptr);
+  const uint32_t step_length = LoadUnalignedAdvanceLittle<uint32_t>(ptr);
+  const uint32_t padding = LoadUnalignedAdvanceLittle<uint32_t>(ptr);
 
   // SimpleSuccinctBitVectorIndex computes bit counts as `8 * length_` in `int`,
   // reads bit vectors in 4-byte words, and evaluates `chunk_size_ * 8 *

@@ -196,7 +196,8 @@ TEST_F(SerializedDictionaryTest, VerifyData) {
   constexpr size_t kFieldOffsets[] = {0, 4, 8, 12};
   for (const size_t field_offset : kFieldOffsets) {
     std::string bad_tokens(token_array_data_);
-    StoreUnaligned<uint32_t>(uint32_t{10}, bad_tokens.begin() + field_offset);
+    StoreUnalignedLittle<uint32_t>(uint32_t{10},
+                                   bad_tokens.begin() + field_offset);
     EXPECT_FALSE(
         SerializedDictionary::VerifyData(bad_tokens, string_array_data_));
   }
