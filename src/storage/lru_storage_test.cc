@@ -33,6 +33,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <ios>
 #include <iterator>
 #include <limits>
 #include <set>
@@ -481,6 +482,139 @@ TEST_F(LruStorageTest, DeleteElementsBefore) {
       "cccc",
   };
   EXPECT_EQ(values, kExpectedAfterDelete);
+}
+
+TEST_F(LruStorageTest, UnopenedAndClosedStorageOperations) {
+  LruStorage storage;
+  const uint32_t value = 12345;
+  const char* value_ptr = reinterpret_cast<const char*>(&value);
+
+  // Operations on a never-opened storage must fail gracefully without crashing.
+  EXPECT_FALSE(storage.Insert("key", value_ptr));
+  EXPECT_FALSE(storage.TryInsert("key", value_ptr));
+  EXPECT_EQ(storage.Lookup("key"), nullptr);
+  EXPECT_FALSE(storage.Touch("key"));
+  EXPECT_TRUE(storage.Delete("key"));
+  EXPECT_EQ(storage.DeleteElementsBefore(100), 0);
+  EXPECT_TRUE(storage.Clear());
+
+  LruStorage other;
+  EXPECT_FALSE(storage.Merge(other));
+
+  // Open validly, insert an item, then fail to reopen (e.g. path is a
+  // directory) and verify that stale pointers/sizes are cleared.
+  TempFile file(testing::MakeTempFileOrDie());
+  ASSERT_TRUE(storage.OpenOrCreate(file.path().c_str(), 4, 10, kSeed));
+  EXPECT_TRUE(storage.Insert("key", value_ptr));
+  ASSERT_NE(storage.Lookup("key"), nullptr);
+
+  TempDirectory dir = testing::MakeTempDirectoryOrDie();
+  EXPECT_FALSE(storage.OpenOrCreate(dir.path().c_str(), 4, 10, kSeed));
+  EXPECT_EQ(storage.size(), 0);
+  EXPECT_EQ(storage.value_size(), 0);
+  EXPECT_EQ(storage.used_size(), 0);
+  EXPECT_EQ(storage.seed(), 0);
+  EXPECT_EQ(storage.Lookup("key"), nullptr);
+  EXPECT_FALSE(storage.Insert("key2", value_ptr));
+  EXPECT_FALSE(storage.TryInsert("key2", value_ptr));
+  EXPECT_FALSE(storage.Merge(other));
+}
+
+TEST_F(LruStorageTest, CorruptedShortAndTruncatedFiles) {
+  const uint32_t value = 42;
+  const char* value_ptr = reinterpret_cast<const char*>(&value);
+
+  // Files shorter than the 12-byte header (including 8-11 bytes) must be
+  // rejected without out-of-bounds header reads.
+  for (const size_t len : {0, 4, 8, 11}) {
+    TempFile file(testing::MakeTempFileOrDie());
+    ASSERT_OK(FileUtil::SetContents(file.path(), std::string(len, '\x04')));
+    LruStorage storage;
+    EXPECT_FALSE(storage.Open(file.path().c_str()));
+    EXPECT_EQ(storage.size(), 0);
+    EXPECT_FALSE(storage.Insert("key", value_ptr));
+  }
+
+  // Invalid header fields (misaligned/zero/oversized value_size, zero/oversized
+  // lru_size) and truncated body must fail Open() cleanly and reset all state.
+  struct InvalidHeaderCase {
+    uint32_t value_size;
+    uint32_t lru_size;
+  };
+  for (const InvalidHeaderCase test_case : {
+           InvalidHeaderCase{3, 10},       // value_size not 4-byte aligned
+           InvalidHeaderCase{0, 10},       // value_size == 0
+           InvalidHeaderCase{1028, 10},    // value_size > kMaxValueSize (1024)
+           InvalidHeaderCase{4, 0},        // size == 0
+           InvalidHeaderCase{4, 1000001},  // size > kMaxLruSize (1000000)
+           InvalidHeaderCase{4, 10},       // valid header with truncated body
+       }) {
+    TempFile file(testing::MakeTempFileOrDie());
+    std::string header(12, '\0');
+    std::copy_n(reinterpret_cast<const char*>(&test_case.value_size), 4,
+                &header[0]);
+    std::copy_n(reinterpret_cast<const char*>(&test_case.lru_size), 4,
+                &header[4]);
+    std::copy_n(reinterpret_cast<const char*>(&kSeed), 4, &header[8]);
+    ASSERT_OK(FileUtil::SetContents(file.path(), header));
+
+    LruStorage storage;
+    EXPECT_FALSE(storage.Open(file.path().c_str()));
+    EXPECT_EQ(storage.size(), 0);
+    EXPECT_EQ(storage.value_size(), 0);
+    EXPECT_FALSE(storage.Insert("key", value_ptr));
+  }
+
+  // Clear() zeroes all item bytes starting right after the 12-byte header
+  // (preserving the header bytes including the seed's high byte) and closes
+  // cleanly if reopening the mapped header fails.
+  {
+    constexpr uint32_t kSeedWithHighByte = 0x87654321;
+    TempFile file(testing::MakeTempFileOrDie());
+    LruStorage storage;
+    ASSERT_TRUE(
+        storage.OpenOrCreate(file.path().c_str(), 4, 2, kSeedWithHighByte));
+    ASSERT_TRUE(storage.Insert("key", value_ptr));
+    EXPECT_TRUE(storage.Clear());
+    EXPECT_EQ(storage.seed(), kSeedWithHighByte);
+    uint64_t fp = 1;
+    std::string stored_value;
+    uint32_t last_access_time = 1;
+    storage.Read(0, &fp, &stored_value, &last_access_time);
+    EXPECT_EQ(fp, 0);
+    EXPECT_EQ(last_access_time, 0);
+
+    ASSERT_TRUE(storage.Insert("key", value_ptr));
+    // Overwrite the 12-byte header in-place (without O_TRUNC so Windows mapped
+    // files also allow the write) so Clear()'s internal Open() fails and
+    // resets the storage state.
+    ASSERT_OK(
+        FileUtil::SetContents(file.path(), std::string(12, '\0'),
+                              std::ios::in | std::ios::out | std::ios::binary));
+    EXPECT_FALSE(storage.Clear());
+    EXPECT_EQ(storage.size(), 0);
+    EXPECT_EQ(storage.seed(), 0);
+    EXPECT_FALSE(storage.Insert("key", value_ptr));
+  }
+
+  // A malformed file whose slot 0 has timestamp 0 while slot 1 is populated
+  // opens with next_item_ == begin_; Delete() must return false without
+  // aborting.
+  {
+    TempFile file(testing::MakeTempFileOrDie());
+    LruStorage storage;
+    ASSERT_TRUE(storage.OpenOrCreate(file.path().c_str(), 4, 2, kSeed));
+    ASSERT_TRUE(storage.Insert("key", value_ptr));
+    uint64_t fp = 0;
+    std::string stored_value;
+    uint32_t last_access_time = 0;
+    storage.Read(0, &fp, &stored_value, &last_access_time);
+    ASSERT_NE(last_access_time, 0);
+    storage.Write(1, fp, stored_value, last_access_time);
+    storage.Write(0, 0, std::string(4, '\0'), 0);
+    ASSERT_TRUE(storage.Open(file.path().c_str()));
+    EXPECT_FALSE(storage.Delete("key"));
+  }
 }
 
 }  // namespace storage

@@ -44,6 +44,7 @@
 
 #include "absl/algorithm/container.h"
 #include "absl/base/nullability.h"
+#include "absl/cleanup/cleanup.h"
 #include "absl/container/flat_hash_set.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
@@ -172,18 +173,18 @@ bool LruStorage::CreateStorageFile(const char* filename, size_t value_size,
 // Reopen file after initializing mapped page.
 bool LruStorage::Clear() {
   // Don't need to clear the page if the lru list is empty
-  if (mmap_.empty() || lru_list_.empty()) {
+  if (!IsOpen() || lru_list_.empty()) {
     return true;
   }
-  const size_t offset = sizeof(value_size_) + sizeof(size_) + sizeof(seed_);
-  if (offset >= mmap_.size()) {  // should not happen
+  if (kFileHeaderSize >= mmap_.size()) {  // should not happen
+    LOG(DFATAL) << "mmap size is smaller than header size: " << mmap_.size();
+    Close();
     return false;
   }
-  std::fill(mmap_.begin() + offset, mmap_.end(), 0);
+  std::fill(mmap_.begin() + kFileHeaderSize, mmap_.end(), 0);
   lru_list_.clear();
   lru_map_.clear();
-  Open(mmap_.begin(), mmap_.size());
-  return true;
+  return Open(mmap_.begin(), mmap_.size());
 }
 
 bool LruStorage::Merge(const char* filename) {
@@ -195,6 +196,10 @@ bool LruStorage::Merge(const char* filename) {
 }
 
 bool LruStorage::Merge(const LruStorage& storage) {
+  if (!IsOpen() || !storage.IsOpen()) {
+    return false;
+  }
+
   if (storage.value_size() != value_size()) {
     return false;
   }
@@ -263,7 +268,6 @@ bool LruStorage::OpenOrCreate(const char* filename, size_t new_value_size,
   }
 
   if (!Open(filename)) {
-    Close();
     LOG(ERROR) << "Failed to open the file or the data is corrupted. "
                   "So try to recreate new file. filename: "
                << filename;
@@ -279,7 +283,6 @@ bool LruStorage::OpenOrCreate(const char* filename, size_t new_value_size,
       return false;
     }
     if (!Open(filename)) {
-      Close();
       LOG(ERROR) << "Open failed after CreateStorageFile. Give up...";
       return false;
     }
@@ -294,7 +297,6 @@ bool LruStorage::OpenOrCreate(const char* filename, size_t new_value_size,
       return false;
     }
     if (!Open(filename)) {
-      Close();
       LOG(ERROR) << "Open failed after CreateStorageFile";
       return false;
     }
@@ -310,6 +312,7 @@ bool LruStorage::OpenOrCreate(const char* filename, size_t new_value_size,
 }
 
 bool LruStorage::Open(const char* filename) {
+  Close();
   absl::StatusOr<Mmap> mmap = Mmap::Map(filename, Mmap::READ_WRITE);
   if (!mmap.ok()) {
     LOG(ERROR) << "Cannot open " << filename
@@ -317,17 +320,16 @@ bool LruStorage::Open(const char* filename) {
     return false;
   }
   mmap_ = *std::move(mmap);
-
-  if (mmap_.size() < 8) {
-    LOG(ERROR) << "file size is too small";
-    return false;
-  }
-
   filename_ = filename;
   return Open(mmap_.begin(), mmap_.size());
 }
 
 bool LruStorage::Open(char* ptr, size_t ptr_size) {
+  absl::Cleanup closer = [this]() { Close(); };
+  if (ptr == nullptr || ptr_size < kFileHeaderSize) {
+    LOG(ERROR) << "LRU buffer is null or too small";
+    return false;
+  }
   begin_ = ptr;
   end_ = ptr + ptr_size;
 
@@ -350,7 +352,7 @@ bool LruStorage::Open(char* ptr, size_t ptr_size) {
     return false;
   }
 
-  if (mmap_.size() != kFileHeaderSize + item_size() * size_) {
+  if (ptr_size != kFileHeaderSize + item_size() * size_) {
     LOG(ERROR) << "LRU file is broken";
     return false;
   }
@@ -375,6 +377,7 @@ bool LruStorage::Open(char* ptr, size_t ptr_size) {
   next_item_ = (next != nullptr) ? next : end_;
   DCHECK_LE(next_item_, end_);
 
+  std::move(closer).Cancel();
   return true;
 }
 
@@ -383,6 +386,12 @@ void LruStorage::Close() {
   mmap_.Close();
   lru_list_.clear();
   lru_map_.clear();
+  value_size_ = 0;
+  size_ = 0;
+  seed_ = 0;
+  next_item_ = nullptr;
+  begin_ = nullptr;
+  end_ = nullptr;
 }
 
 const char* absl_nullable LruStorage::Lookup(const absl::string_view key,
@@ -423,7 +432,7 @@ bool LruStorage::Touch(const absl::string_view key) {
 }
 
 bool LruStorage::Insert(const absl::string_view key, const char* value) {
-  if (value == nullptr) {
+  if (value == nullptr || !IsOpen()) {
     return false;
   }
   const uint64_t fp = LegacyFingerprintWithSeed(key, seed_);
@@ -443,6 +452,10 @@ bool LruStorage::Insert(const absl::string_view key, const char* value) {
   // recently used element (actually, the least recently used element is
   // overwritten with new data).
   if (lru_map_.size() >= size_ || next_item_ == end_) {
+    if (lru_list_.empty()) {
+      LOG(DFATAL) << "LRU list is empty; cannot evict item.";
+      return false;
+    }
     auto it = std::prev(lru_list_.end());  // Least recently used data.
     const uint64_t old_fp = GetFP(*it);
     lru_map_.erase(old_fp);
@@ -468,6 +481,9 @@ bool LruStorage::Insert(const absl::string_view key, const char* value) {
 }
 
 bool LruStorage::TryInsert(const absl::string_view key, const char* value) {
+  if (value == nullptr || !IsOpen()) {
+    return false;
+  }
   const uint64_t fp = LegacyFingerprintWithSeed(key, seed_);
   auto it = lru_map_.find(fp);
   if (it != lru_map_.end()) {
@@ -493,7 +509,7 @@ bool LruStorage::Delete(std::list<char*>::iterator it) {
 
 bool LruStorage::Delete(uint64_t fp, std::list<char*>::iterator it) {
   // Determine the last element in the mmap region.
-  if (next_item_ < begin_ + item_size()) {
+  if (!IsOpen() || next_item_ < begin_ + item_size()) {
     LOG(ERROR) << "next_item_ points to invalid location (broken?)";
     return false;
   }
@@ -522,7 +538,7 @@ bool LruStorage::Delete(uint64_t fp, std::list<char*>::iterator it) {
 }
 
 int LruStorage::DeleteElementsBefore(uint32_t timestamp) {
-  if (mmap_.empty() || begin_ >= end_) {
+  if (!IsOpen()) {
     return 0;
   }
   int num_deleted = 0;
@@ -545,6 +561,9 @@ int LruStorage::DeleteElementsBefore(uint32_t timestamp) {
 void LruStorage::Write(size_t i, uint64_t fp, const absl::string_view value,
                        uint32_t last_access_time) {
   DCHECK_LT(i, size_);
+  if (!IsOpen() || i >= size_) {
+    return;
+  }
   char* ptr = begin_ + (i * item_size());
   ptr = StoreUnaligned<uint64_t>(fp, ptr);
   ptr = StoreUnaligned<uint32_t>(last_access_time, ptr);
@@ -558,6 +577,9 @@ void LruStorage::Write(size_t i, uint64_t fp, const absl::string_view value,
 void LruStorage::Read(size_t i, uint64_t* fp, std::string* value,
                       uint32_t* last_access_time) const {
   DCHECK_LT(i, size_);
+  if (!IsOpen() || i >= size_) {
+    return;
+  }
   const char* ptr = begin_ + (i * item_size());
   *fp = GetFP(ptr);
   value->assign(GetValue(ptr), value_size_);

@@ -155,6 +155,11 @@ class LruStorage {
   static constexpr size_t kItemHeaderSize = 12;
 
  private:
+  // Returns true if the storage is open and has a valid mapped item region.
+  bool IsOpen() const {
+    return !mmap_.empty() && begin_ != nullptr && begin_ < end_;
+  }
+
   // Initializes this LRU from memory buffer.
   bool Open(char* ptr, size_t ptr_size);
 
