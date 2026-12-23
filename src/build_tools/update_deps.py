@@ -145,7 +145,7 @@ LLVM_WIN_ARM64_ZSTD = ArchiveInfo(
 )
 
 # LLVM tools to be extracted into third_party/llvm/bin.
-# Some of these tools are not directly used to build Mozc but for for developers
+# Some of these tools are not directly used to build Mozc but for developers
 # and coding agents to inspect what the build produces without relying on Visual
 # Studio.
 LLVM_WIN_TOOLS = frozenset([
