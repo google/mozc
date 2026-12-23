@@ -191,6 +191,18 @@ static_assert(PROCESS_QUERY_LIMITED_INFORMATION == 0x1000,
 #define SDDL_PROCESS_QUERY_LIMITED_INFORMATION L"0x1000"
 #endif  // SDDL_PROCESS_QUERY_LIMITED_INFORMATION
 
+// Minimal client access mask for a duplex named pipe:
+//  * with FILE_GENERIC_READ
+//  * with FILE_GENERIC_WRITE
+//  * without FILE_CREATE_PIPE_INSTANCE
+// Existing clients that call CreateFile(GENERIC_READ | GENERIC_WRITE) can still
+// connect to the named pipe because npfs.sys strips FILE_CREATE_PIPE_INSTANCE
+// during client opens.
+static_assert(((FILE_GENERIC_READ | FILE_GENERIC_WRITE) &
+               ~FILE_CREATE_PIPE_INSTANCE) == 0x0012019B,
+              "Named pipe client access mask must be 0x0012019B");
+constexpr std::wstring_view kSddlNamedPipeClientAccess = L"0x0012019B";
+
 }  // namespace
 
 std::wstring WinSandbox::GetSDDL(ObjectSecurityType shareble_object_type,
@@ -211,8 +223,9 @@ std::wstring WinSandbox::GetSDDL(ObjectSecurityType shareble_object_type,
       dacl += Allow(SDDL_GENERIC_ALL, SDDL_LOCAL_SYSTEM);
       // Allow general access to Built-in Administorators
       dacl += Allow(SDDL_GENERIC_ALL, SDDL_BUILTIN_ADMINISTRATORS);
-      // Allow general access to ALL APPLICATION PACKAGES
-      dacl += Allow(SDDL_GENERIC_ALL, SDDL_ALL_APP_PACKAGES);
+      // Allow client read/write access (without FILE_CREATE_PIPE_INSTANCE) to
+      // ALL APPLICATION PACKAGES
+      dacl += Allow(kSddlNamedPipeClientAccess, SDDL_ALL_APP_PACKAGES);
       // Allow general access to the current user
       dacl += Allow(SDDL_GENERIC_ALL, token_user_sid);
       // Allow read/write access to low integrity
@@ -226,12 +239,14 @@ std::wstring WinSandbox::GetSDDL(ObjectSecurityType shareble_object_type,
       dacl += Allow(SDDL_GENERIC_ALL, SDDL_LOCAL_SYSTEM);
       // Allow general access to Built-in Administorators
       dacl += Allow(SDDL_GENERIC_ALL, SDDL_BUILTIN_ADMINISTRATORS);
-      // Allow general access to ALL APPLICATION PACKAGES
-      dacl += Allow(SDDL_GENERIC_ALL, SDDL_ALL_APP_PACKAGES);
+      // Allow client read/write access (without FILE_CREATE_PIPE_INSTANCE) to
+      // ALL APPLICATION PACKAGES
+      dacl += Allow(kSddlNamedPipeClientAccess, SDDL_ALL_APP_PACKAGES);
       // Allow general access to the current user
       dacl += Allow(SDDL_GENERIC_ALL, token_user_sid);
-      // Skip 2nd-phase ACL validation against restricted tokens.
-      dacl += Allow(SDDL_GENERIC_ALL, SDDL_RESTRICTED_CODE);
+      // Allow client read/write access (without FILE_CREATE_PIPE_INSTANCE) for
+      // 2nd-phase ACL validation against restricted tokens.
+      dacl += Allow(kSddlNamedPipeClientAccess, SDDL_RESTRICTED_CODE);
       // Allow read/write access to low integrity
       sacl += MandatoryLevel(SDDL_NO_EXECUTE_UP, SDDL_ML_LOW);
       break;
