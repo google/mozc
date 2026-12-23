@@ -2608,6 +2608,56 @@ TEST_F(EngineConverterTest, SuggestFillIncognitoCandidateWordsEmptySegments) {
   EXPECT_FALSE(output.has_incognito_candidate_words());
 }
 
+TEST_F(EngineConverterTest, FillOutputRemovedCandidateWordsForDebug) {
+  ASSERT_OK_AND_ASSIGN(std::unique_ptr<Engine> engine,
+                       TestDataEngineFactory::Create());
+  EngineConverter converter(engine->GetConverter(), request_, config_);
+  {
+    Segments segments;
+    Segment* seg0 = segments.add_segment();
+    seg0->set_key("あ");
+    converter::Candidate* cand0 = seg0->add_candidate();
+    cand0->key = "あ";
+    cand0->value = "亜";
+    converter::Candidate removed0;
+    removed0.key = "あ";
+    removed0.value = "阿";
+    seg0->removed_candidates_for_debug_.push_back(removed0);
+
+    Segment* seg1 = segments.add_segment();
+    seg1->set_key("い");
+    converter::Candidate* cand1 = seg1->add_candidate();
+    cand1->key = "い";
+    cand1->value = "伊";
+    converter::Candidate removed1;
+    removed1.key = "い";
+    removed1.value = "胃";
+    seg1->removed_candidates_for_debug_.push_back(removed1);
+
+    composer_->InsertCharacterPreedit("あい");
+    SetupConversionSegments(segments, &converter);
+  }
+
+  {
+    commands::Output output;
+    converter.FillOutput(*composer_, &output);
+    ASSERT_TRUE(output.has_removed_candidate_words_for_debug());
+    ASSERT_EQ(output.removed_candidate_words_for_debug().candidates_size(), 1);
+    EXPECT_EQ(output.removed_candidate_words_for_debug().candidates(0).value(),
+              "阿");
+  }
+
+  converter.SegmentFocusRight();
+  {
+    commands::Output output;
+    converter.FillOutput(*composer_, &output);
+    ASSERT_TRUE(output.has_removed_candidate_words_for_debug());
+    ASSERT_EQ(output.removed_candidate_words_for_debug().candidates_size(), 1);
+    EXPECT_EQ(output.removed_candidate_words_for_debug().candidates(0).value(),
+              "胃");
+  }
+}
+
 TEST_F(EngineConverterTest, OnePhaseSuggestion) {
   auto fake_converter = std::make_shared<FakeConverter>();
   EngineConverter converter(fake_converter, request_, config_);
