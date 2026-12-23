@@ -52,14 +52,11 @@
 #include "ipc/ipc.h"
 #include "ipc/ipc_path_manager.h"
 
-#ifndef UNIX_PATH_MAX
-#define UNIX_PATH_MAX 108
-#endif  // UNIX_PATH_MAX
-
 namespace mozc {
 namespace {
 
 constexpr int kInvalidSocket = -1;
+constexpr size_t kMaxSunPathLength = sizeof(sockaddr_un::sun_path) - 1;
 
 absl::Status mkdir_p(absl::string_view dirname) {
   const std::string parent_dir(FileUtil::Dirname(dirname));
@@ -248,9 +245,9 @@ void IPCClient::Init(absl::string_view name,
     }
     sockaddr_un address = {};
     const size_t server_address_length =
-        (server_address.size() >= UNIX_PATH_MAX) ? UNIX_PATH_MAX - 1
-                                                 : server_address.size();
-    if (server_address.size() >= UNIX_PATH_MAX) {
+        (server_address.size() > kMaxSunPathLength) ? kMaxSunPathLength
+                                                    : server_address.size();
+    if (server_address.size() > kMaxSunPathLength) {
       LOG(WARNING) << "too long path: " << server_address;
     }
     socket_ = socket(PF_UNIX, SOCK_STREAM, 0);
@@ -353,7 +350,7 @@ IPCServer::IPCServer(absl::string_view name, int32_t num_connections,
     return;
   }
   DCHECK(!server_address_.empty());
-  if (server_address_.size() >= UNIX_PATH_MAX) {
+  if (server_address_.size() > kMaxSunPathLength) {
     LOG(WARNING) << "server address is too long";
     return;
   }
