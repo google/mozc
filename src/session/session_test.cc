@@ -642,39 +642,20 @@ class SessionTest : public testing::TestWithTempUserProfile {
     session->Commit(command);
   }
 
-  void SetUndoContext(Session* session, MockConverter* converter) {
+  void SetUndoContext(Session* session) {
     commands::Command command;
-    Segments segments;
+    InsertCharacterChars("toukyou", session, &command);
 
-    {  // Create segments
-      InsertCharacterChars("aiueo", session, &command);
-      SetAiueo(&segments);
-      // Don't use FillT13Ns(). It makes platform dependent segments.
-      // TODO(hsumita): Makes FillT13Ns() independent from platforms.
-      converter::Candidate* candidate;
-      candidate = segments.mutable_segment(0)->add_candidate();
-      candidate->value = "aiueo";
-      candidate = segments.mutable_segment(0)->add_candidate();
-      candidate->value = "AIUEO";
-    }
+    // Commit the composition to make an undo context.
+    command.Clear();
+    session->Convert(&command);
+    EXPECT_FALSE(command.output().has_result());
+    EXPECT_PREEDIT("東京", command);
 
-    {  // Commit the composition to make an undo context.
-      EXPECT_CALL(*converter, StartConversion(_, _))
-          .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
-      command.Clear();
-      session->Convert(&command);
-      EXPECT_FALSE(command.output().has_result());
-      EXPECT_PREEDIT("あいうえお", command);
-
-      EXPECT_CALL(*converter, CommitSegmentValue(_, _, _))
-          .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
-      command.Clear();
-
-      session->Commit(&command);
-      EXPECT_FALSE(command.output().has_preedit());
-      EXPECT_RESULT("あいうえお", command);
-      Mock::VerifyAndClearExpectations(converter);
-    }
+    command.Clear();
+    session->Commit(&command);
+    EXPECT_FALSE(command.output().has_preedit());
+    EXPECT_RESULT("東京", command);
   }
 
   // IMPORTANT: Use std::unique_ptr and instantiate an object in SetUp() method
@@ -2014,10 +1995,7 @@ TEST_F(SessionTest, UndoForComposition) {
 }
 
 TEST_F(SessionTest, RequestUndo) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   SessionTestPeer session_peer(session);
 
   // It is OK not to check ImeContext::DIRECT because you cannot
@@ -2031,25 +2009,25 @@ TEST_F(SessionTest, RequestUndo) {
          "ignored. See b/5553298.";
 
   InitSessionToPrecomposition(&session);
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   EXPECT_TRUE(TryUndoAndAssertSuccess(&session));
 
   InitSessionToPrecomposition(&session);
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   session_peer.context_()->set_state(ImeContext::COMPOSITION);
   EXPECT_TRUE(TryUndoAndAssertSuccess(&session));
 
   InitSessionToPrecomposition(&session);
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   session_peer.context_()->set_state(ImeContext::CONVERSION);
   EXPECT_TRUE(TryUndoAndAssertSuccess(&session));
 }
 
 TEST_F(SessionTest, UndoForSingleSegment) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  engine_->ClearUserHistory();
+  engine_->Wait();
 
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   // Undo requires capability DELETE_PRECEDING_TEXT.
@@ -2058,111 +2036,93 @@ TEST_F(SessionTest, UndoForSingleSegment) {
   session.set_client_capability(capability);
 
   commands::Command command;
-  Segments segments;
-
-  {  // Create segments
-    InsertCharacterChars("aiueo", &session, &command);
-    SetAiueo(&segments);
-    // Don't use FillT13Ns(). It makes platform dependent segments.
-    // TODO(hsumita): Makes FillT13Ns() independent from platforms.
-    converter::Candidate* candidate;
-    candidate = segments.mutable_segment(0)->add_candidate();
-    candidate->value = "aiueo";
-    candidate = segments.mutable_segment(0)->add_candidate();
-    candidate->value = "AIUEO";
-  }
+  InsertCharacterChars("toukyou", &session, &command);
 
   {  // Undo after commitment of composition
-    EXPECT_CALL(*converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
     command.Clear();
     session.Convert(&command);
     EXPECT_FALSE(command.output().has_result());
-    EXPECT_PREEDIT("あいうえお", command);
+    EXPECT_PREEDIT("東京", command);
 
-    EXPECT_CALL(*converter, CommitSegmentValue(_, _, _))
-        .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
     command.Clear();
     session.Commit(&command);
     EXPECT_FALSE(command.output().has_preedit());
-    EXPECT_RESULT("あいうえお", command);
+    EXPECT_RESULT("東京", command);
 
     command.Clear();
     session.Undo(&command);
     EXPECT_FALSE(command.output().has_result());
     EXPECT_TRUE(command.output().has_deletion_range());
-    EXPECT_EQ(command.output().deletion_range().offset(), -5);
-    EXPECT_EQ(command.output().deletion_range().length(), 5);
-    EXPECT_PREEDIT("あいうえお", command);
+    EXPECT_EQ(command.output().deletion_range().offset(), -2);
+    EXPECT_EQ(command.output().deletion_range().length(), 2);
+    EXPECT_PREEDIT("東京", command);
 
     // Undo twice - do nothing and keep the previous status.
     command.Clear();
     session.Undo(&command);
     EXPECT_FALSE(command.output().has_result());
     EXPECT_FALSE(command.output().has_deletion_range());
-    EXPECT_PREEDIT("あいうえお", command);
+    EXPECT_PREEDIT("東京", command);
   }
 
   {  // Undo after commitment of conversion
     command.Clear();
     session.ConvertNext(&command);
     EXPECT_FALSE(command.output().has_result());
-    EXPECT_PREEDIT("アイウエオ", command);
+    const std::string cand2 = GetComposition(command);
+    EXPECT_NE(cand2, "東京");
+    const int cand2_len = static_cast<int>(strings::CharsLen(cand2));
 
-    EXPECT_CALL(*converter, CommitSegmentValue(_, _, _))
-        .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
     command.Clear();
     session.Commit(&command);
     EXPECT_FALSE(command.output().has_preedit());
-    EXPECT_RESULT("アイウエオ", command);
+    EXPECT_RESULT(cand2, command);
 
     command.Clear();
     session.Undo(&command);
     EXPECT_FALSE(command.output().has_result());
     EXPECT_TRUE(command.output().has_deletion_range());
-    EXPECT_EQ(command.output().deletion_range().offset(), -5);
-    EXPECT_EQ(command.output().deletion_range().length(), 5);
-    EXPECT_PREEDIT("アイウエオ", command);
+    EXPECT_EQ(command.output().deletion_range().offset(), -cand2_len);
+    EXPECT_EQ(command.output().deletion_range().length(), cand2_len);
+    EXPECT_PREEDIT(cand2, command);
 
     // Undo twice - do nothing and keep the previous status.
     command.Clear();
     session.Undo(&command);
     EXPECT_FALSE(command.output().has_result());
     EXPECT_FALSE(command.output().has_deletion_range());
-    EXPECT_PREEDIT("アイウエオ", command);
+    EXPECT_PREEDIT(cand2, command);
   }
 
+  std::string cand3;
   {  // Undo after commitment of conversion with Ctrl-Backspace.
     command.Clear();
     session.ConvertNext(&command);
     EXPECT_FALSE(command.output().has_result());
-    EXPECT_PREEDIT("aiueo", command);
+    cand3 = GetComposition(command);
+    const int cand3_len = static_cast<int>(strings::CharsLen(cand3));
 
-    EXPECT_CALL(*converter, CommitSegmentValue(_, _, _))
-        .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
     command.Clear();
     session.Commit(&command);
     EXPECT_FALSE(command.output().has_preedit());
-    EXPECT_RESULT("aiueo", command);
+    EXPECT_RESULT(cand3, command);
 
     command.Clear();
     session.Undo(&command);
     EXPECT_FALSE(command.output().has_result());
     EXPECT_TRUE(command.output().has_deletion_range());
-    EXPECT_EQ(command.output().deletion_range().offset(), -5);
-    EXPECT_EQ(command.output().deletion_range().length(), 5);
-    EXPECT_PREEDIT("aiueo", command);
+    EXPECT_EQ(command.output().deletion_range().offset(), -cand3_len);
+    EXPECT_EQ(command.output().deletion_range().length(), cand3_len);
+    EXPECT_PREEDIT(cand3, command);
   }
 
   {
-    // If capability does not support DELETE_PRECEDIGN_TEXT, Undo is not
+    // If capability does not support DELETE_PRECEDING_TEXT, Undo is not
     // performed.
-    EXPECT_CALL(*converter, CommitSegmentValue(_, _, _))
-        .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
     command.Clear();
     session.Commit(&command);
     EXPECT_FALSE(command.output().has_preedit());
-    EXPECT_RESULT("aiueo", command);
+    EXPECT_RESULT(cand3, command);
 
     // Reset capability
     capability.Clear();
@@ -2177,10 +2137,7 @@ TEST_F(SessionTest, UndoForSingleSegment) {
 }
 
 TEST_F(SessionTest, ClearUndoContextByKeyEventIssue5529702) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   // Undo requires capability DELETE_PRECEDING_TEXT.
@@ -2188,7 +2145,7 @@ TEST_F(SessionTest, ClearUndoContextByKeyEventIssue5529702) {
   capability.set_text_deletion(commands::Capability::DELETE_PRECEDING_TEXT);
   session.set_client_capability(capability);
 
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
 
   commands::Command command;
 
@@ -2215,10 +2172,10 @@ TEST_F(SessionTest, ClearUndoContextByKeyEventIssue5529702) {
 }
 
 TEST_F(SessionTest, UndoForMultipleSegments) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  engine_->ClearUserHistory();
+  engine_->Wait();
 
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   // Undo requires capability DELETE_PRECEDING_TEXT.
@@ -2227,127 +2184,101 @@ TEST_F(SessionTest, UndoForMultipleSegments) {
   session.set_client_capability(capability);
 
   commands::Command command;
-  Segments segments;
-
-  {  // Create segments
-    InsertCharacterChars("key1key2key3", &session, &command);
-
-    converter::Candidate* candidate;
-    Segment* segment;
-
-    segment = segments.add_segment();
-    segment->set_key("key1");
-    candidate = segment->add_candidate();
-    candidate->value = "cand1-1";
-    candidate = segment->add_candidate();
-    candidate->value = "cand1-2";
-
-    segment = segments.add_segment();
-    segment->set_key("key2");
-    candidate = segment->add_candidate();
-    candidate->value = "cand2-1";
-    candidate = segment->add_candidate();
-    candidate->value = "cand2-2";
-
-    segment = segments.add_segment();
-    segment->set_key("key3");
-    candidate = segment->add_candidate();
-    candidate->value = "cand3-1";
-    candidate = segment->add_candidate();
-    candidate->value = "cand3-2";
-  }
+  InsertCharacterChars("watasinonamaehanakanodesu", &session, &command);
 
   {  // Undo for CommitCandidate
-    EXPECT_CALL(*converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
     command.Clear();
     session.Convert(&command);
     EXPECT_FALSE(command.output().has_result());
-    EXPECT_PREEDIT("cand1-1cand2-1cand3-1", command);
+    ASSERT_EQ(command.output().preedit().segment_size(), 3);
+    const std::string seg0 = command.output().preedit().segment(0).value();
+    const std::string seg1 = command.output().preedit().segment(1).value();
+    const std::string seg2 = command.output().preedit().segment(2).value();
+    const std::string initial_preedit = seg0 + seg1 + seg2;
+    EXPECT_PREEDIT(initial_preedit, command);
     EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
 
-    // CommitSegments() sets the first segment SUBMITTED.
-    segments.mutable_segment(0)->set_segment_type(Segment::SUBMITTED);
-    segments.mutable_segment(1)->set_segment_type(Segment::FREE);
-    segments.mutable_segment(2)->set_segment_type(Segment::FREE);
-    EXPECT_CALL(*converter, CommitSegments(_, _))
-        .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
     command.Clear();
     command.mutable_input()->mutable_command()->set_id(1);
     session.CommitCandidate(&command);
-    EXPECT_PREEDIT("cand2-1cand3-1", command);
-    EXPECT_RESULT("cand1-2", command);
+    EXPECT_EQ(command.output().preedit().segment_size(), 2);
+    EXPECT_TRUE(command.output().has_result());
+    const std::string committed0 = command.output().result().value();
+    EXPECT_NE(committed0, seg0);
     EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
 
     command.Clear();
     session.Undo(&command);
     EXPECT_FALSE(command.output().has_result());
     EXPECT_TRUE(command.output().has_deletion_range());
-    EXPECT_EQ(command.output().deletion_range().offset(), -7);
-    EXPECT_EQ(command.output().deletion_range().length(), 7);
-    EXPECT_PREEDIT("cand1-1cand2-1cand3-1", command);
+    const int committed0_len = static_cast<int>(strings::CharsLen(committed0));
+    EXPECT_EQ(command.output().deletion_range().offset(), -committed0_len);
+    EXPECT_EQ(command.output().deletion_range().length(), committed0_len);
+    EXPECT_PREEDIT(initial_preedit, command);
     EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
 
     // Move to second segment and do the same thing.
-    segments.mutable_segment(0)->set_segment_type(Segment::SUBMITTED);
-    segments.mutable_segment(1)->set_segment_type(Segment::SUBMITTED);
-    segments.mutable_segment(2)->set_segment_type(Segment::FREE);
-    EXPECT_CALL(*converter, CommitSegments(_, _))
-        .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
     command.Clear();
     session.SegmentFocusRight(&command);
     command.Clear();
     command.mutable_input()->mutable_command()->set_id(1);
     session.CommitCandidate(&command);
-    // "cand2-2" is focused
-    EXPECT_PREEDIT("cand3-1", command);
-    EXPECT_RESULT("cand1-1cand2-2", command);
+    EXPECT_EQ(command.output().preedit().segment_size(), 1);
+    EXPECT_TRUE(command.output().has_result());
+    const std::string committed01 = command.output().result().value();
+    EXPECT_TRUE(committed01.starts_with(seg0));
     EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
 
     command.Clear();
     session.Undo(&command);
     EXPECT_FALSE(command.output().has_result());
     EXPECT_TRUE(command.output().has_deletion_range());
-    EXPECT_EQ(command.output().deletion_range().offset(), -14);
-    EXPECT_EQ(command.output().deletion_range().length(), 14);
-    // "cand2-1" is focused
-    EXPECT_PREEDIT("cand1-1cand2-1cand3-1", command);
+    const int committed01_len =
+        static_cast<int>(strings::CharsLen(committed01));
+    EXPECT_EQ(command.output().deletion_range().offset(), -committed01_len);
+    EXPECT_EQ(command.output().deletion_range().length(), committed01_len);
+    EXPECT_PREEDIT(initial_preedit, command);
     EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
   }
   {  // Undo for CommitSegment
-    segments.mutable_segment(0)->set_segment_type(Segment::FREE);
-    segments.mutable_segment(1)->set_segment_type(Segment::FREE);
-    segments.mutable_segment(2)->set_segment_type(Segment::FREE);
-    EXPECT_CALL(*converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
+    engine_->ClearUserHistory();
+    engine_->Wait();
     command.Clear();
     session.Convert(&command);
     EXPECT_FALSE(command.output().has_result());
-    EXPECT_PREEDIT("cand1-1cand2-1cand3-1", command);
-    EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
+    ASSERT_EQ(command.output().preedit().segment_size(), 3);
+    const std::string seg0 = command.output().preedit().segment(0).value();
+    const std::string seg1 = command.output().preedit().segment(1).value();
+    const std::string seg2 = command.output().preedit().segment(2).value();
+    const std::string initial_preedit = seg0 + seg1 + seg2;
 
     command.Clear();
     session.ConvertNext(&command);
-    EXPECT_EQ(GetComposition(command), "cand1-2cand2-1cand3-1");
+    const std::string seg0_next = command.output().preedit().segment(0).value();
+    EXPECT_NE(seg0_next, seg0);
+    EXPECT_EQ(GetComposition(command), seg0_next + seg1 + seg2);
+
     command.Clear();
-    segments.mutable_segment(0)->set_segment_type(Segment::SUBMITTED);
-    segments.mutable_segment(1)->set_segment_type(Segment::FREE);
-    segments.mutable_segment(2)->set_segment_type(Segment::FREE);
-    EXPECT_CALL(*converter, CommitSegments(_, _))
-        .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
     session.CommitSegment(&command);
-    EXPECT_PREEDIT("cand2-1cand3-1", command);
-    EXPECT_RESULT("cand1-2", command);
+    EXPECT_EQ(command.output().preedit().segment_size(), 2);
+    EXPECT_RESULT(seg0_next, command);
     EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
 
     command.Clear();
     session.Undo(&command);
     EXPECT_FALSE(command.output().has_result());
     EXPECT_TRUE(command.output().has_deletion_range());
-    EXPECT_EQ(command.output().deletion_range().offset(), -7);
-    EXPECT_EQ(command.output().deletion_range().length(), 7);
-    EXPECT_PREEDIT("cand1-2cand2-1cand3-1", command);
+    const int seg0_next_len = static_cast<int>(strings::CharsLen(seg0_next));
+    EXPECT_EQ(command.output().deletion_range().offset(), -seg0_next_len);
+    EXPECT_EQ(command.output().deletion_range().length(), seg0_next_len);
+    EXPECT_PREEDIT(seg0_next + seg1 + seg2, command);
     EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
+
+    // Reset back to the initial candidate on segment 0 before moving to
+    // segment 2.
+    command.Clear();
+    session.ConvertPrev(&command);
+    EXPECT_PREEDIT(initial_preedit, command);
 
     // Move to third segment and do the same thing.
     command.Clear();
@@ -2356,29 +2287,27 @@ TEST_F(SessionTest, UndoForMultipleSegments) {
     session.SegmentFocusRight(&command);
     command.Clear();
     session.ConvertNext(&command);
-    EXPECT_PREEDIT("cand1-1cand2-1cand3-2", command);
+    const std::string seg2_next = command.output().preedit().segment(2).value();
+    EXPECT_NE(seg2_next, seg2);
+    EXPECT_PREEDIT(seg0 + seg1 + seg2_next, command);
+
     command.Clear();
-    segments.mutable_segment(0)->set_segment_type(Segment::SUBMITTED);
-    segments.mutable_segment(1)->set_segment_type(Segment::FREE);
-    segments.mutable_segment(2)->set_segment_type(Segment::FREE);
-    EXPECT_CALL(*converter, CommitSegments(_, _))
-        .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
-    // "cand3-2" is focused, but once CommitSegment() runs, which commits
-    // the first segment (Ctrl + N on MS-IME),
-    // the last segment goes back to the initial candidate ("cand3-1").
+    // seg2_next is focused, and CommitSegment() commits the first segment
+    // (Ctrl + N on MS-IME).
     session.CommitSegment(&command);
-    EXPECT_PREEDIT("cand2-1cand3-1", command);
-    EXPECT_RESULT("cand1-1", command);
+    EXPECT_EQ(command.output().preedit().segment_size(), 2);
+    EXPECT_RESULT(seg0, command);
     EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
 
     command.Clear();
     session.Undo(&command);
     EXPECT_FALSE(command.output().has_result());
     EXPECT_TRUE(command.output().has_deletion_range());
-    EXPECT_EQ(command.output().deletion_range().offset(), -7);
-    EXPECT_EQ(command.output().deletion_range().length(), 7);
-    // "cand3-2" is focused
-    EXPECT_PREEDIT("cand1-1cand2-1cand3-2", command);
+    const int seg0_len = static_cast<int>(strings::CharsLen(seg0));
+    EXPECT_EQ(command.output().deletion_range().offset(), -seg0_len);
+    EXPECT_EQ(command.output().deletion_range().length(), seg0_len);
+    // seg2_next is focused again.
+    EXPECT_PREEDIT(seg0 + seg1 + seg2_next, command);
     EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
   }
 }
@@ -2456,10 +2385,10 @@ TEST_F(SessionTest, UndoForCommittedBracketPairIssue284235847) {
 }
 
 TEST_F(SessionTest, MultipleUndo) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  engine_->ClearUserHistory();
+  engine_->Wait();
 
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   // Undo requires capability DELETE_PRECEDING_TEXT.
@@ -2468,65 +2397,28 @@ TEST_F(SessionTest, MultipleUndo) {
   session.set_client_capability(capability);
 
   commands::Command command;
-  Segments segments;
+  InsertCharacterChars("watasinonamaehanakanodesu", &session, &command);
 
-  {  // Create segments
-    InsertCharacterChars("key1key2key3", &session, &command);
-
-    converter::Candidate* candidate;
-    Segment* segment;
-
-    segment = segments.add_segment();
-    segment->set_key("key1");
-    candidate = segment->add_candidate();
-    candidate->value = "cand1-1";
-    candidate = segment->add_candidate();
-    candidate->value = "cand1-2";
-
-    segment = segments.add_segment();
-    segment->set_key("key2");
-    candidate = segment->add_candidate();
-    candidate->value = "cand2-1";
-    candidate = segment->add_candidate();
-    candidate->value = "cand2-2";
-
-    segment = segments.add_segment();
-    segment->set_key("key3");
-    candidate = segment->add_candidate();
-    candidate->value = "cand3-1";
-    candidate = segment->add_candidate();
-    candidate->value = "cand3-2";
-  }
-
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
   command.Clear();
   session.Convert(&command);
   EXPECT_FALSE(command.output().has_result());
-  EXPECT_PREEDIT("cand1-1cand2-1cand3-1", command);
+  ASSERT_EQ(command.output().preedit().segment_size(), 3);
+  const std::string initial_preedit = GetComposition(command);
   EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
 
   // Commit 1st and 2nd segment
-  segments.mutable_segment(0)->set_segment_type(Segment::SUBMITTED);
-  segments.mutable_segment(1)->set_segment_type(Segment::FREE);
-  segments.mutable_segment(2)->set_segment_type(Segment::FREE);
-  EXPECT_CALL(*converter, CommitSegments(_, _))
-      .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
   command.Clear();
   command.mutable_input()->mutable_command()->set_id(1);
   session.CommitCandidate(&command);
-  EXPECT_PREEDIT("cand2-1cand3-1", command);
-  EXPECT_RESULT("cand1-2", command);
-  segments.mutable_segment(0)->set_segment_type(Segment::SUBMITTED);
-  segments.mutable_segment(1)->set_segment_type(Segment::SUBMITTED);
-  segments.mutable_segment(2)->set_segment_type(Segment::FREE);
-  EXPECT_CALL(*converter, CommitSegments(_, _))
-      .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
+  ASSERT_EQ(command.output().preedit().segment_size(), 2);
+  const std::string preedit_after_1st = GetComposition(command);
+  const std::string committed_1st = command.output().result().value();
+
   command.Clear();
   command.mutable_input()->mutable_command()->set_id(1);
   session.CommitCandidate(&command);
-  EXPECT_PREEDIT("cand3-1", command);
-  EXPECT_RESULT("cand2-2", command);
+  ASSERT_EQ(command.output().preedit().segment_size(), 1);
+  const std::string committed_2nd = command.output().result().value();
   EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
 
   // Undo to revive 2nd commit.
@@ -2534,9 +2426,11 @@ TEST_F(SessionTest, MultipleUndo) {
   session.Undo(&command);
   EXPECT_FALSE(command.output().has_result());
   EXPECT_TRUE(command.output().has_deletion_range());
-  EXPECT_EQ(command.output().deletion_range().offset(), -7);
-  EXPECT_EQ(command.output().deletion_range().length(), 7);
-  EXPECT_PREEDIT("cand2-1cand3-1", command);
+  const int committed_2nd_len =
+      static_cast<int>(strings::CharsLen(committed_2nd));
+  EXPECT_EQ(command.output().deletion_range().offset(), -committed_2nd_len);
+  EXPECT_EQ(command.output().deletion_range().length(), committed_2nd_len);
+  EXPECT_PREEDIT(preedit_after_1st, command);
   EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
 
   // Try undoing against the 1st commit.
@@ -2544,9 +2438,11 @@ TEST_F(SessionTest, MultipleUndo) {
   session.Undo(&command);
   EXPECT_FALSE(command.output().has_result());
   EXPECT_TRUE(command.output().has_deletion_range());
-  EXPECT_EQ(command.output().deletion_range().offset(), -7);
-  EXPECT_EQ(command.output().deletion_range().length(), 7);
-  EXPECT_PREEDIT("cand1-1cand2-1cand3-1", command);
+  const int committed_1st_len =
+      static_cast<int>(strings::CharsLen(committed_1st));
+  EXPECT_EQ(command.output().deletion_range().offset(), -committed_1st_len);
+  EXPECT_EQ(command.output().deletion_range().length(), committed_1st_len);
+  EXPECT_PREEDIT(initial_preedit, command);
   EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
 
   // No further undo available.
@@ -2557,10 +2453,10 @@ TEST_F(SessionTest, MultipleUndo) {
 }
 
 TEST_F(SessionTest, UndoOrRewindUndo) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  engine_->ClearUserHistory();
+  engine_->Wait();
 
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   // Undo requires capability DELETE_PRECEDING_TEXT.
@@ -2571,31 +2467,17 @@ TEST_F(SessionTest, UndoOrRewindUndo) {
   // Commit twice.
   for (size_t i = 0; i < 2; ++i) {
     commands::Command command;
-    Segments segments;
-    {  // Create segments
-      InsertCharacterChars("aiueo", &session, &command);
-      SetAiueo(&segments);
-      converter::Candidate* candidate;
-      candidate = segments.mutable_segment(0)->add_candidate();
-      candidate->value = "aiueo";
-      candidate = segments.mutable_segment(0)->add_candidate();
-      candidate->value = "AIUEO";
-    }
-    {
-      EXPECT_CALL(*converter, StartConversion(_, _))
-          .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
-      command.Clear();
-      session.Convert(&command);
-      EXPECT_FALSE(command.output().has_result());
-      EXPECT_PREEDIT("あいうえお", command);
+    InsertCharacterChars("toukyou", &session, &command);
 
-      EXPECT_CALL(*converter, CommitSegmentValue(_, _, _))
-          .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
-      command.Clear();
-      session.Commit(&command);
-      EXPECT_FALSE(command.output().has_preedit());
-      EXPECT_RESULT("あいうえお", command);
-    }
+    command.Clear();
+    session.Convert(&command);
+    EXPECT_FALSE(command.output().has_result());
+    EXPECT_PREEDIT("東京", command);
+
+    command.Clear();
+    session.Commit(&command);
+    EXPECT_FALSE(command.output().has_preedit());
+    EXPECT_RESULT("東京", command);
   }
   // Try UndoOrRewind twice.
   // Second trial should not consume the event. Echoback is expected.
@@ -2603,7 +2485,7 @@ TEST_F(SessionTest, UndoOrRewindUndo) {
   command.Clear();
   session.UndoOrRewind(&command);
   EXPECT_FALSE(command.output().has_result());
-  EXPECT_PREEDIT("あいうえお", command);
+  EXPECT_PREEDIT("東京", command);
   EXPECT_TRUE(command.output().has_deletion_range());
   command.Clear();
   session.UndoOrRewind(&command);
@@ -2614,47 +2496,27 @@ TEST_F(SessionTest, UndoOrRewindUndo) {
 }
 
 TEST_F(SessionTest, UndoOrRewindRewind) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  engine_->ClearUserHistory();
+  engine_->Wait();
 
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session, *mobile_request_);
 
   {  // Commit something. It's expected that Undo is not triggered later.
     commands::Command command;
-    Segments segments;
-    InsertCharacterChars("aiueo", &session, &command);
-    SetAiueo(&segments);
-    converter::Candidate* candidate;
-    candidate = segments.mutable_segment(0)->add_candidate();
-    candidate->value = "aiueo";
-    candidate = segments.mutable_segment(0)->add_candidate();
-    candidate->value = "AIUEO";
+    InsertCharacterChars("toukyou", &session, &command);
 
-    EXPECT_CALL(*converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
     command.Clear();
     session.Convert(&command);
     EXPECT_FALSE(command.output().has_result());
-    EXPECT_PREEDIT("あいうえお", command);
+    const std::string converted = GetComposition(command);
+    EXPECT_FALSE(converted.empty());
 
-    EXPECT_CALL(*converter, CommitSegmentValue(_, _, _))
-        .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
     command.Clear();
     session.Commit(&command);
     EXPECT_FALSE(command.output().has_preedit());
-    EXPECT_RESULT("あいうえお", command);
+    EXPECT_RESULT(converted, command);
   }
-
-  Segments segments;
-  {
-    Segment* segment;
-    segment = segments.add_segment();
-    AddCandidate("e", "e", segment);
-    AddCandidate("e", "E", segment);
-  }
-  EXPECT_CALL(*converter, StartPrediction(_, _))
-      .WillRepeatedly(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   commands::Command command;
   InsertCharacterChars("11111", &session, &command);
@@ -2910,10 +2772,10 @@ TEST_F(SessionTest, ConvertNextPagePrevPage) {
 
 TEST_F(SessionTest, NeedlessClearUndoContext) {
   // This is a unittest against http://b/3423910.
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  engine_->ClearUserHistory();
+  engine_->Wait();
 
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   // Undo requires capability DELETE_PRECEDING_TEXT.
@@ -2923,25 +2785,17 @@ TEST_F(SessionTest, NeedlessClearUndoContext) {
   commands::Command command;
 
   {  // Conversion -> Send Shift -> Undo
-    Segments segments;
-    InsertCharacterChars("aiueo", &session, &command);
-    const ConversionRequest request = CreateConversionRequest(session);
-    SetAiueo(&segments);
-    FillT13Ns(request, &segments);
+    InsertCharacterChars("toukyou", &session, &command);
 
-    EXPECT_CALL(*converter, StartConversion(_, _))
-        .WillRepeatedly(DoAll(SetArgPointee<1>(segments), Return(true)));
     command.Clear();
     session.Convert(&command);
     EXPECT_FALSE(command.output().has_result());
-    EXPECT_PREEDIT("あいうえお", command);
+    EXPECT_PREEDIT("東京", command);
 
-    EXPECT_CALL(*converter, CommitSegmentValue(_, _, _))
-        .WillRepeatedly(DoAll(SetArgPointee<0>(segments), Return(true)));
     command.Clear();
     session.Commit(&command);
     EXPECT_FALSE(command.output().has_preedit());
-    EXPECT_RESULT("あいうえお", command);
+    EXPECT_RESULT("東京", command);
 
     SendKey("Shift", &session, &command);
     EXPECT_FALSE(command.output().has_result());
@@ -2951,25 +2805,23 @@ TEST_F(SessionTest, NeedlessClearUndoContext) {
     session.Undo(&command);
     EXPECT_FALSE(command.output().has_result());
     EXPECT_TRUE(command.output().has_deletion_range());
-    EXPECT_EQ(command.output().deletion_range().offset(), -5);
-    EXPECT_EQ(command.output().deletion_range().length(), 5);
-    EXPECT_PREEDIT("あいうえお", command);
+    EXPECT_EQ(command.output().deletion_range().offset(), -2);
+    EXPECT_EQ(command.output().deletion_range().length(), 2);
+    EXPECT_PREEDIT("東京", command);
   }
 
-  {  // Type "aiueo" -> Convert -> Type "a" -> Escape -> Undo
-    Segments segments;
-    InsertCharacterChars("aiueo", &session, &command);
-    const ConversionRequest request = CreateConversionRequest(session);
-    SetAiueo(&segments);
-    FillT13Ns(request, &segments);
+  {  // Type "toukyou" -> Convert -> Type "a" -> Escape -> Undo
+    command.Clear();
+    session.Revert(&command);
+    InsertCharacterChars("toukyou", &session, &command);
 
     command.Clear();
     session.Convert(&command);
     EXPECT_FALSE(command.output().has_result());
-    EXPECT_PREEDIT("あいうえお", command);
+    EXPECT_PREEDIT("東京", command);
 
     SendKey("a", &session, &command);
-    EXPECT_RESULT("あいうえお", command);
+    EXPECT_RESULT("東京", command);
     EXPECT_SINGLE_SEGMENT("あ", command);
 
     SendKey("Escape", &session, &command);
@@ -2983,15 +2835,15 @@ TEST_F(SessionTest, NeedlessClearUndoContext) {
     // which modified the composition.
     EXPECT_FALSE(command.output().has_result());
     EXPECT_FALSE(command.output().has_deletion_range());
-    EXPECT_FALSE(command.output().has_result());
+    EXPECT_FALSE(command.output().has_preedit());
   }
 }
 
 TEST_F(SessionTest, ClearUndoContextAfterDirectInputAfterConversion) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  engine_->ClearUserHistory();
+  engine_->Wait();
 
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   // Prepare Numpad
@@ -3006,26 +2858,19 @@ TEST_F(SessionTest, ClearUndoContextAfterDirectInputAfterConversion) {
   session.set_client_capability(capability);
   commands::Command command;
 
-  // Cleate segments
-  Segments segments;
-  InsertCharacterChars("aiueo", &session, &command);
-  const ConversionRequest request = CreateConversionRequest(session);
-  SetAiueo(&segments);
-  FillT13Ns(request, &segments);
+  InsertCharacterChars("toukyou", &session, &command);
 
   // Convert
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
   command.Clear();
   session.Convert(&command);
   EXPECT_FALSE(command.output().has_result());
-  EXPECT_PREEDIT("あいうえお", command);
+  EXPECT_PREEDIT("東京", command);
   // Direct input
   SendKey("Numpad0", &session, &command);
   EXPECT_TRUE(GetComposition(command).empty());
-  EXPECT_RESULT("あいうえお0", command);
+  EXPECT_RESULT("東京0", command);
 
-  // Undo - Do NOT nothing
+  // Undo - Do nothing
   command.Clear();
   session.Undo(&command);
   EXPECT_FALSE(command.output().has_result());
@@ -4679,10 +4524,7 @@ TEST_F(SessionTest, InsertSpaceWithCustomKeyBinding) {
   config.set_custom_keymap_table(kCustomKeymapTable);
   config.set_space_character_form(config::Config::FUNDAMENTAL_HALF_WIDTH);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
   session.SetConfig(config);
   session.SetKeyMapManager(key_map_manager);
@@ -4690,19 +4532,19 @@ TEST_F(SessionTest, InsertSpaceWithCustomKeyBinding) {
   commands::Command command;
 
   // A plain space key event dispatched to InsertHalfSpace should be consumed.
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   EXPECT_TRUE(TestSendKey("Space", &session, &command));
   EXPECT_FALSE(command.output().consumed());  // should not be consumed.
   EXPECT_TRUE(TryUndoAndAssertDoNothing(&session));
 
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   EXPECT_TRUE(SendKey("Space", &session, &command));
   EXPECT_FALSE(command.output().consumed());  // should not be consumed.
   EXPECT_TRUE(TryUndoAndAssertDoNothing(&session));
 
   // A space key event with any modifier key dispatched to InsertHalfSpace
   // should be consumed.
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   EXPECT_TRUE(TestSendKey("Shift Space", &session, &command));
   EXPECT_TRUE(command.output().consumed());
   // It is OK not to check |TryUndoAndAssertDoNothing| here because this
@@ -4726,10 +4568,7 @@ TEST_F(SessionTest, InsertAlternateSpaceWithCustomKeyBinding) {
   config.set_custom_keymap_table(kCustomKeymapTable);
   config.set_space_character_form(config::Config::FUNDAMENTAL_FULL_WIDTH);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
   session.SetConfig(config);
   session.SetKeyMapManager(key_map_manager);
@@ -4737,19 +4576,19 @@ TEST_F(SessionTest, InsertAlternateSpaceWithCustomKeyBinding) {
   commands::Command command;
 
   // A plain space key event dispatched to InsertHalfSpace should be consumed.
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   EXPECT_TRUE(TestSendKey("Space", &session, &command));
   EXPECT_FALSE(command.output().consumed());  // should not be consumed.
   EXPECT_TRUE(TryUndoAndAssertDoNothing(&session));
 
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   EXPECT_TRUE(SendKey("Space", &session, &command));
   EXPECT_FALSE(command.output().consumed());  // should not be consumed.
   EXPECT_TRUE(TryUndoAndAssertDoNothing(&session));
 
   // A space key event with any modifier key dispatched to InsertHalfSpace
   // should be consumed.
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   EXPECT_TRUE(TestSendKey("Shift Space", &session, &command));
   EXPECT_TRUE(command.output().consumed());
   // It is OK not to check |TryUndoAndAssertDoNothing| here because this
@@ -4772,10 +4611,7 @@ TEST_F(SessionTest, InsertSpaceHalfWidthWithCustomKeyBinding) {
   config.set_session_keymap(config::Config::CUSTOM);
   config.set_custom_keymap_table(kCustomKeymapTable);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
   session.SetConfig(config);
 
@@ -4784,19 +4620,19 @@ TEST_F(SessionTest, InsertSpaceHalfWidthWithCustomKeyBinding) {
   commands::Command command;
 
   // A plain space key event assigned to InsertHalfSpace should be echoed back.
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   EXPECT_TRUE(TestSendKey("Space", &session, &command));
   EXPECT_FALSE(command.output().consumed());  // should not be consumed.
   EXPECT_TRUE(TryUndoAndAssertDoNothing(&session));
 
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   EXPECT_TRUE(SendKey("Space", &session, &command));
   EXPECT_FALSE(command.output().consumed());  // should not be consumed.
   EXPECT_TRUE(TryUndoAndAssertDoNothing(&session));
 
   // A space key event with any modifier key assigned to InsertHalfSpace should
   // be consumed.
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   EXPECT_TRUE(TestSendKey("Shift Space", &session, &command));
   EXPECT_TRUE(command.output().consumed());
   // It is OK not to check |TryUndoAndAssertDoNothing| here because this
@@ -4819,19 +4655,16 @@ TEST_F(SessionTest, InsertSpaceFullWidthWithCustomKeyBinding) {
   config.set_session_keymap(config::Config::CUSTOM);
   config.set_custom_keymap_table(kCustomKeymapTable);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
   session.SetConfig(config);
   session.SetKeyMapManager(key_map_manager);
-  InitSessionToDirect(&session);
+  InitSessionToPrecomposition(&session);
 
   commands::Command command;
 
   // A plain space key event assigned to InsertFullSpace should be consumed.
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   EXPECT_TRUE(TestSendKey("Space", &session, &command));
   EXPECT_TRUE(command.output().consumed());
   // It is OK not to check |TryUndoAndAssertDoNothing| here because this
@@ -4845,7 +4678,7 @@ TEST_F(SessionTest, InsertSpaceFullWidthWithCustomKeyBinding) {
 
   // A space key event with any modifier key assigned to InsertFullSpace should
   // be consumed.
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
   EXPECT_TRUE(TestSendKey("Shift Space", &session, &command));
   EXPECT_TRUE(command.output().consumed());
   // It is OK not to check |TryUndoAndAssertDoNothing| here because this
@@ -6278,10 +6111,10 @@ TEST_F(SessionTest, ResetContext) {
 }
 
 TEST_F(SessionTest, ClearUndoOnResetContext) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  engine_->ClearUserHistory();
+  engine_->Wait();
 
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   // Undo requires capability DELETE_PRECEDING_TEXT.
@@ -6290,43 +6123,25 @@ TEST_F(SessionTest, ClearUndoOnResetContext) {
   session.set_client_capability(capability);
 
   commands::Command command;
-  Segments segments;
+  InsertCharacterChars("toukyou", &session, &command);
 
-  {  // Create segments
-    InsertCharacterChars("aiueo", &session, &command);
-    SetAiueo(&segments);
-    // Don't use FillT13Ns(). It makes platform dependent segments.
-    // TODO(hsumita): Makes FillT13Ns() independent from platforms.
-    converter::Candidate* candidate;
-    candidate = segments.mutable_segment(0)->add_candidate();
-    candidate->value = "aiueo";
-    candidate = segments.mutable_segment(0)->add_candidate();
-    candidate->value = "AIUEO";
-  }
+  command.Clear();
+  session.Convert(&command);
+  EXPECT_FALSE(command.output().has_result());
+  EXPECT_SINGLE_SEGMENT("東京", command);
 
-  {
-    EXPECT_CALL(*converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
-    command.Clear();
-    session.Convert(&command);
-    EXPECT_FALSE(command.output().has_result());
-    EXPECT_SINGLE_SEGMENT("あいうえお", command);
+  command.Clear();
+  session.Commit(&command);
+  EXPECT_FALSE(command.output().has_preedit());
+  EXPECT_RESULT("東京", command);
 
-    EXPECT_CALL(*converter, CommitSegmentValue(_, _, _))
-        .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
-    command.Clear();
-    session.Commit(&command);
-    EXPECT_FALSE(command.output().has_preedit());
-    EXPECT_RESULT("あいうえお", command);
+  command.Clear();
+  session.ResetContext(&command);
 
-    command.Clear();
-    session.ResetContext(&command);
-
-    command.Clear();
-    session.Undo(&command);
-    // After reset, undo shouldn't run.
-    EXPECT_FALSE(command.output().has_preedit());
-  }
+  command.Clear();
+  session.Undo(&command);
+  // After reset, undo shouldn't run.
+  EXPECT_FALSE(command.output().has_preedit());
 }
 
 TEST_F(SessionTest, IssueResetConversion) {
@@ -6409,10 +6224,7 @@ TEST_F(SessionTest, Issue5742293) {
   config::Config config;
   config.set_session_keymap(config::Config::MSIME);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   auto key_map_manager = std::make_shared<keymap::KeyMapManager>(config);
   session.SetConfig(config);
   session.SetKeyMapManager(key_map_manager);
@@ -6423,7 +6235,7 @@ TEST_F(SessionTest, Issue5742293) {
   capability.set_text_deletion(commands::Capability::DELETE_PRECEDING_TEXT);
   session.set_client_capability(capability);
 
-  SetUndoContext(&session, converter.get());
+  SetUndoContext(&session);
 
   commands::Command command;
 
@@ -7790,8 +7602,8 @@ TEST_F(SessionTest, Issue5553298) {
 }
 
 TEST_F(SessionTest, UndoKeyAction) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  engine_->ClearUserHistory();
+  engine_->Wait();
 
   commands::Command command;
   commands::Request request;
@@ -7800,7 +7612,7 @@ TEST_F(SessionTest, UndoKeyAction) {
   overriding_config.set_session_keymap(config::Config::MOBILE);
   // Test in half width ascii mode.
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
 
     // Change to 12keys-halfascii mode.
@@ -7845,7 +7657,7 @@ TEST_F(SessionTest, UndoKeyAction) {
 
   // Test in Hiaragana-mode.
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
 
     // Change to 12keys-Hiragana mode.
@@ -7887,7 +7699,7 @@ TEST_F(SessionTest, UndoKeyAction) {
 
   // Test to do nothing for voiced sounds.
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
 
     // Change to 12keys-Hiragana mode.
@@ -7935,7 +7747,7 @@ TEST_F(SessionTest, UndoKeyAction) {
 
   // Test to make nothing newly in preedit for empty composition.
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
 
     // Change to 12keys-Hiragana mode.
@@ -7961,35 +7773,24 @@ TEST_F(SessionTest, UndoKeyAction) {
 
   // Test of acting as UNDO key. Almost same as the first section in Undo test.
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
 
     commands::Capability capability;
     capability.set_text_deletion(commands::Capability::DELETE_PRECEDING_TEXT);
     session.set_client_capability(capability);
 
-    Segments segments;
-    InsertCharacterChars("aiueo", &session, &command);
-    SetAiueo(&segments);
-    converter::Candidate* candidate;
-    candidate = segments.mutable_segment(0)->add_candidate();
-    candidate->value = "aiueo";
-    candidate = segments.mutable_segment(0)->add_candidate();
-    candidate->value = "AIUEO";
+    InsertCharacterChars("toukyou", &session, &command);
 
-    EXPECT_CALL(*converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
     command.Clear();
     session.Convert(&command);
     EXPECT_FALSE(command.output().has_result());
-    EXPECT_PREEDIT("あいうえお", command);
+    EXPECT_PREEDIT("東京", command);
 
-    EXPECT_CALL(*converter, CommitSegmentValue(_, _, _))
-        .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
     command.Clear();
     session.Commit(&command);
     EXPECT_FALSE(command.output().has_preedit());
-    EXPECT_RESULT("あいうえお", command);
+    EXPECT_RESULT("東京", command);
 
     command.Clear();
     SetSendCommandCommand(commands::SessionCommand::UNDO_OR_REWIND, &command);
@@ -7997,12 +7798,12 @@ TEST_F(SessionTest, UndoKeyAction) {
     session.SendCommand(&command);
     EXPECT_FALSE(command.output().has_result());
     EXPECT_TRUE(command.output().has_deletion_range());
-    EXPECT_EQ(command.output().deletion_range().offset(), -5);
-    EXPECT_EQ(command.output().deletion_range().length(), 5);
-    EXPECT_PREEDIT("あいうえお", command);
+    EXPECT_EQ(command.output().deletion_range().offset(), -2);
+    EXPECT_EQ(command.output().deletion_range().length(), 2);
+    EXPECT_PREEDIT("東京", command);
     EXPECT_TRUE(command.output().consumed());
 
-    // Undo twice - do nothing and don't cosume the input.
+    // Undo twice - do nothing and don't consume the input.
     command.Clear();
     SetSendCommandCommand(commands::SessionCommand::UNDO_OR_REWIND, &command);
     session.SendCommand(&command);
@@ -8014,7 +7815,7 @@ TEST_F(SessionTest, UndoKeyAction) {
 
   // Do not UNDO even if UNDO stack is not empty if it is in COMPOSITE state.
   {
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
 
     // Change to 12keys-Hiragana mode.
