@@ -30,6 +30,7 @@
 #include "base/strings/unicode.h"
 
 #include <iterator>
+#include <list>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -79,6 +80,24 @@ TEST(UnicodeTest, AtLeastCharsLen) {
   EXPECT_EQ(AtLeastCharsLen("Mozc", 3), 3);
   EXPECT_EQ(AtLeastCharsLen("Mozc", 4), 4);
   EXPECT_EQ(AtLeastCharsLen("Mozc", 5), 4);
+
+  // Truncated trailing sequences stop at the end of the range.
+  for (const absl::string_view truncated :
+       {"\xC2", "\xE3", "\xE3\x81", "\xF0", "\xF0\x9F\x98"}) {
+    const std::vector<char> exact(truncated.begin(), truncated.end());
+    EXPECT_EQ(AtLeastCharsLen(absl::string_view(exact.data(), exact.size()), 3),
+              1);
+    const std::list<char> list(truncated.begin(), truncated.end());
+    EXPECT_EQ(AtLeastCharsLen(list.begin(), list.end(), 3), 1);
+  }
+  const std::vector<char> mixed = {'a', '\xE3', '\x81'};
+  EXPECT_EQ(AtLeastCharsLen(mixed.begin(), mixed.end(), 4), 2);
+  const std::list<char> mixed_list(mixed.begin(), mixed.end());
+  EXPECT_EQ(AtLeastCharsLen(mixed_list.begin(), mixed_list.end(), 4), 2);
+  constexpr absl::string_view kKana = "あいう";
+  const std::list<char> kana_list(kKana.begin(), kKana.end());
+  EXPECT_EQ(AtLeastCharsLen(kana_list.begin(), kana_list.end(), 2), 2);
+  EXPECT_EQ(AtLeastCharsLen(kana_list.begin(), kana_list.end(), 5), 3);
 }
 
 TEST(UnicodeTest, FrontChar) {

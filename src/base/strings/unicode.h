@@ -97,7 +97,8 @@ size_t CharsLen(const InputIterator first, const InputIterator last) {
 // certain thresholds.
 //
 // REQUIRES: The UTF-8 string must be valid. Same restrictions as CharsLen
-// apply.
+// apply. Stops at `last` if a trailing sequence is shorter than its leading
+// byte indicates.
 // Complexity: linear to min(n, CharsLen())
 //
 // Example:
@@ -493,7 +494,17 @@ size_t AtLeastCharsLen(InputIterator first, const InputIterator last,
   size_t i = 0;
   while (first != last && i < n) {
     ++i;
-    std::advance(first, OneCharLen(first));
+    const uint8_t len = OneCharLen(first);
+    if constexpr (std::random_access_iterator<InputIterator>) {
+      if (last - first <= len) {
+        break;
+      }
+      first += len;
+    } else {
+      for (uint8_t rem = len; rem > 0 && first != last; --rem) {
+        ++first;
+      }
+    }
   }
   return i;
 }
