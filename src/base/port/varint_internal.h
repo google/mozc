@@ -31,6 +31,7 @@
 #define MOZC_BASE_PORT_VARINT_INTERNAL_H_
 
 #include <cstdint>
+#include <string>
 
 namespace mozc {
 namespace port {
@@ -54,6 +55,13 @@ class Varint {
     }
     *ptr++ = static_cast<uint8_t>(v);
     return reinterpret_cast<char*>(ptr);
+  }
+
+  // Appends the varint representation of value to *s.
+  static void Append32(std::string* s, uint32_t value) {
+    char buf[kMax32];
+    char* const end = Encode32(buf, value);
+    s->append(buf, end);
   }
 
   // Scans next varint from ptr and stores in output.
@@ -96,6 +104,37 @@ class Varint {
       return reinterpret_cast<const char*>(ptr);
     }
 
+    return nullptr;
+  }
+
+  // Scans next varint from [sptr, slimit) and stores in output.
+  // Returns pointer just past last read byte, or nullptr on failure (including
+  // when reaching slimit before the varint terminates) without modifying
+  // *output.
+  static const char* Parse32WithLimit(const char* sptr, const char* slimit,
+                                      uint32_t* output) {
+    const uint8_t* ptr = reinterpret_cast<const uint8_t*>(sptr);
+    const uint8_t* const limit = reinterpret_cast<const uint8_t*>(slimit);
+    uint32_t result = 0;
+    for (int shift = 0; shift < 28; shift += 7) {
+      if (ptr >= limit) {
+        return nullptr;
+      }
+      const uint32_t b = *ptr++;
+      result |= (b & 0x7F) << shift;
+      if (b < 0x80) {
+        *output = result;
+        return reinterpret_cast<const char*>(ptr);
+      }
+    }
+    if (ptr >= limit) {
+      return nullptr;
+    }
+    const uint32_t b = *ptr++;
+    if (b < 0x10) {
+      *output = result | (b << 28);
+      return reinterpret_cast<const char*>(ptr);
+    }
     return nullptr;
   }
 };

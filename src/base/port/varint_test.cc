@@ -29,6 +29,7 @@
 
 #include "base/port/varint.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -94,6 +95,60 @@ TEST(VarintTest, MultipleValuesTest) {
   EXPECT_EQ(v3, 100000);
 
   EXPECT_EQ(read_p, p);
+}
+
+TEST(VarintTest, Append32AndParse32WithLimitTest) {
+  const std::vector<uint32_t> values = {
+      0,       1,       127,        128,        16383,      16384,
+      2097151, 2097152, 0x0FFFFFFF, 0x10000000, 0x7FFFFFFF, 0xFFFFFFFF,
+  };
+
+  std::string encoded = "prefix";
+  const size_t prefix_len = encoded.size();
+  for (const uint32_t v : values) {
+    port::internal::Varint::Append32(&encoded, v);
+  }
+  EXPECT_EQ(encoded.substr(0, prefix_len), "prefix");
+
+  const char* p = encoded.data() + prefix_len;
+  const char* const limit = encoded.data() + encoded.size();
+  for (const uint32_t expected : values) {
+    uint32_t parsed = 0;
+    p = port::internal::Varint::Parse32WithLimit(p, limit, &parsed);
+    ASSERT_NE(p, nullptr);
+    EXPECT_EQ(parsed, expected);
+  }
+  EXPECT_EQ(p, limit);
+
+  // Empty and inverted ranges fail without modifying output.
+  constexpr uint32_t kSentinel = 0xDEADBEEF;
+  uint32_t out = kSentinel;
+  EXPECT_EQ(port::internal::Varint::Parse32WithLimit(limit, limit, &out),
+            nullptr);
+  EXPECT_EQ(out, kSentinel);
+  EXPECT_EQ(port::internal::Varint::Parse32WithLimit(limit, limit - 1, &out),
+            nullptr);
+  EXPECT_EQ(out, kSentinel);
+
+  // Truncated encodings of every length fail without modifying output, and
+  // exact-length heap buffers succeed with no trailing padding.
+  for (const uint32_t v : values) {
+    std::string single;
+    port::internal::Varint::Append32(&single, v);
+    const std::vector<char> exact(single.begin(), single.end());
+    for (size_t len = 0; len < exact.size(); ++len) {
+      out = kSentinel;
+      EXPECT_EQ(port::internal::Varint::Parse32WithLimit(
+                    exact.data(), exact.data() + len, &out),
+                nullptr);
+      EXPECT_EQ(out, kSentinel);
+    }
+    out = kSentinel;
+    const char* const end = port::internal::Varint::Parse32WithLimit(
+        exact.data(), exact.data() + exact.size(), &out);
+    EXPECT_EQ(end, exact.data() + exact.size());
+    EXPECT_EQ(out, v);
+  }
 }
 
 TEST(VarintTest, InvalidVarintTest) {
@@ -173,6 +228,28 @@ TEST(VarintTest, GloopCompatibilityTest) {
     EXPECT_NE(gloop_read_end, nullptr);
     EXPECT_EQ(gloop_read_end - port_buf, port_len);
     EXPECT_EQ(gloop_parsed, val);
+
+    // Append32 and Parse32WithLimit compatibility.
+    std::string gloop_str;
+    std::string port_str;
+    port::Varint::Append32(&gloop_str, val);
+    port::internal::Varint::Append32(&port_str, val);
+    EXPECT_EQ(gloop_str, port_str) << "Append32 mismatch for value: " << val;
+    EXPECT_EQ(port_str, std::string(port_buf, port_len));
+
+    uint32_t port_limit_parsed = 0;
+    const char* port_limit_end = port::internal::Varint::Parse32WithLimit(
+        gloop_str.data(), gloop_str.data() + gloop_str.size(),
+        &port_limit_parsed);
+    EXPECT_EQ(port_limit_end, gloop_str.data() + gloop_str.size());
+    EXPECT_EQ(port_limit_parsed, val);
+
+    uint32_t gloop_limit_parsed = 0;
+    const char* gloop_limit_end = port::Varint::Parse32WithLimit(
+        port_str.data(), port_str.data() + port_str.size(),
+        &gloop_limit_parsed);
+    EXPECT_EQ(gloop_limit_end, port_str.data() + port_str.size());
+    EXPECT_EQ(gloop_limit_parsed, val);
   }
 }
 
@@ -194,6 +271,40 @@ TEST(VarintTest, GloopInvalidCompatibilityTest) {
       static_cast<char>(0x80), static_cast<char>(0x01)};
   EXPECT_EQ(port::Varint::Parse32(too_long_buf, &gloop_val), nullptr);
   EXPECT_EQ(port::internal::Varint::Parse32(too_long_buf, &port_val), nullptr);
+
+  // Parse32WithLimit rejects overflow, overlong, and truncated inputs without
+  // modifying output.
+  constexpr uint32_t kSentinel = 0x12345678;
+  gloop_val = kSentinel;
+  port_val = kSentinel;
+  EXPECT_EQ(port::Varint::Parse32WithLimit(
+                overflow_buf, overflow_buf + sizeof(overflow_buf), &gloop_val),
+            nullptr);
+  EXPECT_EQ(port::internal::Varint::Parse32WithLimit(
+                overflow_buf, overflow_buf + sizeof(overflow_buf), &port_val),
+            nullptr);
+  EXPECT_EQ(gloop_val, kSentinel);
+  EXPECT_EQ(port_val, kSentinel);
+
+  EXPECT_EQ(port::Varint::Parse32WithLimit(
+                too_long_buf, too_long_buf + sizeof(too_long_buf), &gloop_val),
+            nullptr);
+  EXPECT_EQ(port::internal::Varint::Parse32WithLimit(
+                too_long_buf, too_long_buf + sizeof(too_long_buf), &port_val),
+            nullptr);
+  EXPECT_EQ(gloop_val, kSentinel);
+  EXPECT_EQ(port_val, kSentinel);
+
+  for (size_t len = 0; len < 5; ++len) {
+    EXPECT_EQ(port::Varint::Parse32WithLimit(too_long_buf, too_long_buf + len,
+                                             &gloop_val),
+              nullptr);
+    EXPECT_EQ(port::internal::Varint::Parse32WithLimit(
+                  too_long_buf, too_long_buf + len, &port_val),
+              nullptr);
+    EXPECT_EQ(gloop_val, kSentinel);
+    EXPECT_EQ(port_val, kSentinel);
+  }
 }
 
 }  // namespace
