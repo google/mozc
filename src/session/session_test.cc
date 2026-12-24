@@ -999,21 +999,12 @@ TEST_F(SessionTest, SwitchCompositionModeWithCandidateList) {
 }
 
 TEST_F(SessionTest, RevertComposition) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   // Issue#2237323
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
   InsertCharacterChars("aiueo", &session, &command);
-  const ConversionRequest request = CreateConversionRequest(session);
-  Segments segments;
-  SetAiueo(&segments);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   session.Convert(&command);
@@ -1116,20 +1107,11 @@ TEST_F(SessionTest, HighlightCandidate) {
 }
 
 TEST_F(SessionTest, Conversion) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
   InsertCharacterChars("aiueo", &session, &command);
-  const ConversionRequest request = CreateConversionRequest(session);
-  Segments segments;
-  SetAiueo(&segments);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   EXPECT_SINGLE_SEGMENT_AND_KEY("あいうえお", "あいうえお", command);
 
@@ -1149,20 +1131,11 @@ TEST_F(SessionTest, Conversion) {
 }
 
 TEST_F(SessionTest, SegmentWidthShrink) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
   InsertCharacterChars("aiueo", &session, &command);
-  const ConversionRequest request = CreateConversionRequest(session);
-  Segments segments;
-  SetAiueo(&segments);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   session.Convert(&command);
@@ -1175,20 +1148,11 @@ TEST_F(SessionTest, SegmentWidthShrink) {
 }
 
 TEST_F(SessionTest, ConvertPrev) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
   InsertCharacterChars("aiueo", &session, &command);
-  const ConversionRequest request = CreateConversionRequest(session);
-  Segments segments;
-  SetAiueo(&segments);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   session.Convert(&command);
@@ -1204,43 +1168,12 @@ TEST_F(SessionTest, ConvertPrev) {
 }
 
 TEST_F(SessionTest, ResetFocusedSegmentAfterCommit) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
   InsertCharacterChars("watasinonamaehanakanodesu", &session, &command);
   // "わたしのなまえはなかのです[]"
-
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key("わたしの");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "私の";
-  candidate = segment->add_candidate();
-  candidate->value = "わたしの";
-  candidate = segment->add_candidate();
-  candidate->value = "渡しの";
-
-  segment = segments.add_segment();
-  segment->set_key("なまえは");
-  candidate = segment->add_candidate();
-  candidate->value = "名前は";
-  candidate = segment->add_candidate();
-  candidate->value = "ナマエは";
-
-  segment = segments.add_segment();
-  segment->set_key("なかのです");
-  candidate = segment->add_candidate();
-  candidate->value = "中野です";
-  candidate = segment->add_candidate();
-  candidate->value = "なかのです";
-  const ConversionRequest request1 = CreateConversionRequest(session);
-  FillT13Ns(request1, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   session.Convert(&command);
@@ -1277,22 +1210,8 @@ TEST_F(SessionTest, ResetFocusedSegmentAfterCommit) {
   EXPECT_FALSE(command.output().has_preedit());
   EXPECT_TRUE(command.output().has_result());
   // "私の名前はなかのです[]"
-  Mock::VerifyAndClearExpectations(converter.get());
 
   InsertCharacterChars("a", &session, &command);
-
-  segments.Clear();
-  segment = segments.add_segment();
-  segment->set_key("あ");
-  candidate = segment->add_candidate();
-  candidate->value = "阿";
-  candidate = segment->add_candidate();
-  candidate->value = "亜";
-
-  const ConversionRequest request2 = CreateConversionRequest(session);
-  FillT13Ns(request2, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   // "あ[]"
 
@@ -1307,56 +1226,20 @@ TEST_F(SessionTest, ResetFocusedSegmentAfterCommit) {
 }
 
 TEST_F(SessionTest, ResetFocusedSegmentAfterCancel) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
   InsertCharacterChars("ai", &session, &command);
-
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key("あい");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "愛";
-  candidate = segment->add_candidate();
-  candidate->value = "相";
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
   // "あい[]"
 
   command.Clear();
   session.Convert(&command);
   // "[愛]"
-  Mock::VerifyAndClearExpectations(converter.get());
-
-  segments.Clear();
-  segment = segments.add_segment();
-  segment->set_key("あ");
-  candidate = segment->add_candidate();
-  candidate->value = "あ";
-  segment = segments.add_segment();
-  segment->set_key("い");
-  candidate = segment->add_candidate();
-  candidate->value = "い";
-  candidate = segment->add_candidate();
-  candidate->value = "位";
-  EXPECT_CALL(*converter, ResizeSegment(_, _, _, _))
-      .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
 
   command.Clear();
   session.SegmentWidthShrink(&command);
   // "[あ]い"
-  Mock::VerifyAndClearExpectations(converter.get());
-
-  segment = segments.mutable_segment(0);
-  segment->set_segment_type(Segment::FIXED_VALUE);
-  EXPECT_CALL(*converter, CommitSegmentValue(_, _, _))
-      .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
 
   command.Clear();
   session.SegmentFocusRight(&command);
@@ -1369,18 +1252,6 @@ TEST_F(SessionTest, ResetFocusedSegmentAfterCancel) {
   command.Clear();
   session.ConvertCancel(&command);
   // "あい[]"
-  Mock::VerifyAndClearExpectations(converter.get());
-
-  segments.Clear();
-  segment = segments.add_segment();
-  segment->set_key("あい");
-  candidate = segment->add_candidate();
-  candidate->value = "愛";
-  candidate = segment->add_candidate();
-  candidate->value = "相";
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillRepeatedly(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   session.Convert(&command);
@@ -1473,36 +1344,13 @@ TEST_F(SessionTest, KeepFixedCandidateAfterSegmentWidthExpand) {
 }
 
 TEST_F(SessionTest, CommitSegment) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   // Issue#1560608
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
   InsertCharacterChars("watasinonamae", &session, &command);
   // "わたしのなまえ[]"
-
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key("わたしの");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "私の";
-  candidate = segment->add_candidate();
-  candidate->value = "わたしの";
-  candidate = segment->add_candidate();
-  candidate->value = "渡しの";
-
-  segment = segments.add_segment();
-  segment->set_key("なまえ");
-  candidate = segment->add_candidate();
-  candidate->value = "名前";
-
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   session.Convert(&command);
@@ -1518,13 +1366,6 @@ TEST_F(SessionTest, CommitSegment) {
   session.ConvertNext(&command);
   // "[渡しの]名前" showing a candidate window
   EXPECT_EQ(command.output().candidate_window().focused_index(), 2);
-
-  segment = segments.mutable_segment(0);
-  segment->set_segment_type(Segment::FIXED_VALUE);
-  segment->move_candidate(2, 0);
-
-  EXPECT_CALL(*converter, CommitSegments(_, _))
-      .WillOnce(DoAll(SetArgPointee<0>(segments), Return(true)));
 
   command.Clear();
   session.CommitSegment(&command);
@@ -1592,26 +1433,10 @@ TEST_F(SessionTest, CommitSegmentAt2ndSegment) {
 }
 
 TEST_F(SessionTest, Transliterations) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   InsertCharacterChars("jishin", &session, &command);
-
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key("じしん");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "自信";
-  candidate = segment->add_candidate();
-  candidate->value = "自身";
-
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   session.Convert(&command);
@@ -1651,26 +1476,10 @@ TEST_F(SessionTest, TransliterationOfNegativeNumber) {
 }
 
 TEST_F(SessionTest, ConvertToTransliteration) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   InsertCharacterChars("jishin", &session, &command);
-
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key("じしん");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "自信";
-  candidate = segment->add_candidate();
-  candidate->value = "自身";
-
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   session.ConvertToHalfASCII(&command);
@@ -1690,24 +1499,10 @@ TEST_F(SessionTest, ConvertToTransliteration) {
 }
 
 TEST_F(SessionTest, ConvertToTransliterationOfNegativeNumber) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   InsertCharacterChars("-789", &session, &command);
-
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key("−７８９");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "−７８９";
-
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   session.ConvertToHalfASCII(&command);
@@ -1766,24 +1561,10 @@ TEST_F(SessionTest, ConvertToTransliterationWithMultipleSegments) {
 }
 
 TEST_F(SessionTest, ConvertToHalfWidth) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   InsertCharacterChars("abc", &session, &command);
-
-  Segments segments;
-  {  // Initialize segments.
-    Segment* segment = segments.add_segment();
-    segment->set_key("あｂｃ");
-    segment->add_candidate()->value = "あべし";
-  }
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   session.ConvertToHalfWidth(&command);
@@ -1799,26 +1580,10 @@ TEST_F(SessionTest, ConvertToHalfWidth) {
 }
 
 TEST_F(SessionTest, ConvertConsonantsToFullAlphanumeric) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   InsertCharacterChars("dvd", &session, &command);
-
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key("ｄｖｄ");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "DVD";
-  candidate = segment->add_candidate();
-  candidate->value = "dvd";
-
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   session.ConvertToFullASCII(&command);
@@ -1838,10 +1603,7 @@ TEST_F(SessionTest, ConvertConsonantsToFullAlphanumeric) {
 }
 
 TEST_F(SessionTest, ConvertConsonantsToFullAlphanumericWithoutCascadingWindow) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
 
   config::Config config;
   config.set_use_cascading_window(false);
@@ -1850,19 +1612,6 @@ TEST_F(SessionTest, ConvertConsonantsToFullAlphanumericWithoutCascadingWindow) {
   commands::Command command;
   InitSessionToPrecomposition(&session);
   InsertCharacterChars("dvd", &session, &command);
-
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key("ｄｖｄ");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "DVD";
-  candidate = segment->add_candidate();
-  candidate->value = "dvd";
-
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   session.ConvertToFullASCII(&command);
@@ -2068,20 +1817,10 @@ TEST_F(SessionTest, TranslateHalfWidth) {
 }
 
 TEST_F(SessionTest, UpdatePreferences) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   InsertCharacterChars("aiueo", &session, &command);
-  Segments segments;
-  SetAiueo(&segments);
-
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillRepeatedly(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   SetSendKeyCommand("SPACE", &command);
   command.mutable_input()->mutable_config()->set_use_cascading_window(false);
@@ -2090,7 +1829,7 @@ TEST_F(SessionTest, UpdatePreferences) {
   session.SendKey(&command);
 
   const size_t no_cascading_cand_size =
-      command.output().candidate_window().candidate_size();
+      command.output().candidate_window().size();
 
   command.Clear();
   session.ConvertCancel(&command);
@@ -2101,8 +1840,7 @@ TEST_F(SessionTest, UpdatePreferences) {
   SetSendKeyCommand("SPACE", &command);
   session.SendKey(&command);
 
-  const size_t cascading_cand_size =
-      command.output().candidate_window().candidate_size();
+  const size_t cascading_cand_size = command.output().candidate_window().size();
 
   if constexpr (port::IsLinuxBase() || port::IsWasm()) {
     EXPECT_EQ(cascading_cand_size, no_cascading_cand_size);
@@ -2137,10 +1875,7 @@ TEST_F(SessionTest, RomajiInput) {
   table->AddRule("na", "な", "");
   // This rule makes the "n" rule ambiguous.
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   session.get_internal_composer_only_for_unittest()->SetTable(table);
   InitSessionToPrecomposition(&session);
 
@@ -2150,18 +1885,6 @@ TEST_F(SessionTest, RomajiInput) {
   EXPECT_EQ(command.output().preedit().segment(0).value(), "ぱｎ");
 
   command.Clear();
-
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key("ぱん");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "パン";
-
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
-
   session.ConvertToHiragana(&command);
   EXPECT_SINGLE_SEGMENT("ぱん", command);
 
@@ -2174,10 +1897,7 @@ TEST_F(SessionTest, KanaInput) {
   auto table = std::make_shared<composer::Table>();
   table->AddRule("す゛", "ず", "");
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   session.get_internal_composer_only_for_unittest()->SetTable(table);
   InitSessionToPrecomposition(&session);
 
@@ -2204,48 +1924,19 @@ TEST_F(SessionTest, KanaInput) {
 
   EXPECT_EQ(command.output().preedit().segment(0).value(), "もずく！");
 
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key("もずく!");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "もずく！";
-
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
-
   command.Clear();
   session.ConvertToHalfASCII(&command);
   EXPECT_SINGLE_SEGMENT("mr@h!", command);
 }
 
 TEST_F(SessionTest, ExceededComposition) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
 
   const std::string exceeded_preedit(500, 'a');
   ASSERT_EQ(exceeded_preedit.size(), 500);
   InsertCharacterChars(exceeded_preedit, &session, &command);
-
-  std::string long_a;
-  for (int i = 0; i < 500; ++i) {
-    long_a += "あ";
-  }
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key(long_a);
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = long_a;
-
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   session.Convert(&command);
@@ -3499,22 +3190,14 @@ TEST_F(SessionTest, DCHECKFailureAfterUndo) {
 }
 
 TEST_F(SessionTest, ConvertToFullOrHalfAlphanumericAfterUndo) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   // This is a unittest against http://b/3423592.
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   // Undo requires capability DELETE_PRECEDING_TEXT.
   commands::Capability capability;
   capability.set_text_deletion(commands::Capability::DELETE_PRECEDING_TEXT);
   session.set_client_capability(capability);
-
-  Segments segments;
-  SetAiueo(&segments);
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
 
   {  // ConvertToHalfASCII
     commands::Command command;
@@ -3527,14 +3210,11 @@ TEST_F(SessionTest, ConvertToFullOrHalfAlphanumericAfterUndo) {
     ASSERT_TRUE(command.output().has_preedit());
     EXPECT_EQ(GetComposition(command), "あいうえお");
 
-    EXPECT_CALL(*converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
     command.Clear();
     session.ConvertToHalfASCII(&command);
     EXPECT_FALSE(command.output().has_result());
     ASSERT_TRUE(command.output().has_preedit());
     EXPECT_EQ(GetComposition(command), "aiueo");
-    Mock::VerifyAndClearExpectations(converter.get());
   }
 
   {  // ConvertToFullASCII
@@ -3548,14 +3228,11 @@ TEST_F(SessionTest, ConvertToFullOrHalfAlphanumericAfterUndo) {
     ASSERT_TRUE(command.output().has_preedit());
     EXPECT_EQ(GetComposition(command), "あいうえお");
 
-    EXPECT_CALL(*converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
     command.Clear();
     session.ConvertToFullASCII(&command);
     EXPECT_FALSE(command.output().has_result());
     ASSERT_TRUE(command.output().has_preedit());
     EXPECT_EQ(GetComposition(command), "ａｉｕｅｏ");
-    Mock::VerifyAndClearExpectations(converter.get());
   }
 }
 
@@ -3651,33 +3328,11 @@ TEST_F(SessionTest, SpaceOnAlphanumeric) {
 
 TEST_F(SessionTest, Issue1805239) {
   // This is a unittest against http://b/1805239.
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
   InsertCharacterChars("watasinonamae", &session, &command);
-
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key("わたしの");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "私の";
-  candidate = segment->add_candidate();
-  candidate->value = "渡しの";
-  segment = segments.add_segment();
-  segment->set_key("名前");
-  candidate = segment->add_candidate();
-  candidate->value = "なまえ";
-  candidate = segment->add_candidate();
-  candidate->value = "ナマエ";
-
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
   SendSpecialKey(commands::KeyEvent::RIGHT, &session, &command);
@@ -3705,32 +3360,11 @@ TEST_F(SessionTest, Issue1805239) {
 
 TEST_F(SessionTest, Issue1816861) {
   // This is a unittest against http://b/1816861
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
   InsertCharacterChars("kamabokonoinbou", &session, &command);
-  Segments segments;
-  Segment* segment = segments.add_segment();
-  segment->set_key("かまぼこの");
-  converter::Candidate* candidate = segment->add_candidate();
-  candidate->value = "かまぼこの";
-  candidate = segment->add_candidate();
-  candidate->value = "カマボコの";
-  segment = segments.add_segment();
-  segment->set_key("いんぼう");
-  candidate = segment->add_candidate();
-  candidate->value = "陰謀";
-  candidate = segment->add_candidate();
-  candidate->value = "印房";
-
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
   SendSpecialKey(commands::KeyEvent::RIGHT, &session, &command);
@@ -3745,19 +3379,6 @@ TEST_F(SessionTest, Issue1816861) {
   SendSpecialKey(commands::KeyEvent::BACKSPACE, &session, &command);
   SendSpecialKey(commands::KeyEvent::BACKSPACE, &session, &command);
   SendSpecialKey(commands::KeyEvent::BACKSPACE, &session, &command);
-
-  segments.Clear();
-  segment = segments.add_segment();
-  segment->set_key("いんぼう");
-  candidate = segment->add_candidate();
-  candidate->value = "陰謀";
-  candidate = segment->add_candidate();
-  candidate->value = "陰謀論";
-  candidate = segment->add_candidate();
-  candidate->value = "陰謀説";
-
-  EXPECT_CALL(*converter, StartPredictionWithPreviousSuggestion(_, _, _))
-      .WillOnce(DoAll(SetArgPointee<2>(segments), Return(true)));
 
   SendSpecialKey(commands::KeyEvent::TAB, &session, &command);
 }
@@ -3853,27 +3474,9 @@ TEST_F(SessionTest, Shortcut) {
     config::Config config;
     config.set_selection_shortcut(shortcut);
 
-    MockEngine engine;
-    std::shared_ptr<MockConverter> converter =
-        CreateEngineConverterMock(&engine);
-
-    Session session(engine);
+    Session session(*engine_);
     session.SetConfig(config);
     InitSessionToPrecomposition(&session);
-
-    Segments segments;
-    SetAiueo(&segments);
-    const ImeContext& context = session.context();
-    const ConversionRequest request =
-        ConversionRequestBuilder()
-            .SetComposer(context.composer())
-            .SetRequestView(context.GetRequest())
-            .SetContextView(context.client_context())
-            .SetConfigView(context.GetConfig())
-            .Build();
-    FillT13Ns(request, &segments);
-    EXPECT_CALL(*converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
     commands::Command command;
     InsertCharacterChars("aiueo", &session, &command);
@@ -5767,19 +5370,11 @@ TEST_F(SessionTest, Issue1978201) {
 }
 
 TEST_F(SessionTest, Issue1975771) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   // This is a unittest against http://b/1975771
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   // Trigger suggest by pressing "a".
-  Segments segments;
-  SetAiueo(&segments);
-  EXPECT_CALL(*converter, StartPrediction(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
-
   commands::Command command;
   commands::KeyEvent* key_event = command.mutable_input()->mutable_key();
   key_event->set_key_code('a');
@@ -5787,8 +5382,6 @@ TEST_F(SessionTest, Issue1975771) {
   EXPECT_TRUE(session.InsertCharacter(&command));
 
   // Click the first candidate.
-  EXPECT_CALL(*converter, PrependCandidates(_, _, _))
-      .WillRepeatedly(SetArgPointee<2>(segments));
   SetSendCommandCommand(commands::SessionCommand::SELECT_CANDIDATE, &command);
   command.mutable_input()->mutable_command()->set_id(0);
   EXPECT_TRUE(session.SendCommand(&command));
@@ -5847,26 +5440,11 @@ TEST_F(SessionTest, Issue2034943) {
   // The composition should have been reset if CommitSegment submitted
   // the all segments (e.g. the size of segments is one).
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
   commands::Command command;
   InsertCharacterChars("mozu", &session, &command);
 
-  {  // Initialize a suggest result triggered by "mozu".
-    Segments segments;
-    Segment* segment = segments.add_segment();
-    segment->set_key("mozu");
-    converter::Candidate* candidate;
-    candidate = segment->add_candidate();
-    candidate->value = "MOZU";
-    const ConversionRequest request = CreateConversionRequest(session);
-    FillT13Ns(request, &segments);
-    EXPECT_CALL(*converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
-  }
   // Get conversion
   command.Clear();
   EXPECT_TRUE(session.Convert(&command));
@@ -6121,11 +5699,8 @@ TEST_F(SessionTest, Issue2223755) {
   // This is a unittest against http://b/2223755.
   // - F6 and F7 convert space to half-width.
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
   {  // DisplayAsFullKatakana
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
 
@@ -6144,7 +5719,7 @@ TEST_F(SessionTest, Issue2223755) {
   }
 
   {  // ConvertToFullKatakana
-    Session session(engine);
+    Session session(*engine_);
     InitSessionToPrecomposition(&session);
     commands::Command command;
 
@@ -6155,20 +5730,6 @@ TEST_F(SessionTest, Issue2223755) {
     EXPECT_TRUE(SendKey("i", &session, &command));
 
     EXPECT_EQ(GetComposition(command), "あ い");
-
-    {  // Initialize the mock converter to generate t13n candidates.
-      Segments segments;
-      Segment* segment;
-      segment = segments.add_segment();
-      segment->set_key("あ い");
-      converter::Candidate* candidate;
-      candidate = segment->add_candidate();
-      candidate->value = "あ い";
-      const ConversionRequest request = CreateConversionRequest(session);
-      FillT13Ns(request, &segments);
-      EXPECT_CALL(*converter, StartConversion(_, _))
-          .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
-    }
 
     command.Clear();
     EXPECT_TRUE(session.ConvertToFullKatakana(&command));
@@ -6671,18 +6232,8 @@ TEST_F(SessionTest, CompositionModeOutputHasComposition) {
 }
 
 TEST_F(SessionTest, CompositionModeOutputHasCandidates) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
-
-  Segments segments;
-  SetAiueo(&segments);
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   commands::Command command;
   InsertCharacterChars("aiueo", &session, &command);
@@ -6730,10 +6281,7 @@ TEST_F(SessionTest, CompositionModeOutputHasCandidates) {
 }
 
 TEST_F(SessionTest, PerformedCommand) {
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   {
@@ -6752,13 +6300,6 @@ TEST_F(SessionTest, PerformedCommand) {
     SendKey("a", &session, &command);
   }
   {
-    // SetStartConversion for changing state to Convert.
-    Segments segments;
-    SetAiueo(&segments);
-    const ConversionRequest request = CreateConversionRequest(session);
-    FillT13Ns(request, &segments);
-    EXPECT_CALL(*converter, StartConversion(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
     commands::Command command;
     // SPACE
     SendSpecialKey(commands::KeyEvent::SPACE, &session, &command);
@@ -7183,29 +6724,12 @@ TEST_F(SessionTest, AlphanumericOfSSH) {
   // This is a unittest against http://b/3199626
   // 'ssh' (っｓｈ) + F10 should be 'ssh'.
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session);
 
   commands::Command command;
   InsertCharacterChars("ssh", &session, &command);
   EXPECT_EQ(GetComposition(command), "っｓｈ");
-
-  Segments segments;
-  // Set a dummy segments for ConvertToHalfASCII.
-  {
-    Segment* segment;
-    segment = segments.add_segment();
-    segment->set_key("っsh");
-
-    segment->add_candidate()->value = "[SSH]";
-  }
-  const ConversionRequest request = CreateConversionRequest(session);
-  FillT13Ns(request, &segments);
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
 
   command.Clear();
   EXPECT_TRUE(session.ConvertToHalfASCII(&command));
@@ -9579,22 +9103,9 @@ TEST_F(SessionTest, ModeChangeOfConvertAtPunctuations) {
   config::Config config;
   config.set_use_auto_conversion(true);
 
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-
-  Session session(engine);
+  Session session(*engine_);
   session.SetConfig(config);
   InitSessionToPrecomposition(&session);
-
-  Segments segments_a_conv;
-  {
-    Segment* segment;
-    segment = segments_a_conv.add_segment();
-    segment->set_key("あ");
-    segment->add_candidate()->value = "あ";
-  }
-  EXPECT_CALL(*converter, StartConversion(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments_a_conv), Return(true)));
 
   commands::Command command;
   SendKey("a", &session, &command);  // "あ|" (composition)
@@ -9960,21 +9471,7 @@ TEST_F(SessionTest, SetConfig) {
 TEST_F(SessionTest, ClearCompositionByBackspace) {
   // The internal candidate list should be cleared when the composition is
   // cleared by backspace.
-  Segments segments;
-  {
-    // Set up a mock conversion result.
-    Segment* segment;
-    segment = segments.add_segment();
-    segment->set_key("あ");
-    segment->add_candidate()->value = "あ";
-  }
-
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-  EXPECT_CALL(*converter, StartPrediction(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session, *mobile_request_);
   commands::Command command;
 
@@ -9996,21 +9493,7 @@ TEST_F(SessionTest, ClearCompositionByBackspace) {
 TEST_F(SessionTest, ClearCompositionByEscape) {
   // The internal candidate list should be cleared when the composition is
   // cleared by escape.
-  Segments segments;
-  {
-    // Set up a mock conversion result.
-    Segment* segment;
-    segment = segments.add_segment();
-    segment->set_key("あ");
-    segment->add_candidate()->value = "あ";
-  }
-
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-  EXPECT_CALL(*converter, StartPrediction(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session, *mobile_request_);
   commands::Command command;
 
@@ -10378,19 +9861,7 @@ TEST_F(SessionTest, MultiSegmentSubmitCandidate) {
 }
 
 TEST_F(SessionTest, SuppressSuggestionCancelsActiveSuggestion) {
-  Segments segments;
-  {
-    Segment* segment = segments.add_segment();
-    segment->set_key("あ");
-    segment->add_candidate()->value = "亜";
-  }
-
-  MockEngine engine;
-  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
-  EXPECT_CALL(*converter, StartPrediction(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(segments), Return(true)));
-
-  Session session(engine);
+  Session session(*engine_);
   InitSessionToPrecomposition(&session, *mobile_request_);
 
   commands::Command command;
