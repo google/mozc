@@ -2881,5 +2881,61 @@ TEST_F(UserSegmentHistoryRewriterTest,
   InitSegments(&unlearned, 1);
   EXPECT_FALSE(rewriter->ClearHistoryEntry(unlearned, 0, 0));
 }
+
+TEST_F(UserSegmentHistoryRewriterTest, UnopenedStorageReloadAndOperations) {
+  const ConversionRequest convreq = CreateConversionRequest();
+
+  std::unique_ptr<UserSegmentHistoryRewriter> rewriter(
+      CreateUserSegmentHistoryRewriter());
+  rewriter->Clear();
+
+  // Populate revert_cache_ while storage is valid.
+  Segments learned_segments;
+  InitSegments(&learned_segments, 1);
+  learned_segments.set_revert_id(1);
+  learned_segments.mutable_segment(0)->move_candidate(2, 0);
+  learned_segments.mutable_segment(0)->mutable_candidate(0)->attributes |=
+      converter::Attribute::RERANKED;
+  learned_segments.mutable_segment(0)->set_segment_type(Segment::FIXED_VALUE);
+  rewriter->Finish(convreq, learned_segments);
+
+  Segments query_segments;
+  InitSegments(&query_segments, 1);
+
+  {
+    // Switch to a temporary profile directory where segment.db is a directory
+    // so Reload() closes the previous mapping and fails to open/create the new
+    // path without unlinking an open handle on Windows.
+    testing::ScopedTempUserProfile blocked_profile;
+    ASSERT_OK(FileUtil::CreateDirectory(
+        FileUtil::JoinPath(blocked_profile.path(), "segment.db")));
+
+    // Repeated Reload() calls and operations with null storage_ must not crash.
+    EXPECT_FALSE(rewriter->Reload());
+    EXPECT_FALSE(rewriter->Reload());
+    rewriter->Revert(learned_segments);
+    EXPECT_FALSE(rewriter->ClearHistoryEntry(learned_segments, 0, 0));
+    rewriter->Finish(convreq, learned_segments);
+    EXPECT_FALSE(rewriter->Rewrite(convreq, &query_segments));
+    rewriter->Clear();
+
+    // Constructing a new rewriter while segment.db cannot be opened must also
+    // survive subsequent Reload() and history operations.
+    std::unique_ptr<UserSegmentHistoryRewriter> unopened_rewriter(
+        CreateUserSegmentHistoryRewriter());
+    EXPECT_FALSE(unopened_rewriter->Reload());
+    EXPECT_FALSE(unopened_rewriter->ClearHistoryEntry(query_segments, 0, 0));
+    unopened_rewriter->Revert(learned_segments);
+    unopened_rewriter->Clear();
+  }
+
+  // Restore the original profile directory and verify Reload() recovers
+  // storage_ cleanly and accepts new history writes.
+  EXPECT_TRUE(rewriter->Reload());
+  rewriter->Clear();
+  rewriter->Finish(convreq, learned_segments);
+  EXPECT_TRUE(rewriter->Rewrite(convreq, &query_segments));
+  EXPECT_EQ(query_segments.segment(0).candidate(0).value, "candidate2");
+}
 }  // namespace
 }  // namespace mozc

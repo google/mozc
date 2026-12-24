@@ -454,5 +454,42 @@ TEST_F(UserBoundaryHistoryRewriterTest, FailureOfSplitIsNotFatal) {
   }
 }
 
+TEST_F(UserBoundaryHistoryRewriterTest, UnopenedStorageReloadAndFinish) {
+  SetIncognito(false);
+  SetLearningLevel(config::Config::DEFAULT_HISTORY);
+  const ConversionRequest convreq = CreateConversionRequest();
+
+  const std::string history_file =
+      FileUtil::JoinPath(SystemUtil::GetUserProfileDirectory(), "boundary.db");
+  ASSERT_OK(FileUtil::UnlinkIfExists(history_file));
+  ASSERT_OK(FileUtil::CreateDirectory(history_file));
+
+  UserBoundaryHistoryRewriter rewriter;
+  EXPECT_FALSE(rewriter.Reload());
+
+  // Finish() with resized segments calls LruStorage::Insert() on unopened
+  // storage and must be a safe no-op.
+  Segments resized_segments =
+      MakeSegments({"たん", "ぽぽ"}, Segment::FIXED_VALUE);
+  resized_segments.set_resized(true);
+  rewriter.Finish(convreq, resized_segments);
+
+  Segments free_segments = MakeSegments({"たんぽぽ"}, Segment::FREE);
+  EXPECT_FALSE(
+      rewriter.CheckResizeSegmentsRequest(convreq, free_segments).has_value());
+  rewriter.Clear();
+
+  // Remove the blocking directory so Reload() and TearDown() succeed.
+  ASSERT_OK(FileUtil::RemoveDirectory(history_file));
+  EXPECT_TRUE(rewriter.Reload());
+  rewriter.Finish(convreq, resized_segments);
+  std::optional<RewriterInterface::ResizeSegmentsRequest> resize_request =
+      rewriter.CheckResizeSegmentsRequest(convreq, free_segments);
+  ASSERT_TRUE(resize_request.has_value());
+  EXPECT_EQ(resize_request->segment_index, 0);
+  EXPECT_THAT(resize_request->segment_sizes,
+              ElementsAre(2, 2, 0, 0, 0, 0, 0, 0));
+}
+
 }  // namespace
 }  // namespace mozc

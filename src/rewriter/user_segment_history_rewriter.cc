@@ -754,6 +754,9 @@ void UserSegmentHistoryRewriter::Finish(const ConversionRequest& request,
 bool UserSegmentHistoryRewriter::Sync() { return true; }
 
 bool UserSegmentHistoryRewriter::Reload() {
+  if (storage_ == nullptr) {
+    storage_ = std::make_unique<LruStorage>();
+  }
   const std::string filename = ConfigFileStream::GetFileName(kFileName);
   if (!storage_->OpenOrCreate(filename.c_str(), kValueSize, kLruSize,
                               kSeedValue)) {
@@ -933,6 +936,9 @@ void UserSegmentHistoryRewriter::Clear() {
 }
 
 void UserSegmentHistoryRewriter::Revert(const Segments& segments) {
+  if (storage_ == nullptr) {
+    return;
+  }
   const std::vector<std::string>* revert_entries =
       revert_cache_.LookupWithoutInsert(segments.revert_id());
   if (!revert_entries) {
@@ -947,7 +953,7 @@ void UserSegmentHistoryRewriter::Revert(const Segments& segments) {
 bool UserSegmentHistoryRewriter::ClearHistoryEntry(const Segments& segments,
                                                    size_t segment_index,
                                                    int candidate_index) {
-  if (segment_index >= segments.segments_size()) {
+  if (storage_ == nullptr || segment_index >= segments.segments_size()) {
     return false;
   }
   const Segment& segment = segments.segment(segment_index);
@@ -994,7 +1000,7 @@ bool UserSegmentHistoryRewriter::IsPunctuation(
 
 UserSegmentHistoryRewriter::Score UserSegmentHistoryRewriter::Fetch(
     const absl::string_view key, const uint32_t weight) const {
-  if (!key.empty()) {
+  if (storage_ != nullptr && !key.empty()) {
     uint32_t atime;
     const FeatureValue* v = std::launder(
         reinterpret_cast<const FeatureValue*>(storage_->Lookup(key, &atime)));
@@ -1033,7 +1039,7 @@ void UserSegmentHistoryRewriter::MaybeInsertRevertEntry(
 }
 
 bool UserSegmentHistoryRewriter::DeleteEntry(absl::string_view key) {
-  if (key.empty() || storage_->Lookup(key) == nullptr) {
+  if (key.empty() || storage_ == nullptr || storage_->Lookup(key) == nullptr) {
     return false;
   }
   MOZC_VLOG(2) << "Erasing the key: " << key;
