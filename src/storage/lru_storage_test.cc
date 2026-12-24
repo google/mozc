@@ -617,5 +617,41 @@ TEST_F(LruStorageTest, CorruptedShortAndTruncatedFiles) {
   }
 }
 
+class LruStorageTestPeer {
+ public:
+  static bool Open(LruStorage& storage, char* ptr, size_t ptr_size) {
+    return storage.Open(ptr, ptr_size);
+  }
+  static char* next_item(const LruStorage& storage) {
+    return storage.next_item_;
+  }
+  static char* begin(const LruStorage& storage) { return storage.begin_; }
+  static char* end(const LruStorage& storage) { return storage.end_; }
+};
+
+TEST_F(LruStorageTest, CloseResetsInternalPointersAndOpenRejectsNullBuffer) {
+  TempFile file(testing::MakeTempFileOrDie());
+  LruStorage storage;
+  ASSERT_TRUE(storage.OpenOrCreate(file.path().c_str(), 4, 2, kSeed));
+  const uint32_t value = 42;
+  ASSERT_TRUE(storage.Insert("key", reinterpret_cast<const char*>(&value)));
+
+  EXPECT_NE(LruStorageTestPeer::next_item(storage), nullptr);
+  EXPECT_NE(LruStorageTestPeer::begin(storage), nullptr);
+  EXPECT_NE(LruStorageTestPeer::end(storage), nullptr);
+
+  storage.Close();
+  EXPECT_EQ(LruStorageTestPeer::next_item(storage), nullptr);
+  EXPECT_EQ(LruStorageTestPeer::begin(storage), nullptr);
+  EXPECT_EQ(LruStorageTestPeer::end(storage), nullptr);
+
+  // Open(char*, size_t) must reject a null buffer even when ptr_size is at
+  // least the 12-byte header size.
+  EXPECT_FALSE(LruStorageTestPeer::Open(storage, nullptr, 12));
+  EXPECT_EQ(LruStorageTestPeer::next_item(storage), nullptr);
+  EXPECT_EQ(LruStorageTestPeer::begin(storage), nullptr);
+  EXPECT_EQ(LruStorageTestPeer::end(storage), nullptr);
+}
+
 }  // namespace storage
 }  // namespace mozc

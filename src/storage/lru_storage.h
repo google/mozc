@@ -155,6 +155,8 @@ class LruStorage {
   static constexpr size_t kItemHeaderSize = 12;
 
  private:
+  friend class LruStorageTestPeer;
+
   // Returns true if the storage is open and has a valid mapped item region.
   bool IsOpen() const {
     return !mmap_.empty() && begin_ != nullptr && begin_ < end_;
