@@ -276,14 +276,11 @@ new_local_repository(
     path = QT_PATH,  # Windows build requires the Qt source code to be in QT_PATH.
 )
 
-# Windows SDK
-windows_sdk_repository = use_repo_rule(
-    "//bazel:windows_sdk_repository.bzl",
-    "windows_sdk_repository",
-)
-
-windows_sdk_repository(
-    name = "windows_sdk",
+# LLVM tools for Windows
+new_local_repository(
+    name = "llvm_win",
+    build_file = "//bazel:BUILD.llvm_win.bazel",
+    path = "third_party/llvm",
 )
 
 # dotnet tool repository (to load "wix")

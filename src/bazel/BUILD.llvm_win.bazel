@@ -27,9 +27,8 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-"""A no-op implementation used on non-Windows platforms."""
+package(
+    default_visibility = ["//visibility:public"],
+)
 
-def windows_resource(name, **kwargs):
-    _ignore = name  # @unused
-    _ignore = kwargs  # @unused
-    pass
+exports_files(["bin/llvm-rc.exe"])

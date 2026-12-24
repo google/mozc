@@ -240,6 +240,7 @@ bzl_library(
     deps = [
         ":config_bzl",
         "//bazel:run_build_tool_bzl",
+        "//bazel/win32:win32_resource_bzl",
         "//devtools/build_cleaner/skylark:build_defs_lib",
         "@bazel_skylib//rules:select_file",
         "@build_bazel_rules_apple//apple:macos",

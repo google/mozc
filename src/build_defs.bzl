@@ -50,7 +50,6 @@ load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:cc_test.bzl", "cc_test")
 load("@rules_cc//cc:objc_library.bzl", "objc_library")
 load("@rules_python//python:defs.bzl", "py_binary", "py_library")
-load("@windows_sdk//:windows_sdk_rules.bzl", "windows_resource")
 load(
     "//:config.bzl",
     "BAZEL_TOOLS_PREFIX",
@@ -60,6 +59,7 @@ load(
 )
 load("//bazel:run_build_tool.bzl", "mozc_run_build_tool")
 load("//bazel:stubs.bzl", "register_extension_info")
+load("//bazel/win32:win32_resource.bzl", "windows_resource")
 
 # Tags aliases for build filtering.
 MOZC_TAGS = struct(
