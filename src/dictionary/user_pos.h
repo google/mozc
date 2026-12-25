@@ -153,8 +153,10 @@ class UserPos {
 
   inline TokenArrayData GetTokenArrayData(size_t i) const {
     const char* ptr = token_array_data_.data() + i * sizeof(TokenArrayData);
-    return {LoadUnaligned<uint16_t>(ptr), LoadUnaligned<uint16_t>(ptr + 2),
-            LoadUnaligned<uint16_t>(ptr + 4), LoadUnaligned<uint16_t>(ptr + 6)};
+    return {LoadUnalignedLittle<uint16_t>(ptr),
+            LoadUnalignedLittle<uint16_t>(ptr + 2),
+            LoadUnalignedLittle<uint16_t>(ptr + 4),
+            LoadUnalignedLittle<uint16_t>(ptr + 6)};
   }
 
   inline size_t TokenArrayDataSize() const {

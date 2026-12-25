@@ -244,12 +244,12 @@ std::string ExistenceFilterBuilder::SerializeAsString() {
 
   auto it = buf.begin();
   // write header
-  it = StoreUnaligned<uint32_t>(params_.size, it);
-  it = StoreUnaligned<uint32_t>(params_.expected_nelts, it);
+  it = StoreUnalignedLittle<uint32_t>(params_.size, it);
+  it = StoreUnalignedLittle<uint32_t>(params_.expected_nelts, it);
   // Original num_hashes was 32 bit integer. Pushes the num_hases first so
   // it can evaluated properly even when loading them as single 32 bit integer.
-  it = StoreUnaligned<uint16_t>(params_.num_hashes, it);
-  it = StoreUnaligned<uint16_t>(params_.fp_type, it);
+  it = StoreUnalignedLittle<uint16_t>(params_.num_hashes, it);
+  it = StoreUnalignedLittle<uint16_t>(params_.fp_type, it);
   // This method is called on data generation and we can call LOG(INFO) here.
   LOG(INFO) << "Header written: " << params_;
 

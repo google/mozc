@@ -382,7 +382,7 @@ TEST_F(UsageRewriterTest, MalformedUsageDataIsIgnoredSafely) {
     std::string out(vals.size() * sizeof(uint32_t), '\0');
     auto it = out.begin();
     for (const uint32_t v : vals) {
-      it = StoreUnaligned<uint32_t>(v, it);
+      it = StoreUnalignedLittle<uint32_t>(v, it);
     }
     return out;
   };

@@ -219,10 +219,10 @@ bool SerializedDictionary::VerifyData(absl::string_view token_array_data,
   for (size_t offset = 0; offset < token_array_data.size();
        offset += kTokenByteLength) {
     const char* ptr = token_array_data.data() + offset;
-    if (LoadUnaligned<uint32_t>(ptr) >= string_array.size() ||
-        LoadUnaligned<uint32_t>(ptr + 4) >= string_array.size() ||
-        LoadUnaligned<uint32_t>(ptr + 8) >= string_array.size() ||
-        LoadUnaligned<uint32_t>(ptr + 12) >= string_array.size()) {
+    if (LoadUnalignedLittle<uint32_t>(ptr) >= string_array.size() ||
+        LoadUnalignedLittle<uint32_t>(ptr + 4) >= string_array.size() ||
+        LoadUnalignedLittle<uint32_t>(ptr + 8) >= string_array.size() ||
+        LoadUnalignedLittle<uint32_t>(ptr + 12) >= string_array.size()) {
       return false;
     }
   }

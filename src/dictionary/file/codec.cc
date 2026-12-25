@@ -149,13 +149,13 @@ absl::Status DictionaryFileCodec::ReadSections(
   const char* ptr = image.data();
   const char* const image_end = image.data() + image.size();
 
-  const int32_t filemagic = LoadUnalignedAdvance<int32_t>(ptr);
+  const int32_t filemagic = LoadUnalignedAdvanceLittle<int32_t>(ptr);
   if (filemagic != filemagic_) {
     return absl::FailedPreconditionError(absl::StrCat(
         "codec.cc: Invalid dictionary file magic. Expected: ", filemagic_,
         " Actual: ", filemagic));
   }
-  seed_ = LoadUnalignedAdvance<int32_t>(ptr);
+  seed_ = LoadUnalignedAdvanceLittle<int32_t>(ptr);
   for (int section_index = 0;; ++section_index) {
     // Each section has the following format:
     // +-----------+-------------+-----------------+---------------+
@@ -170,7 +170,7 @@ absl::Status DictionaryFileCodec::ReadSections(
           ": Insufficient image to read data_size(4 bytes), available size = ",
           std::distance(ptr, image_end)));
     }
-    const int32_t data_size = LoadUnalignedAdvance<int32_t>(ptr);
+    const int32_t data_size = LoadUnalignedAdvanceLittle<int32_t>(ptr);
     if (data_size == 0) {  // The end marker written in WriteSections().
       break;
     }
