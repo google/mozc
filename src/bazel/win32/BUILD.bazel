@@ -65,6 +65,19 @@ bzl_library(
     deps = ["//:build_defs_bzl"],
 )
 
+bzl_library(
+    name = "win32_resource_bzl",
+    srcs = ["win32_resource.bzl"],
+    test_size = "small",
+    deps = [
+        "@bazel_skylib//lib:paths",
+        "@rules_cc//cc:action_names",
+        "@rules_cc//cc:find_cc_toolchain",
+        "@rules_cc//cc/common:cc_common",
+        "@rules_cc//cc/common:cc_info",
+    ],
+)
+
 mozc_win32_lib(
     name = "aux_ulib",
 )
