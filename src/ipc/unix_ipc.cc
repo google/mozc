@@ -52,14 +52,11 @@
 #include "ipc/ipc.h"
 #include "ipc/ipc_path_manager.h"
 
-#ifndef UNIX_PATH_MAX
-#define UNIX_PATH_MAX 108
-#endif  // UNIX_PATH_MAX
-
 namespace mozc {
 namespace {
 
 constexpr int kInvalidSocket = -1;
+constexpr size_t kMaxSunPathLength = sizeof(sockaddr_un::sun_path) - 1;
 
 absl::Status mkdir_p(absl::string_view dirname) {
   const std::string parent_dir(FileUtil::Dirname(dirname));
@@ -119,9 +116,9 @@ bool IsPeerValid(int socket, pid_t *pid) {
   *pid = 0;
 
   struct ucred peer_cred;
-  int peer_cred_len = sizeof(peer_cred);
+  socklen_t peer_cred_len = sizeof(peer_cred);
   if (getsockopt(socket, SOL_SOCKET, SO_PEERCRED, &peer_cred,
-                 reinterpret_cast<socklen_t *>(&peer_cred_len)) < 0) {
+                 &peer_cred_len) < 0) {
     LOG(ERROR) << "cannot get peer credential. Not a Unix socket?";
     return false;
   }
@@ -248,9 +245,9 @@ void IPCClient::Init(absl::string_view name,
     }
     sockaddr_un address = {};
     const size_t server_address_length =
-        (server_address.size() >= UNIX_PATH_MAX) ? UNIX_PATH_MAX - 1
-                                                 : server_address.size();
-    if (server_address.size() >= UNIX_PATH_MAX) {
+        (server_address.size() > kMaxSunPathLength) ? kMaxSunPathLength
+                                                    : server_address.size();
+    if (server_address.size() > kMaxSunPathLength) {
       LOG(WARNING) << "too long path: " << server_address;
     }
     socket_ = socket(PF_UNIX, SOCK_STREAM, 0);
@@ -262,7 +259,8 @@ void IPCClient::Init(absl::string_view name,
     address.sun_family = AF_UNIX;
     absl::SNPrintF(address.sun_path, sizeof(address.sun_path), "%s",
                    server_address);
-    const size_t sun_len = sizeof(address.sun_family) + server_address_length;
+    const size_t sun_len =
+        offsetof(struct sockaddr_un, sun_path) + server_address_length;
     pid_t pid = 0;
     if (::connect(socket_, reinterpret_cast<const sockaddr *>(&address),
                   sun_len) != 0 ||
@@ -352,7 +350,7 @@ IPCServer::IPCServer(absl::string_view name, int32_t num_connections,
     return;
   }
   DCHECK(!server_address_.empty());
-  if (server_address_.size() >= UNIX_PATH_MAX) {
+  if (server_address_.size() > kMaxSunPathLength) {
     LOG(WARNING) << "server address is too long";
     return;
   }
@@ -380,7 +378,8 @@ IPCServer::IPCServer(absl::string_view name, int32_t num_connections,
   int on = 1;
   ::setsockopt(socket_, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<char *>(&on),
                sizeof(on));
-  const size_t sun_len = sizeof(addr.sun_family) + server_address_.size();
+  const size_t sun_len =
+      offsetof(struct sockaddr_un, sun_path) + server_address_.size();
   if (is_file_socket) {
     // Linux does not use files for IPC.
     ::chmod(server_address_.c_str(), 0600);
