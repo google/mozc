@@ -455,6 +455,7 @@ mozc_cc_library(
     ],
     deps = [
         ":node",
+        "//base:bits",
         "//base/container:bitarray",
         "@com_google_absl//absl/memory",
         "@com_google_absl//absl/status",
@@ -470,6 +471,7 @@ mozc_cc_test(
     deps = [
         ":node",
         ":segmenter",
+        "//base:bits",
         "//base/container:bitarray",
         "//testing:gunit_main",
         "@com_google_absl//absl/status:statusor",
@@ -928,6 +930,7 @@ mozc_cc_library(
         "//tools/periodical_update:__subpackages__",
     ],
     deps = [
+        "//base:bits",
         "//base:file_stream",
         "//base/container:bitarray",
         "//protocol:segmenter_data_cc_proto",

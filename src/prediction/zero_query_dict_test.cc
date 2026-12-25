@@ -35,6 +35,7 @@
 
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
+#include "base/bits.h"
 #include "base/container/serialized_string_array.h"
 #include "testing/gunit.h"
 
@@ -93,27 +94,27 @@ TEST(ZeroQueryDictTest, IterateForwardByPreIncrement) {
   absl::Span<const ZeroQueryEntry> entries = dict.GetZeroQueryEntreis();
   EXPECT_EQ(entries.size(), 4);
 
-  EXPECT_EQ(entries[0].key_index, 4);    // Index to "あ"
-  EXPECT_EQ(entries[0].value_index, 0);  // Index to ""
-  EXPECT_EQ(entries[0].type, ZERO_QUERY_EMOJI);
+  EXPECT_EQ(LittleToHost(entries[0].key_index), 4);    // Index to "あ"
+  EXPECT_EQ(LittleToHost(entries[0].value_index), 0);  // Index to ""
+  EXPECT_EQ(ZeroQueryDict::type(entries[0]), ZERO_QUERY_EMOJI);
   EXPECT_EQ(dict.key(entries[0]), "あ");
   EXPECT_EQ(dict.value(entries[0]), "");
 
-  EXPECT_EQ(entries[1].key_index, 4);    // Index to "あ"
-  EXPECT_EQ(entries[1].value_index, 2);  // Index to "❕"
-  EXPECT_EQ(entries[1].type, ZERO_QUERY_EMOJI);
+  EXPECT_EQ(LittleToHost(entries[1].key_index), 4);    // Index to "あ"
+  EXPECT_EQ(LittleToHost(entries[1].value_index), 2);  // Index to "❕"
+  EXPECT_EQ(ZeroQueryDict::type(entries[1]), ZERO_QUERY_EMOJI);
   EXPECT_EQ(dict.key(entries[1]), "あ");
   EXPECT_EQ(dict.value(entries[1]), "❕");
 
-  EXPECT_EQ(entries[2].key_index, 4);    // Index to "あ"
-  EXPECT_EQ(entries[2].value_index, 3);  // Index to "❣"
-  EXPECT_EQ(entries[2].type, ZERO_QUERY_NONE);
+  EXPECT_EQ(LittleToHost(entries[2].key_index), 4);    // Index to "あ"
+  EXPECT_EQ(LittleToHost(entries[2].value_index), 3);  // Index to "❣"
+  EXPECT_EQ(ZeroQueryDict::type(entries[2]), ZERO_QUERY_NONE);
   EXPECT_EQ(dict.key(entries[2]), "あ");
   EXPECT_EQ(dict.value(entries[2]), "❣");
 
-  EXPECT_EQ(entries[3].key_index, 5);    // Index to "ああ"
-  EXPECT_EQ(entries[3].value_index, 1);  // Index to "( •̀ㅁ•́;)"
-  EXPECT_EQ(entries[3].type, ZERO_QUERY_EMOTICON);
+  EXPECT_EQ(LittleToHost(entries[3].key_index), 5);    // Index to "ああ"
+  EXPECT_EQ(LittleToHost(entries[3].value_index), 1);  // Index to "( •̀ㅁ•́;)"
+  EXPECT_EQ(ZeroQueryDict::type(entries[3]), ZERO_QUERY_EMOTICON);
   EXPECT_EQ(dict.key(entries[3]), "ああ");
   EXPECT_EQ(dict.value(entries[3]), "( •̀ㅁ•́;)");
 }

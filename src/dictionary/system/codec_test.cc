@@ -40,6 +40,7 @@
 #include "absl/strings/str_format.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
+#include "base/bits.h"
 #include "base/container/arena.h"
 #include "base/random.h"
 #include "base/util.h"
@@ -845,7 +846,8 @@ TEST_F(SystemDictionaryCodecTest, TokenDecodeIteratorBoundsChecks) {
   storage::louds::LoudsTrie value_trie;
   ASSERT_TRUE(value_trie.Open(trie_builder.image()));
 
-  const std::vector<uint32_t> frequent_pos = {(10u << 16) | 20u};
+  const std::vector<uint32_t> frequent_pos = {
+      HostToLittle(uint32_t{(10u << 16) | 20u})};
 
   // Empty span stops immediately without dereferencing memory.
 #ifdef NDEBUG
