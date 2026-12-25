@@ -124,7 +124,8 @@ class ForwarderInfo:
     original_file_name = self.forwarder_dll_name
     internal_name = str(pathlib.Path(original_file_name).stem)
     product_name = self.product_name
-    product_copyright = 'Google LLC'
+    company_name = 'Google LLC'
+    legal_copyright = 'Copyright 2026 Google LLC. All Rights Reserved.'
 
     return '\n'.join([
         '#include "winres.h"',
@@ -147,11 +148,11 @@ class ForwarderInfo:
         '    BEGIN',
         '        BLOCK "041104b0"',
         '        BEGIN',
-        f'            VALUE "CompanyName", "{product_copyright}"',
+        f'            VALUE "CompanyName", "{company_name}"',
         f'            VALUE "FileDescription", "{file_description}"',
         f'            VALUE "FileVersion", "{dot_separated_versoin}"',
         f'            VALUE "InternalName", "{internal_name}"',
-        f'            VALUE "LegalCopyright", "{product_copyright}"',
+        f'            VALUE "LegalCopyright", "{legal_copyright}"',
         f'            VALUE "OriginalFilename", "{original_file_name}"',
         f'            VALUE "ProductName", "{product_name}"',
         f'            VALUE "ProductVersion", "{dot_separated_versoin}"',
