@@ -115,11 +115,19 @@ bool IsWriteTimeout(int socket, absl::Duration timeout) {
 bool IsPeerValid(int socket, pid_t *pid) {
   *pid = 0;
 
-  struct ucred peer_cred;
+  struct ucred peer_cred = {};
   socklen_t peer_cred_len = sizeof(peer_cred);
   if (getsockopt(socket, SOL_SOCKET, SO_PEERCRED, &peer_cred,
                  &peer_cred_len) < 0) {
     LOG(ERROR) << "cannot get peer credential. Not a Unix socket?";
+    return false;
+  }
+  // Guard against compatibility layers, shims, or ABI mismatches that return
+  // success without populating the full ucred struct (which would otherwise
+  // leave the zero-initialized uid (0 / root) unchecked).
+  if (peer_cred_len != sizeof(peer_cred)) {
+    LOG(ERROR) << "unexpected peer credential size: " << peer_cred_len
+               << " != " << sizeof(peer_cred);
     return false;
   }
 
