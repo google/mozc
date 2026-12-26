@@ -29,13 +29,11 @@
 
 #include "renderer/win32/text_renderer.h"
 
-#include <atlbase.h>
-#include <atlcom.h>
-#include <atltypes.h>
 #include <d2d1.h>
 #include <dwrite.h>
 #include <objbase.h>
 #include <wil/com.h>
+#include <windows.h>
 
 #include <algorithm>
 #include <cmath>
@@ -62,8 +60,8 @@ using ::mozc::renderer::RendererStyle;
 
 namespace {
 
-CRect ToCRect(const Rect& rect) {
-  return CRect(rect.Left(), rect.Top(), rect.Right(), rect.Bottom());
+RECT ToRECT(const Rect& rect) {
+  return {rect.Left(), rect.Top(), rect.Right(), rect.Bottom()};
 }
 
 COLORREF ToColorRef(const RendererStyle::RGBAColor& color) {
@@ -306,9 +304,9 @@ class DirectWriteTextRenderer : public TextRenderer {
   HRESULT RenderTextListImpl(
       HDC dc, const absl::Span<const TextRenderingInfo> display_list,
       FONT_TYPE font_type) const {
-    CRect total_rect;
+    RECT total_rect = {};
     for (const auto& item : display_list) {
-      const auto& item_rect = ToCRect(item.rect);
+      const auto& item_rect = ToRECT(item.rect);
       total_rect.right = std::max(total_rect.right, item_rect.right);
       total_rect.bottom = std::max(total_rect.bottom, item_rect.bottom);
     }
