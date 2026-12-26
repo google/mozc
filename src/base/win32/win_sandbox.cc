@@ -228,8 +228,9 @@ std::wstring WinSandbox::GetSDDL(ObjectSecurityType shareble_object_type,
       dacl += Allow(kSddlNamedPipeClientAccess, SDDL_ALL_APP_PACKAGES);
       // Allow general access to the current user
       dacl += Allow(SDDL_GENERIC_ALL, token_user_sid);
-      // Allow read/write access to low integrity
-      sacl += MandatoryLevel(SDDL_NO_EXECUTE_UP, SDDL_ML_LOW);
+      // Allow read/write access from low integrity and above (block untrusted
+      // write-up and execute-up)
+      sacl += MandatoryLevel(SDDL_NO_WRITE_UP SDDL_NO_EXECUTE_UP, SDDL_ML_LOW);
       break;
     case WinSandbox::kLooseSharablePipe:
       // Strip implicit owner rights
@@ -247,8 +248,9 @@ std::wstring WinSandbox::GetSDDL(ObjectSecurityType shareble_object_type,
       // Allow client read/write access (without FILE_CREATE_PIPE_INSTANCE) for
       // 2nd-phase ACL validation against restricted tokens.
       dacl += Allow(kSddlNamedPipeClientAccess, SDDL_RESTRICTED_CODE);
-      // Allow read/write access to low integrity
-      sacl += MandatoryLevel(SDDL_NO_EXECUTE_UP, SDDL_ML_LOW);
+      // Allow read/write access from low integrity and above (block untrusted
+      // write-up and execute-up)
+      sacl += MandatoryLevel(SDDL_NO_WRITE_UP SDDL_NO_EXECUTE_UP, SDDL_ML_LOW);
       break;
     case WinSandbox::kSharableEvent:
       // Strip implicit owner rights
@@ -265,8 +267,9 @@ std::wstring WinSandbox::GetSDDL(ObjectSecurityType shareble_object_type,
       // Skip 2nd-phase ACL validation against restricted tokens regarding
       // change/synchronize.
       dacl += Allow(SDDL_GENERIC_EXECUTE, SDDL_RESTRICTED_CODE);
-      // Allow read/write access to low integrity
-      sacl += MandatoryLevel(SDDL_NO_EXECUTE_UP, SDDL_ML_LOW);
+      // Allow read/write access from low integrity and above (block untrusted
+      // write-up and execute-up)
+      sacl += MandatoryLevel(SDDL_NO_WRITE_UP SDDL_NO_EXECUTE_UP, SDDL_ML_LOW);
       break;
     case WinSandbox::kSharableMutex:
       // Strip implicit owner rights
@@ -283,8 +286,9 @@ std::wstring WinSandbox::GetSDDL(ObjectSecurityType shareble_object_type,
       // Skip 2nd-phase ACL validation against restricted tokens regarding
       // change/synchronize.
       dacl += Allow(SDDL_GENERIC_EXECUTE, SDDL_RESTRICTED_CODE);
-      // Allow read/write access to low integrity
-      sacl += MandatoryLevel(SDDL_NO_EXECUTE_UP, SDDL_ML_LOW);
+      // Allow read/write access from low integrity and above (block untrusted
+      // write-up and execute-up)
+      sacl += MandatoryLevel(SDDL_NO_WRITE_UP SDDL_NO_EXECUTE_UP, SDDL_ML_LOW);
       break;
     case WinSandbox::kSharableFileForRead:
       // Strip implicit owner rights

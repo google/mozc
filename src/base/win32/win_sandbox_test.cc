@@ -212,7 +212,7 @@ TEST(WinSandboxTest, GetSDDLForSharablePipe) {
             L"G:S-9"
             L"D:(A;;;;;OW)(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x0012019B;;;AC)"
             L"(A;;GA;;;S-8)"
-            L"S:(ML;;NX;;;LW)");
+            L"S:(ML;;NWNX;;;LW)");
 }
 
 TEST(WinSandboxTest, GetSDDLForLooseSharablePipe) {
@@ -221,7 +221,7 @@ TEST(WinSandboxTest, GetSDDLForLooseSharablePipe) {
             L"G:S-9"
             L"D:(A;;;;;OW)(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x0012019B;;;AC)"
             L"(A;;GA;;;S-8)(A;;0x0012019B;;;RC)"
-            L"S:(ML;;NX;;;LW)");
+            L"S:(ML;;NWNX;;;LW)");
 }
 
 TEST(WinSandboxTest, GetSDDLForSharableEvent) {
@@ -230,7 +230,7 @@ TEST(WinSandboxTest, GetSDDLForSharableEvent) {
             L"G:S-9"
             L"D:(A;;;;;OW)(A;;GA;;;SY)(A;;GA;;;BA)(A;;GX;;;AC)(A;;GA;;;S-8)"
             L"(A;;GX;;;RC)"
-            L"S:(ML;;NX;;;LW)");
+            L"S:(ML;;NWNX;;;LW)");
 }
 
 TEST(WinSandboxTest, GetSDDLForSharableMutex) {
@@ -239,7 +239,7 @@ TEST(WinSandboxTest, GetSDDLForSharableMutex) {
             L"G:S-9"
             L"D:(A;;;;;OW)(A;;GA;;;SY)(A;;GA;;;BA)(A;;GX;;;AC)(A;;GA;;;S-8)"
             L"(A;;GX;;;RC)"
-            L"S:(ML;;NX;;;LW)");
+            L"S:(ML;;NWNX;;;LW)");
 }
 
 TEST(WinSandboxTest, GetSDDLForSharableFileForRead) {
