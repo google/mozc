@@ -31,7 +31,6 @@
 #define MOZC_RENDERER_WIN32_INFOLIST_WINDOW_H_
 
 #include <atlbase.h>
-#include <atltypes.h>
 #include <atlwin.h>
 #include <windows.h>
 
