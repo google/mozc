@@ -38,7 +38,6 @@
 
 #include "absl/base/nullability.h"
 #include "base/win32/com_implements.h"
-#include "win32/tip/tip_candidate_list.h"
 #include "win32/tip/tip_dll_module.h"
 #include "win32/tip/tip_text_service.h"
 
@@ -73,9 +72,6 @@ class TipReconvertFunction : public TipComImplements<ITfFnReconversion> {
   STDMETHODIMP Reconvert(ITfRange* absl_nullable range) override;
 
  private:
-  TipCandidateOnFinalize OnCandidateFinalize(
-      wil::com_ptr_nothrow<ITfRange> range) const;
-
   wil::com_ptr_nothrow<TipTextService> text_service_;
 };
 

@@ -338,7 +338,6 @@ mozc_cc_library(
         ":tip_enum_candidates",
         "//base/win32:com",
         "@com_google_absl//absl/base:nullability",
-        "@com_google_absl//absl/functional:any_invocable",
         "@com_microsoft_wil//:wil",
     ],
 )
@@ -824,7 +823,6 @@ mozc_cc_test(
         ":tip_candidate_list",
         "//base/win32:com",
         "//testing:gunit_main",
-        "@com_google_absl//absl/base:core_headers",
         "@com_google_absl//absl/strings",
         "@com_microsoft_wil//:wil",
     ],

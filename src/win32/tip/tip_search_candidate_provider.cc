@@ -82,9 +82,8 @@ STDMETHODIMP TipSearchCandidateProvider::GetSearchCandidates(
   if (!provider_->Query(query, TipQueryProvider::kDefault, &candidates)) {
     return E_FAIL;
   }
-  return SaveToOutParam(
-      MakeComPtr<TipCandidateList>(std::move(candidates), nullptr),
-      candidate_list);
+  return SaveToOutParam(MakeComPtr<TipCandidateList>(std::move(candidates)),
+                        candidate_list);
 }
 
 STDMETHODIMP TipSearchCandidateProvider::SetResult(BSTR absl_nullable query,

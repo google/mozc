@@ -46,6 +46,7 @@
 #include "win32/tip/tip_candidate_list.h"
 #include "win32/tip/tip_edit_session.h"
 #include "win32/tip/tip_query_provider.h"
+#include "win32/tip/tip_text_service.h"
 
 namespace mozc {
 namespace win32 {
@@ -59,6 +60,30 @@ constexpr std::wstring_view kReconvertFunctionDisplayName =
 constexpr std::wstring_view kReconvertFunctionDisplayName =
     L"Mozc: Reconversion Function";
 #endif  // GOOGLE_JAPANESE_INPUT_BUILD
+
+// Replaces the text in `range` with the finalized candidate. Applications can
+// release ITfFnReconversion before they finalize a candidate, so this class
+// must not refer to TipReconvertFunction.
+class ReconversionCandidateList final : public TipCandidateList {
+ public:
+  ReconversionCandidateList(wil::com_ptr_nothrow<TipTextService> text_service,
+                            wil::com_ptr_nothrow<ITfRange> range,
+                            std::vector<std::wstring> candidates)
+      : TipCandidateList(std::move(candidates)),
+        text_service_(std::move(text_service)),
+        range_(std::move(range)) {}
+
+ private:
+  void OnFinalize(size_t index, std::wstring_view candidate) override {
+    TipEditSession::SetTextAsync(text_service_.get(), candidate, range_.get());
+    // OnFinalize is called at most once. Release the references early.
+    text_service_.reset();
+    range_.reset();
+  }
+
+  wil::com_ptr_nothrow<TipTextService> text_service_;
+  wil::com_ptr_nothrow<ITfRange> range_;
+};
 
 }  // namespace
 
@@ -129,17 +154,9 @@ TipReconvertFunction::GetReconversion(
   if (!provider->Query(query, TipQueryProvider::kReconversion, &candidates)) {
     return E_FAIL;
   }
-  return SaveToOutParam(MakeComPtr<TipCandidateList>(
-                            std::move(candidates), OnCandidateFinalize(range)),
+  return SaveToOutParam(MakeComPtr<ReconversionCandidateList>(
+                            text_service_, range, std::move(candidates)),
                         candidate_list);
-}
-
-TipCandidateOnFinalize TipReconvertFunction::OnCandidateFinalize(
-    wil::com_ptr_nothrow<ITfRange> range) const {
-  return [this, range = std::move(range)](size_t index,
-                                          std::wstring_view candidate) {
-    TipEditSession::SetTextAsync(text_service_.get(), candidate, range.get());
-  };
 }
 
 STDMETHODIMP TipReconvertFunction::Reconvert(ITfRange* absl_nullable range) {

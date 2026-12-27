@@ -39,7 +39,6 @@
 #include <string_view>
 #include <vector>
 
-#include "absl/base/attributes.h"
 #include "absl/strings/string_view.h"
 #include "base/win32/com.h"
 #include "testing/gmock.h"
@@ -55,24 +54,15 @@ using ::testing::AssertionResult;
 using ::testing::IsNull;
 using ::testing::NotNull;
 
-class MockCallbackResult {
+// Records the calls of OnFinalize.
+class TestCandidateList final : public TipCandidateList {
  public:
-  MockCallbackResult() : on_finalize_called_(false), index_(0) {}
-  MockCallbackResult(const MockCallbackResult&) = delete;
-  MockCallbackResult& operator=(const MockCallbackResult&) = delete;
+  using TipCandidateList::TipCandidateList;
 
   void Reset() {
     on_finalize_called_ = false;
     index_ = 0;
     candidate_.clear();
-  }
-
-  TipCandidateOnFinalize GetCallback() ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    return [this](size_t index, std::wstring_view candidate) {
-      on_finalize_called_ = true;
-      index_ = index;
-      candidate_ = candidate;
-    };
   }
 
   bool on_finalize_called() const { return on_finalize_called_; }
@@ -82,17 +72,20 @@ class MockCallbackResult {
   const std::wstring& candidate() const { return candidate_; }
 
  private:
-  bool on_finalize_called_;
-  size_t index_;
+  void OnFinalize(size_t index, std::wstring_view candidate) override {
+    on_finalize_called_ = true;
+    index_ = index;
+    candidate_ = candidate;
+  }
+
+  bool on_finalize_called_ = false;
+  size_t index_ = 0;
   std::wstring candidate_;
 };
 
 TEST(TipCandidateListTest, EmptyCandidate) {
-  MockCallbackResult result;
-
   std::vector<std::wstring> empty;
-  auto candidate_list =
-      MakeComPtr<TipCandidateList>(empty, result.GetCallback());
+  auto candidate_list = MakeComPtr<TestCandidateList>(empty);
   ASSERT_THAT(candidate_list, NotNull());
 
   ULONG num = 0;
@@ -113,22 +106,19 @@ TEST(TipCandidateListTest, EmptyCandidate) {
             S_FALSE);
   EXPECT_EQ(num_fetched, 0);
 
-  EXPECT_FALSE(result.on_finalize_called());
+  EXPECT_FALSE(candidate_list->on_finalize_called());
 
   // SetResult() should do nothing because it is out of index.
   EXPECT_HRESULT_FAILED(candidate_list->SetResult(1, CAND_FINALIZED));
-  EXPECT_FALSE(result.on_finalize_called());
+  EXPECT_FALSE(candidate_list->on_finalize_called());
 }
 
 TEST(TipCandidateListTest, NonEmptyCandidates) {
-  MockCallbackResult result;
-
   std::vector<std::wstring> source;
   for (wchar_t c = L'A'; c < L'Z'; ++c) {
     source.emplace_back(c, 1);
   }
-  auto candidate_list =
-      MakeComPtr<TipCandidateList>(source, result.GetCallback());
+  auto candidate_list = MakeComPtr<TestCandidateList>(source);
   ASSERT_THAT(candidate_list, NotNull());
 
   ULONG num = 0;
@@ -173,21 +163,21 @@ TEST(TipCandidateListTest, NonEmptyCandidates) {
   }
 
   // Test ITfCandidateList::SetResult hereafter.
-  EXPECT_FALSE(result.on_finalize_called());
+  EXPECT_FALSE(candidate_list->on_finalize_called());
 
   EXPECT_HRESULT_SUCCEEDED(candidate_list->SetResult(1, CAND_SELECTED));
-  EXPECT_FALSE(result.on_finalize_called());
+  EXPECT_FALSE(candidate_list->on_finalize_called());
 
   EXPECT_HRESULT_SUCCEEDED(candidate_list->SetResult(1, CAND_FINALIZED));
-  EXPECT_TRUE(result.on_finalize_called());
-  EXPECT_EQ(result.index(), 1);
-  EXPECT_EQ(result.candidate(), source[1]);
+  EXPECT_TRUE(candidate_list->on_finalize_called());
+  EXPECT_EQ(candidate_list->index(), 1);
+  EXPECT_EQ(candidate_list->candidate(), source[1]);
 
-  result.Reset();
+  candidate_list->Reset();
 
-  // Second CAND_FINALIZED must not fire the callback.
+  // Second CAND_FINALIZED must not call OnFinalize.
   EXPECT_HRESULT_SUCCEEDED(candidate_list->SetResult(1, CAND_FINALIZED));
-  EXPECT_FALSE(result.on_finalize_called());
+  EXPECT_FALSE(candidate_list->on_finalize_called());
 }
 
 }  // namespace
