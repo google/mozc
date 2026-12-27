@@ -869,6 +869,31 @@ mozc_cc_test(
     ],
 )
 
+mozc_cc_test(
+    name = "tip_reconvert_function_test",
+    size = "small",
+    srcs = ["tip_reconvert_function_test.cc"],
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":tip_dll_module",
+        ":tip_private_context",  # buildcleaner: keep
+        ":tip_reconvert_function",
+        ":tip_text_service",
+        ":tip_ui_handler_impl",  # buildcleaner: keep
+        "//base/win32:com",
+        "//base/win32:com_implements",
+        "//base/win32:scoped_com",
+        "//client",
+        "//client:client_interface",
+        "//client:client_mock",
+        "//protocol:commands_cc_proto",
+        "//testing:gunit_main",
+        "@com_google_absl//absl/functional:function_ref",
+        "@com_microsoft_wil//:wil",
+    ],
+)
+
 mozc_cc_library(
     name = "gmock_matchers",
     testonly = True,

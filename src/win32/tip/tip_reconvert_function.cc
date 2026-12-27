@@ -136,9 +136,11 @@ TipReconvertFunction::GetReconversion(
 
 TipCandidateOnFinalize TipReconvertFunction::OnCandidateFinalize(
     wil::com_ptr_nothrow<ITfRange> range) const {
-  return [this, range = std::move(range)](size_t index,
-                                          std::wstring_view candidate) {
-    TipEditSession::SetTextAsync(text_service_.get(), candidate, range.get());
+  // Do not capture |this|. Applications can release ITfFnReconversion before
+  // they call ITfCandidateList::SetResult.
+  return [text_service = text_service_, range = std::move(range)](
+             size_t index, std::wstring_view candidate) {
+    TipEditSession::SetTextAsync(text_service.get(), candidate, range.get());
   };
 }
 
