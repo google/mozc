@@ -106,6 +106,18 @@ TEST(MmapTest, MoveAssign) {
 TEST(MmapTest, FailsIfFileDoesNotExist) {
   const absl::StatusOr<Mmap> mmap = Mmap::Map("");
   EXPECT_FALSE(mmap.ok());
+
+  const absl::StatusOr<TempDirectory> temp_dir =
+      TempDirectory::Default().CreateTempDirectory();
+  ASSERT_OK(temp_dir);
+  const std::string filename =
+      FileUtil::JoinPath(temp_dir->path(), "nonexistent");
+  EXPECT_FALSE(Mmap::Map(filename).ok());
+
+  // Specify the size explicitly so that the failure to open the file is not
+  // masked by a subsequent failure to get the file size.
+  EXPECT_FALSE(Mmap::Map(filename, 0, 128, Mmap::READ_ONLY).ok());
+  EXPECT_FALSE(Mmap::Map(filename, 0, 128, Mmap::READ_WRITE).ok());
 }
 
 TEST(MmapTest, FailsIfOffsetExceedsFileSize) {
