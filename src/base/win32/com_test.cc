@@ -189,6 +189,29 @@ TEST(SaveToOutParam, Nullptr) {
             E_INVALIDARG);
 }
 
+TEST(SaveToOutParam, NullptrReleasesComPtr) {
+  const int initial_count = object_count;
+  EXPECT_EQ(SaveToOutParam(MakeComPtr<Mock>(), static_cast<IMock1**>(nullptr)),
+            E_INVALIDARG);
+  EXPECT_EQ(object_count, initial_count);
+}
+
+int closed_count;  // Number of CloseInt calls.
+
+void CloseInt(int* value) {
+  ++closed_count;
+  delete value;
+}
+
+using UniqueInt = wil::unique_any<int*, decltype(&CloseInt), CloseInt>;
+
+TEST(SaveToOutParam, NullptrReleasesUniqueAny) {
+  closed_count = 0;
+  EXPECT_EQ(SaveToOutParam(UniqueInt(new int(0)), static_cast<int**>(nullptr)),
+            E_INVALIDARG);
+  EXPECT_EQ(closed_count, 1);
+}
+
 TEST(SaveToOutParam, OutOfMemory) {
   BSTR out = nullptr;
   EXPECT_EQ(SaveToOutParam(static_cast<BSTR>(nullptr), &out), E_OUTOFMEMORY);
