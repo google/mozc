@@ -29,11 +29,11 @@
 
 #include "renderer/win32/win32_renderer_util.h"
 
-#include <atlbase.h>
-#include <atltypes.h>
-#include <commctrl.h>  // for CCSIZEOF_STRUCT
+// clang-format off
 #include <windows.h>
+#include <commctrl.h>  // for CCSIZEOF_STRUCT
 #include <winuser.h>
+// clang-format on
 
 #include <map>
 #include <memory>
@@ -55,7 +55,7 @@ namespace {
 struct CandidateWindowLayoutParams {
   std::optional<HWND> window_handle;
   std::optional<IMECHARPOSITION> char_pos;
-  std::optional<CRect> client_rect;
+  std::optional<RECT> client_rect;
   std::optional<bool> vertical_writing;
 };
 
@@ -64,19 +64,23 @@ bool IsValidRect(const commands::RendererCommand::Rectangle& rect) {
          rect.has_bottom();
 }
 
-CRect ToRect(const commands::RendererCommand::Rectangle& rect) {
+RECT ToRect(const commands::RendererCommand::Rectangle& rect) {
   DCHECK(IsValidRect(rect));
-  return CRect(rect.left(), rect.top(), rect.right(), rect.bottom());
+  return {rect.left(), rect.top(), rect.right(), rect.bottom()};
 }
 
 bool IsValidPoint(const commands::RendererCommand::Point& point) {
   return point.has_x() && point.has_y();
 }
 
-CPoint ToPoint(const commands::RendererCommand::Point& point) {
+POINT ToPoint(const commands::RendererCommand::Point& point) {
   DCHECK(IsValidPoint(point));
-  return CPoint(point.x(), point.y());
+  return {point.x(), point.y()};
 }
+
+int GetWidth(const RECT& rect) { return rect.right - rect.left; }
+
+int GetHeight(const RECT& rect) { return rect.bottom - rect.top; }
 
 // "base_pos" is an ideal position where the candidate window is placed.
 // Basically the ideal position depends on historical reason for each
@@ -84,24 +88,15 @@ CPoint ToPoint(const commands::RendererCommand::Point& point) {
 // As for Japanese IME, the bottom-left (for horizontal writing) and
 // top-left (for vertical writing) corner of the target segment have been
 // used for many years.
-CPoint GetBasePositionFromExcludeRect(const CRect& exclude_rect,
-                                      bool is_vertical) {
+POINT GetBasePositionFromIMECHARPOSITION(const IMECHARPOSITION& char_pos,
+                                         bool is_vertical) {
   if (is_vertical) {
-    // Vertical
-    return exclude_rect.TopLeft();
-  }
-
-  // Horizontal
-  return CPoint(exclude_rect.left, exclude_rect.bottom);
-}
-
-CPoint GetBasePositionFromIMECHARPOSITION(const IMECHARPOSITION& char_pos,
-                                          bool is_vertical) {
-  if (is_vertical) {
-    return CPoint(char_pos.pt.x - char_pos.cLineHeight, char_pos.pt.y);
+    return {static_cast<LONG>(char_pos.pt.x - char_pos.cLineHeight),
+            char_pos.pt.y};
   }
   // Horizontal
-  return CPoint(char_pos.pt.x, char_pos.pt.y + char_pos.cLineHeight);
+  return {char_pos.pt.x,
+          static_cast<LONG>(char_pos.pt.y + char_pos.cLineHeight)};
 }
 
 bool ExtractParams(LayoutManager* layout,
@@ -142,8 +137,8 @@ bool ExtractParams(LayoutManager* layout,
   }
 
   {
-    CRect client_rect_in_local_coord;
-    CRect client_rect_in_logical_screen_coord;
+    RECT client_rect_in_local_coord = {};
+    RECT client_rect_in_logical_screen_coord = {};
     if (layout->GetClientRect(target_window, &client_rect_in_local_coord) &&
         layout->ClientRectToScreen(target_window, client_rect_in_local_coord,
                                    &client_rect_in_logical_screen_coord)) {
@@ -260,9 +255,9 @@ class NativeWindowPositionAPI : public WindowPositionInterface {
 };
 
 struct WindowInfo {
-  CRect window_rect;
-  CPoint client_area_offset;
-  CSize client_area_size;
+  RECT window_rect = {};
+  POINT client_area_offset = {};
+  SIZE client_area_size = {};
   double scale_factor = 1.0;
 };
 
@@ -295,7 +290,7 @@ class WindowPositionEmulatorImpl : public WindowPositionEmulator {
     if (info == nullptr) {
       return false;
     }
-    *rect = CRect(CPoint(0, 0), info->client_area_size);
+    *rect = {0, 0, info->client_area_size.cx, info->client_area_size.cy};
     return true;
   }
 
@@ -308,7 +303,8 @@ class WindowPositionEmulatorImpl : public WindowPositionEmulator {
     if (info == nullptr) {
       return false;
     }
-    *point = (info->window_rect.TopLeft() + info->client_area_offset + *point);
+    point->x += info->window_rect.left + info->client_area_offset.x;
+    point->y += info->window_rect.top + info->client_area_offset.y;
     return true;
   }
 
@@ -347,10 +343,10 @@ class WindowPositionEmulatorImpl : public WindowPositionEmulator {
     }
 
     // BottomRight is treated inside of the rect in this scenario.
-    const CRect& bottom_right_inflated_rect = CRect(
+    const RECT bottom_right_inflated_rect = {
         root_info->window_rect.left, root_info->window_rect.top,
-        root_info->window_rect.right + 1, root_info->window_rect.bottom + 1);
-    if (bottom_right_inflated_rect.PtInRect(logical_coordinate) == FALSE) {
+        root_info->window_rect.right + 1, root_info->window_rect.bottom + 1};
+    if (::PtInRect(&bottom_right_inflated_rect, logical_coordinate) == FALSE) {
       return false;
     }
     physical_coordinate->x = logical_coordinate.x * root_info->scale_factor;
@@ -456,7 +452,7 @@ bool LayoutCandidateWindowByCompositionTarget(
   //   (Base Line)
 
   const bool is_vertical = IsVerticalWriting(params);
-  CRect exclude_region_in_logical_coord;
+  RECT exclude_region_in_logical_coord = {};
   if (is_vertical) {
     // Vertical
     exclude_region_in_logical_coord.left = char_pos.pt.x - char_pos.cLineHeight;
@@ -472,14 +468,14 @@ bool LayoutCandidateWindowByCompositionTarget(
         char_pos.pt.y + char_pos.cLineHeight;
   }
 
-  const CPoint base_pos_in_logical_coord =
+  const POINT base_pos_in_logical_coord =
       GetBasePositionFromIMECHARPOSITION(char_pos, is_vertical);
 
-  CPoint base_pos_in_physical_coord;
+  POINT base_pos_in_physical_coord = {};
   layout_manager->GetPointInPhysicalCoords(
       target_window, base_pos_in_logical_coord, &base_pos_in_physical_coord);
 
-  CRect exclude_region_in_physical_coord;
+  RECT exclude_region_in_physical_coord = {};
   layout_manager->GetRectInPhysicalCoords(target_window,
                                           exclude_region_in_logical_coord,
                                           &exclude_region_in_physical_coord);
@@ -491,9 +487,9 @@ bool LayoutCandidateWindowByCompositionTarget(
 
 bool LayoutIndicatorWindowByCompositionTarget(
     const CandidateWindowLayoutParams& params,
-    const LayoutManager& layout_manager, CRect* target_rect) {
+    const LayoutManager& layout_manager, RECT* target_rect) {
   DCHECK(target_rect);
-  *target_rect = CRect();
+  *target_rect = {};
 
   if (!params.window_handle.has_value()) {
     return false;
@@ -511,7 +507,7 @@ bool LayoutIndicatorWindowByCompositionTarget(
   //   http://msdn.microsoft.com/en-us/library/dd318162.aspx
 
   const bool is_vertical = IsVerticalWriting(params);
-  CRect rect_in_logical_coord;
+  RECT rect_in_logical_coord = {};
   if (is_vertical) {
     // [Vertical Writing]
     //
@@ -524,9 +520,9 @@ bool LayoutIndicatorWindowByCompositionTarget(
     //    |
     //    v
     //   (Base Line)
-    rect_in_logical_coord =
-        CRect(char_pos.pt.x - char_pos.cLineHeight, char_pos.pt.y,
-              char_pos.pt.x, char_pos.pt.y + 1);
+    rect_in_logical_coord = {
+        static_cast<LONG>(char_pos.pt.x - char_pos.cLineHeight), char_pos.pt.y,
+        char_pos.pt.x, char_pos.pt.y + 1};
   } else {
     // [Horizontal Writing]
     //
@@ -536,9 +532,9 @@ bool LayoutIndicatorWindowByCompositionTarget(
     //     |     | (cLineHeight)
     //     |     |
     //   --+-----+---------->  (Base Line)
-    rect_in_logical_coord =
-        CRect(char_pos.pt.x, char_pos.pt.y, char_pos.pt.x + 1,
-              char_pos.pt.y + char_pos.cLineHeight);
+    rect_in_logical_coord = {
+        char_pos.pt.x, char_pos.pt.y, char_pos.pt.x + 1,
+        static_cast<LONG>(char_pos.pt.y + char_pos.cLineHeight)};
   }
 
   layout_manager.GetRectInPhysicalCoords(target_window, rect_in_logical_coord,
@@ -548,7 +544,7 @@ bool LayoutIndicatorWindowByCompositionTarget(
 
 bool GetTargetRectForIndicator(const CandidateWindowLayoutParams& params,
                                const LayoutManager& layout_manager,
-                               CRect* focus_rect) {
+                               RECT* focus_rect) {
   if (focus_rect == nullptr) {
     return false;
   }
@@ -559,7 +555,7 @@ bool GetTargetRectForIndicator(const CandidateWindowLayoutParams& params,
   }
 
   // Clear the data just in case.
-  *focus_rect = CRect();
+  *focus_rect = {};
   return false;
 }
 
@@ -574,8 +570,8 @@ std::unique_ptr<WindowPositionEmulator> WindowPositionEmulator::Create() {
 }
 
 void CandidateWindowLayout::Clear() {
-  position_ = CPoint();
-  exclude_region_ = CRect();
+  position_ = {};
+  exclude_region_ = {};
   initialized_ = false;
 }
 
@@ -634,13 +630,13 @@ void LayoutManager::GetRectInPhysicalCoords(HWND window_handle,
 
   DCHECK_NE(nullptr, window_position_.get());
 
-  CPoint top_left;
-  GetPointInPhysicalCoords(window_handle, CPoint(rect.left, rect.top),
+  POINT top_left = {};
+  GetPointInPhysicalCoords(window_handle, POINT{rect.left, rect.top},
                            &top_left);
-  CPoint bottom_right;
-  GetPointInPhysicalCoords(window_handle, CPoint(rect.right, rect.bottom),
+  POINT bottom_right = {};
+  GetPointInPhysicalCoords(window_handle, POINT{rect.right, rect.bottom},
                            &bottom_right);
-  *result = CRect(top_left, bottom_right);
+  *result = {top_left.x, top_left.y, bottom_right.x, bottom_right.y};
 }
 
 LayoutManager::LayoutManager()
@@ -662,7 +658,7 @@ bool LayoutManager::ClientPointToScreen(HWND src_window_handle,
     return false;
   }
 
-  CPoint converted = src_point;
+  POINT converted = src_point;
   if (window_position_->ClientToScreen(src_window_handle, &converted) ==
       FALSE) {
     DLOG(ERROR) << "ClientToScreen failed.";
@@ -685,13 +681,13 @@ bool LayoutManager::ClientRectToScreen(HWND src_window_handle,
     return false;
   }
 
-  CPoint top_left(src_rect.left, src_rect.top);
+  POINT top_left = {src_rect.left, src_rect.top};
   if (window_position_->ClientToScreen(src_window_handle, &top_left) == FALSE) {
     DLOG(ERROR) << "ClientToScreen failed.";
     return false;
   }
 
-  CPoint bottom_right(src_rect.right, src_rect.bottom);
+  POINT bottom_right = {src_rect.right, src_rect.bottom};
   if (window_position_->ClientToScreen(src_window_handle, &bottom_right) ==
       FALSE) {
     DLOG(ERROR) << "ClientToScreen failed.";
@@ -711,52 +707,58 @@ bool LayoutManager::GetClientRect(HWND window_handle, RECT* client_rect) const {
 
 double LayoutManager::GetScalingFactor(HWND window_handle) const {
   constexpr double kDefaultValue = 1.0;
-  CRect window_rect_in_logical_coord;
+  RECT window_rect_in_logical_coord = {};
   if (!window_position_->GetWindowRect(window_handle,
                                        &window_rect_in_logical_coord)) {
     return kDefaultValue;
   }
 
-  CPoint top_left_in_physical_coord;
+  POINT top_left_in_physical_coord = {};
   if (!window_position_->LogicalToPhysicalPoint(
-          window_handle, window_rect_in_logical_coord.TopLeft(),
+          window_handle,
+          POINT{window_rect_in_logical_coord.left,
+                window_rect_in_logical_coord.top},
           &top_left_in_physical_coord)) {
     return kDefaultValue;
   }
-  CPoint bottom_right_in_physical_coord;
+  POINT bottom_right_in_physical_coord = {};
   if (!window_position_->LogicalToPhysicalPoint(
-          window_handle, window_rect_in_logical_coord.BottomRight(),
+          window_handle,
+          POINT{window_rect_in_logical_coord.right,
+                window_rect_in_logical_coord.bottom},
           &bottom_right_in_physical_coord)) {
     return kDefaultValue;
   }
-  const CRect window_rect_in_physical_coord(top_left_in_physical_coord,
-                                            bottom_right_in_physical_coord);
+  const RECT window_rect_in_physical_coord = {
+      top_left_in_physical_coord.x, top_left_in_physical_coord.y,
+      bottom_right_in_physical_coord.x, bottom_right_in_physical_coord.y};
 
-  if (window_rect_in_physical_coord == window_rect_in_logical_coord) {
+  if (::EqualRect(&window_rect_in_physical_coord,
+                  &window_rect_in_logical_coord)) {
     // No scaling.
     return 1.0;
   }
 
   // use larger edge to calculate the scaling factor more accurately.
-  if (window_rect_in_logical_coord.Width() >
-      window_rect_in_logical_coord.Height()) {
+  if (GetWidth(window_rect_in_logical_coord) >
+      GetHeight(window_rect_in_logical_coord)) {
     // Use width.
-    if (window_rect_in_physical_coord.Width() <= 0 ||
-        window_rect_in_logical_coord.Width() <= 0) {
+    if (GetWidth(window_rect_in_physical_coord) <= 0 ||
+        GetWidth(window_rect_in_logical_coord) <= 0) {
       return kDefaultValue;
     }
-    DCHECK_NE(0, window_rect_in_logical_coord.Width()) << "divided-by-zero";
-    return (static_cast<double>(window_rect_in_physical_coord.Width()) /
-            window_rect_in_logical_coord.Width());
+    DCHECK_NE(0, GetWidth(window_rect_in_logical_coord)) << "divided-by-zero";
+    return (static_cast<double>(GetWidth(window_rect_in_physical_coord)) /
+            GetWidth(window_rect_in_logical_coord));
   } else {
     // Use Height.
-    if (window_rect_in_physical_coord.Height() <= 0 ||
-        window_rect_in_logical_coord.Height() <= 0) {
+    if (GetHeight(window_rect_in_physical_coord) <= 0 ||
+        GetHeight(window_rect_in_logical_coord) <= 0) {
       return kDefaultValue;
     }
-    DCHECK_NE(0, window_rect_in_logical_coord.Height()) << "divided-by-zero";
-    return (static_cast<double>(window_rect_in_physical_coord.Height()) /
-            window_rect_in_logical_coord.Height());
+    DCHECK_NE(0, GetHeight(window_rect_in_logical_coord)) << "divided-by-zero";
+    return (static_cast<double>(GetHeight(window_rect_in_physical_coord)) /
+            GetHeight(window_rect_in_logical_coord));
   }
 }
 
@@ -801,7 +803,7 @@ bool LayoutManager::LayoutIndicatorWindow(
     return false;
   }
 
-  CRect target_rect;
+  RECT target_rect = {};
   if (!GetTargetRectForIndicator(params, *this, &target_rect)) {
     return false;
   }

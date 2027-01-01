@@ -30,7 +30,6 @@
 #include "renderer/win32/infolist_window.h"
 
 #include <atlbase.h>
-#include <atltypes.h>
 #include <atlwin.h>
 #include <wil/resource.h>
 #include <windows.h>
@@ -120,8 +119,10 @@ void InfolistWindow::OnGetMinMaxInfo(MINMAXINFO* min_max_info) {
 }
 
 void InfolistWindow::OnPaint(HDC dc) {
-  CRect client_rect;
+  RECT client_rect = {};
   this->GetClientRect(&client_rect);
+  const int client_width = client_rect.right - client_rect.left;
+  const int client_height = client_rect.bottom - client_rect.top;
 
   wil::unique_hdc_paint paint_dc;
   if (dc == nullptr) {
@@ -131,13 +132,13 @@ void InfolistWindow::OnPaint(HDC dc) {
 
   // Render to off-screen bitmap first to avoid tearing.
   wil::unique_hdc memdc(::CreateCompatibleDC(target_dc));
-  wil::unique_hbitmap bitmap(::CreateCompatibleBitmap(
-      target_dc, client_rect.Width(), client_rect.Height()));
+  wil::unique_hbitmap bitmap(
+      ::CreateCompatibleBitmap(target_dc, client_width, client_height));
   wil::unique_select_object old_bitmap =
       wil::SelectObject(memdc.get(), bitmap.get());
   DoPaint(memdc.get());
-  ::BitBlt(target_dc, client_rect.left, client_rect.top, client_rect.Width(),
-           client_rect.Height(), memdc.get(), 0, 0, SRCCOPY);
+  ::BitBlt(target_dc, client_rect.left, client_rect.top, client_width,
+           client_height, memdc.get(), 0, 0, SRCCOPY);
 }
 
 void InfolistWindow::OnPrintClient(HDC dc, UINT uFlags) { OnPaint(dc); }
@@ -158,9 +159,9 @@ Size InfolistWindow::DoPaint(HDC dc) {
         infostyle.window_border(), ypos,
         infostyle.window_width() - infostyle.window_border() * 2,
         caption_height);
-    const CRect background_crect(
+    const RECT background_crect = {
         backgrounnd_rect.Left(), backgrounnd_rect.Top(),
-        backgrounnd_rect.Right(), backgrounnd_rect.Bottom());
+        backgrounnd_rect.Right(), backgrounnd_rect.Bottom()};
 
     FillSolidRect(dc, &background_crect,
                   RGB(infostyle.caption_background_color().r(),
@@ -188,7 +189,7 @@ Size InfolistWindow::DoPaint(HDC dc) {
   ypos += infostyle.window_border();
 
   if (dc != nullptr) {
-    const CRect rect(0, 0, infostyle.window_width(), ypos);
+    const RECT rect = {0, 0, infostyle.window_width(), ypos};
     ::SetDCBrushColor(
         dc, RGB(infostyle.border_color().r(), infostyle.border_color().g(),
                 infostyle.border_color().b()));
@@ -237,24 +238,24 @@ Size InfolistWindow::DoPaintRow(HDC dc, int row, int ypos) {
       ypos + infostyle.row_rect_padding() + title_rect.size.height, desc_width,
       desc_size.height);
 
-  const CRect title_back_crect(
+  const RECT title_back_crect = {
       infostyle.window_border(), ypos,
       infostyle.window_width() - infostyle.window_border(),
-      ypos + title_rect.size.height + infostyle.row_rect_padding());
+      ypos + title_rect.size.height + infostyle.row_rect_padding()};
 
-  const CRect desc_back_crect(
+  const RECT desc_back_crect = {
       infostyle.window_border(),
       ypos + title_rect.size.height + infostyle.row_rect_padding(),
       infostyle.window_width() - infostyle.window_border(),
       ypos + title_rect.size.height + infostyle.row_rect_padding() +
-          desc_rect.size.height + infostyle.row_rect_padding());
+          desc_rect.size.height + infostyle.row_rect_padding()};
 
   if (usages.has_focused_index() && (row == usages.focused_index())) {
-    const CRect selected_rect(
+    const RECT selected_rect = {
         infostyle.window_border(), ypos,
         infostyle.window_width() - infostyle.window_border(),
         ypos + title_rect.size.height + desc_rect.size.height +
-            infostyle.row_rect_padding() * 2);
+            infostyle.row_rect_padding() * 2};
     FillSolidRect(dc, &selected_rect,
                   RGB(infostyle.focused_background_color().r(),
                       infostyle.focused_background_color().g(),

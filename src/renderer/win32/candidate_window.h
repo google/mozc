@@ -31,7 +31,6 @@
 #define MOZC_RENDERER_WIN32_CANDIDATE_WINDOW_H_
 
 #include <atlbase.h>
-#include <atltypes.h>
 #include <atlwin.h>
 #include <wil/resource.h>
 #include <windows.h>
@@ -93,9 +92,9 @@ class CandidateWindow : public ATL::CWindowImpl<CandidateWindow, ATL::CWindow,
   void OnDestroy();
   BOOL OnEraseBkgnd(HDC dc);
   void OnGetMinMaxInfo(MINMAXINFO* min_max_info);
-  void OnLButtonDown(UINT nFlags, CPoint point);
-  void OnLButtonUp(UINT nFlags, CPoint point);
-  void OnMouseMove(UINT nFlags, CPoint point);
+  void OnLButtonDown(UINT nFlags, POINT point);
+  void OnLButtonUp(UINT nFlags, POINT point);
+  void OnMouseMove(UINT nFlags, POINT point);
   void OnPaint(HDC dc);
   void OnPrintClient(HDC dc, UINT uFlags);
   void OnSettingChange(UINT uFlags, LPCTSTR lpszSection);
@@ -134,7 +133,7 @@ class CandidateWindow : public ATL::CWindowImpl<CandidateWindow, ATL::CWindow,
   void UpdateDpiDependentResources();
 
   // Handles candidate selection by mouse.
-  void HandleMouseEvent(UINT nFlags, const CPoint& point,
+  void HandleMouseEvent(UINT nFlags, const POINT& point,
                         bool close_candidatewindow);
 
   // Even though the candidate window supports limited mouse operations, we
@@ -164,19 +163,19 @@ class CandidateWindow : public ATL::CWindowImpl<CandidateWindow, ATL::CWindow,
   inline LRESULT OnLButtonDown(UINT msg_id, WPARAM wparam, LPARAM lparam,
                                BOOL& handled) {
     OnLButtonDown(static_cast<UINT>(wparam),
-                  CPoint(GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)));
+                  POINT{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)});
     return 0;
   }
   inline LRESULT OnLButtonUp(UINT msg_id, WPARAM wparam, LPARAM lparam,
                              BOOL& handled) {
     OnLButtonUp(static_cast<UINT>(wparam),
-                CPoint(GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)));
+                POINT{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)});
     return 0;
   }
   inline LRESULT OnMouseMove(UINT msg_id, WPARAM wparam, LPARAM lparam,
                              BOOL& handled) {
     OnMouseMove(static_cast<UINT>(wparam),
-                CPoint(GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)));
+                POINT{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)});
     return 0;
   }
   inline LRESULT OnSettingChange(UINT msg_id, WPARAM wparam, LPARAM lparam,

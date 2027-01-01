@@ -29,8 +29,6 @@
 
 #include "renderer/win32/win32_renderer_util.h"
 
-#include <atlbase.h>
-#include <atltypes.h>
 #include <windows.h>
 
 #include <bit>
@@ -43,6 +41,12 @@
 
 // Following functions should be placed in global namespace for Koenig look-up
 // trick used in GTest.
+bool operator==(const POINT& lhs, const POINT& rhs) {
+  return lhs.x == rhs.x && lhs.y == rhs.y;
+}
+bool operator==(const RECT& lhs, const RECT& rhs) {
+  return ::EqualRect(&lhs, &rhs) != FALSE;
+}
 void PrintTo(const POINT& point, ::std::ostream* os) {
   *os << "(" << point.x << ", " << point.y << ")";
 }
@@ -71,19 +75,21 @@ inline uint32_t HwndToUint32(HWND hwnd) {
   return static_cast<uint32_t>(std::bit_cast<uintptr_t>(hwnd));
 }
 
-#define EXPECT_EXCLUDE_CANDIDATE_WINDOW_LAYOUT(                     \
-    target_x, target_y, exclude_rect_left, exclude_rect_top,        \
-    exclude_rect_right, exclude_rect_bottom, layout)                \
-  do {                                                              \
-    EXPECT_TRUE((layout).initialized());                            \
-    EXPECT_EQ(CPoint((target_x), (target_y)), (layout).position()); \
-    EXPECT_EQ(CRect((exclude_rect_left), (exclude_rect_top),        \
-                    (exclude_rect_right), (exclude_rect_bottom)),   \
-              (layout).exclude_region());                           \
+#define EXPECT_EXCLUDE_CANDIDATE_WINDOW_LAYOUT(                        \
+    target_x, target_y, exclude_rect_left, exclude_rect_top,           \
+    exclude_rect_right, exclude_rect_bottom, layout)                   \
+  do {                                                                 \
+    EXPECT_TRUE((layout).initialized());                               \
+    EXPECT_EQ(MakePoint((target_x), (target_y)), (layout).position()); \
+    EXPECT_EQ(MakeRect((exclude_rect_left), (exclude_rect_top),        \
+                       (exclude_rect_right), (exclude_rect_bottom)),   \
+              (layout).exclude_region());                              \
   } while (false)
 
-static CRect ToCRect(const RECT& rect) {
-  return CRect(rect.left, rect.top, rect.right, rect.bottom);
+constexpr POINT MakePoint(LONG x, LONG y) { return {x, y}; }
+
+constexpr RECT MakeRect(LONG left, LONG top, LONG right, LONG bottom) {
+  return {left, top, right, bottom};
 }
 
 std::unique_ptr<WindowPositionEmulator> CreateWindowEmulator(
@@ -130,12 +136,12 @@ class AppInfoUtil {
 }  // namespace
 
 TEST(Win32RendererUtilTest, GetPointInPhysicalCoordsTest) {
-  const CPoint kClientOffset(8, 42);
-  const CSize kClientSize(100, 200);
-  const CRect kWindowRect(1000, 500, 1116, 750);
+  const POINT kClientOffset = {8, 42};
+  const SIZE kClientSize = {100, 200};
+  const RECT kWindowRect = {1000, 500, 1116, 750};
 
-  const CPoint kInnerPoint(1100, 600);
-  const CPoint kOuterPoint(10, 300);
+  const POINT kInnerPoint = {1100, 600};
+  const POINT kOuterPoint = {10, 300};
 
   // Check DPI scale: 100%
   {
@@ -144,7 +150,7 @@ TEST(Win32RendererUtilTest, GetPointInPhysicalCoordsTest) {
                                                   kClientSize, 1.0, &hwnd));
 
     // Conversion from an outer point should be calculated by emulation.
-    CPoint dest;
+    POINT dest = {};
     layout_mgr.GetPointInPhysicalCoords(hwnd, kOuterPoint, &dest);
 
     // Should be the same position because DPI scaling is 100%.
@@ -164,27 +170,27 @@ TEST(Win32RendererUtilTest, GetPointInPhysicalCoordsTest) {
                                                   kClientSize, 2.0, &hwnd));
 
     // Conversion from an outer point should be calculated by emulation.
-    CPoint dest;
+    POINT dest = {};
     layout_mgr.GetPointInPhysicalCoords(hwnd, kOuterPoint, &dest);
 
     // Should be doubled because DPI scaling is 200%.
-    EXPECT_EQ(dest, CPoint(20, 600));
+    EXPECT_EQ(dest, MakePoint(20, 600));
 
     // Conversion from an inner point should be calculated by API.
     layout_mgr.GetPointInPhysicalCoords(hwnd, kInnerPoint, &dest);
 
     // Should be doubled because DPI scaling is 200%.
-    EXPECT_EQ(dest, CPoint(2200, 1200));
+    EXPECT_EQ(dest, MakePoint(2200, 1200));
   }
 }
 
 TEST(Win32RendererUtilTest, GetRectInPhysicalCoordsTest) {
-  const CPoint kClientOffset(8, 42);
-  const CSize kClientSize(100, 200);
-  const CRect kWindowRect(1000, 500, 1116, 750);
+  const POINT kClientOffset = {8, 42};
+  const SIZE kClientSize = {100, 200};
+  const RECT kWindowRect = {1000, 500, 1116, 750};
 
-  const CRect kInnerRect(1100, 600, 1070, 630);
-  const CRect kOuterRect(10, 300, 1110, 630);
+  const RECT kInnerRect = {1100, 600, 1070, 630};
+  const RECT kOuterRect = {10, 300, 1110, 630};
 
   // Check DPI scale: 100%
   {
@@ -193,7 +199,7 @@ TEST(Win32RendererUtilTest, GetRectInPhysicalCoordsTest) {
                                                   kClientSize, 1.0, &hwnd));
 
     // Conversion from an outer rectangle should be calculated by emulation.
-    CRect dest;
+    RECT dest = {};
     layout_mgr.GetRectInPhysicalCoords(hwnd, kOuterRect, &dest);
 
     // Should be the same rectangle because DPI scaling is 100%.
@@ -213,17 +219,17 @@ TEST(Win32RendererUtilTest, GetRectInPhysicalCoordsTest) {
                                                   kClientSize, 2.0, &hwnd));
 
     // Conversion from an outer rectangle should be calculated by emulation.
-    CRect dest;
+    RECT dest = {};
     layout_mgr.GetRectInPhysicalCoords(hwnd, kOuterRect, &dest);
 
     // Should be doubled because DPI scaling is 200%.
-    EXPECT_EQ(ToCRect(dest), CRect(20, 600, 2220, 1260));
+    EXPECT_EQ(dest, MakeRect(20, 600, 2220, 1260));
 
     // Conversion from an inner rectangle should be calculated by API.
     layout_mgr.GetRectInPhysicalCoords(hwnd, kInnerRect, &dest);
 
     // Should be doubled because DPI scaling is 200%.
-    EXPECT_EQ(ToCRect(dest), CRect(2200, 1200, 2140, 1260));
+    EXPECT_EQ(dest, MakeRect(2200, 1200, 2140, 1260));
   }
 }
 
@@ -231,9 +237,9 @@ TEST(Win32RendererUtilTest, GetScalingFactorTest) {
   constexpr double kScalingFactor = 1.5;
 
   {
-    const CPoint kClientOffset(0, 0);
-    const CSize kClientSize(100, 200);
-    const CRect kWindowRect(1000, 500, 1100, 700);
+    const POINT kClientOffset = {0, 0};
+    const SIZE kClientSize = {100, 200};
+    const RECT kWindowRect = {1000, 500, 1100, 700};
     HWND hwnd = nullptr;
     LayoutManager layout_mgr(CreateWindowEmulator(
         kWindowRect, kClientOffset, kClientSize, kScalingFactor, &hwnd));
@@ -243,9 +249,9 @@ TEST(Win32RendererUtilTest, GetScalingFactorTest) {
 
   // Zero Width
   {
-    const CPoint kClientOffset(0, 0);
-    const CSize kClientSize(0, 200);
-    const CRect kWindowRect(1000, 500, 1000, 700);
+    const POINT kClientOffset = {0, 0};
+    const SIZE kClientSize = {0, 200};
+    const RECT kWindowRect = {1000, 500, 1000, 700};
 
     HWND hwnd = nullptr;
     LayoutManager layout_mgr(CreateWindowEmulator(
@@ -256,9 +262,9 @@ TEST(Win32RendererUtilTest, GetScalingFactorTest) {
 
   // Zero Height
   {
-    const CPoint kClientOffset(0, 0);
-    const CSize kClientSize(100, 0);
-    const CRect kWindowRect(1000, 500, 1100, 500);
+    const POINT kClientOffset = {0, 0};
+    const SIZE kClientSize = {100, 0};
+    const RECT kWindowRect = {1000, 500, 1100, 500};
     HWND hwnd = nullptr;
     LayoutManager layout_mgr(CreateWindowEmulator(
         kWindowRect, kClientOffset, kClientSize, kScalingFactor, &hwnd));
@@ -268,9 +274,9 @@ TEST(Win32RendererUtilTest, GetScalingFactorTest) {
 
   // Zero Size
   {
-    const CPoint kClientOffset(0, 0);
-    const CSize kClientSize(0, 0);
-    const CRect kWindowRect(1000, 500, 1000, 500);
+    const POINT kClientOffset = {0, 0};
+    const SIZE kClientSize = {0, 0};
+    const RECT kWindowRect = {1000, 500, 1000, 500};
     HWND hwnd = nullptr;
     LayoutManager layout_mgr(CreateWindowEmulator(
         kWindowRect, kClientOffset, kClientSize, kScalingFactor, &hwnd));
@@ -281,14 +287,9 @@ TEST(Win32RendererUtilTest, GetScalingFactorTest) {
 }
 
 TEST(Win32RendererUtilTest, WindowPositionEmulatorTest) {
-  const CPoint kClientOffset(8, 42);
-  const CSize kClientSize(100, 200);
-  const CRect kWindowRect(1000, 500, 1116, 750);
-
-  const CPoint kInnerPoint(1100, 600);
-  const CPoint kOuterPoint(10, 300);
-  const CRect kInnerRect(1100, 600, 1070, 630);
-  const CRect kOuterRect(10, 300, 1110, 630);
+  const POINT kClientOffset = {8, 42};
+  const SIZE kClientSize = {100, 200};
+  const RECT kWindowRect = {1000, 500, 1116, 750};
 
   // Check DPI scale: 100%
   {
@@ -297,8 +298,8 @@ TEST(Win32RendererUtilTest, WindowPositionEmulatorTest) {
     const HWND hwnd =
         emulator->RegisterWindow(kWindowRect, kClientOffset, kClientSize, 1.0);
 
-    CRect rect;
-    CPoint point;
+    RECT rect = {};
+    POINT point = {};
 
     // You cannot pass nullptr to |window_handle|.
     EXPECT_FALSE(emulator->IsWindow(nullptr));
@@ -310,11 +311,12 @@ TEST(Win32RendererUtilTest, WindowPositionEmulatorTest) {
     EXPECT_EQ(rect, kWindowRect);
 
     EXPECT_TRUE(emulator->GetClientRect(hwnd, &rect));
-    EXPECT_EQ(ToCRect(rect), CRect(CPoint(0, 0), kClientSize));
+    EXPECT_EQ(rect, MakeRect(0, 0, kClientSize.cx, kClientSize.cy));
 
-    point = CPoint(0, 0);
+    point = {0, 0};
     EXPECT_TRUE(emulator->ClientToScreen(hwnd, &point));
-    EXPECT_EQ(point, kWindowRect.TopLeft() + kClientOffset);
+    EXPECT_EQ(point, MakePoint(kWindowRect.left + kClientOffset.x,
+                               kWindowRect.top + kClientOffset.y));
   }
 
   // Interestingly, the following results are independent of DPI scaling.
@@ -324,8 +326,8 @@ TEST(Win32RendererUtilTest, WindowPositionEmulatorTest) {
     const HWND hwnd =
         emulator->RegisterWindow(kWindowRect, kClientOffset, kClientSize, 10.0);
 
-    CRect rect;
-    CPoint point;
+    RECT rect = {};
+    POINT point = {};
 
     // You cannot pass nullptr to |window_handle|.
     EXPECT_FALSE(emulator->IsWindow(nullptr));
@@ -337,11 +339,12 @@ TEST(Win32RendererUtilTest, WindowPositionEmulatorTest) {
     EXPECT_EQ(rect, kWindowRect);
 
     EXPECT_TRUE(emulator->GetClientRect(hwnd, &rect));
-    EXPECT_EQ(ToCRect(rect), CRect(CPoint(0, 0), kClientSize));
+    EXPECT_EQ(rect, MakeRect(0, 0, kClientSize.cx, kClientSize.cy));
 
-    point = CPoint(0, 0);
+    point = {0, 0};
     EXPECT_TRUE(emulator->ClientToScreen(hwnd, &point));
-    EXPECT_EQ(point, kWindowRect.TopLeft() + kClientOffset);
+    EXPECT_EQ(point, MakePoint(kWindowRect.left + kClientOffset.x,
+                               kWindowRect.top + kClientOffset.y));
   }
 }
 
@@ -351,9 +354,9 @@ TEST(Win32RendererUtilTest, WindowPositionEmulatorTest) {
 // is available, and |composition_target| is sufficient for |LayoutManager| to
 // determine all the UI positions.
 TEST(Win32RendererUtilTest, TSF_NormalDPI) {
-  const CRect kWindowRect(507, 588, 1024, 698);
-  const CPoint kClientOffset(10, 12);
-  const CSize kClientSize(517, 110);
+  const RECT kWindowRect = {507, 588, 1024, 698};
+  const POINT kClientOffset = {10, 12};
+  const SIZE kClientSize = {517, 110};
   constexpr double kScaleFactor = 1.0;
 
   HWND hwnd = nullptr;
@@ -371,7 +374,7 @@ TEST(Win32RendererUtilTest, TSF_NormalDPI) {
 
   IndicatorWindowLayout indicator_layout;
   EXPECT_TRUE(layout_mgr.LayoutIndicatorWindow(app_info, &indicator_layout));
-  EXPECT_EQ(ToCRect(indicator_layout.window_rect), CRect(86, 122, 87, 142));
+  EXPECT_EQ(indicator_layout.window_rect, MakeRect(86, 122, 87, 142));
   EXPECT_FALSE(indicator_layout.is_vertical);
 
   CandidateWindowLayout candidate_window_layout;
@@ -387,9 +390,9 @@ TEST(Win32RendererUtilTest, TSF_NormalDPI) {
 // is available, and |composition_target| is sufficient for |LayoutManager| to
 // determine all the UI positions.
 TEST(Win32RendererUtilTest, TSF_HighDPI) {
-  const CRect kWindowRect(507, 588, 1024, 698);
-  const CPoint kClientOffset(10, 12);
-  const CSize kClientSize(517, 110);
+  const RECT kWindowRect = {507, 588, 1024, 698};
+  const POINT kClientOffset = {10, 12};
+  const SIZE kClientSize = {517, 110};
   constexpr double kScaleFactor = 2.0;
 
   HWND hwnd = nullptr;
@@ -407,7 +410,7 @@ TEST(Win32RendererUtilTest, TSF_HighDPI) {
 
   IndicatorWindowLayout indicator_layout;
   EXPECT_TRUE(layout_mgr.LayoutIndicatorWindow(app_info, &indicator_layout));
-  EXPECT_EQ(ToCRect(indicator_layout.window_rect), CRect(172, 244, 174, 284));
+  EXPECT_EQ(indicator_layout.window_rect, MakeRect(172, 244, 174, 284));
   EXPECT_FALSE(indicator_layout.is_vertical);
 
   CandidateWindowLayout candidate_window_layout;

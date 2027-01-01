@@ -29,9 +29,9 @@
 
 #include "renderer/win32/win32_image_util.h"
 
-#include <atlbase.h>
-#include <atltypes.h>
+#include <objbase.h>
 #include <wil/resource.h>
+#include <windows.h>
 
 #include <cstdlib>
 
@@ -109,8 +109,8 @@ class BalloonImageTest : public ::testing::Test,
 
   static void SaveTestImage(const BalloonImageInfo& info,
                             const std::wstring& filename) {
-    CPoint tail_offset;
-    CSize size;
+    POINT tail_offset = {};
+    SIZE size = {};
     std::vector<ARGBColor> buffer;
     wil::unique_hbitmap dib(TestableBalloonImage::CreateInternal(
         info, &tail_offset, &size, &buffer));
@@ -211,10 +211,10 @@ class BalloonImageTest : public ::testing::Test,
     Gdiplus::GdiplusStartup(&gdiplus_token_, &input, nullptr);
 
     if (!GetEncoderClsid(L"image/png", &clsid_png_)) {
-      clsid_png_ = CLSID_NULL;
+      clsid_png_ = {};
     }
     if (!GetEncoderClsid(L"image/bmp", &clsid_bmp_)) {
-      clsid_bmp_ = CLSID_NULL;
+      clsid_bmp_ = {};
     }
   }
 
@@ -322,8 +322,8 @@ TEST_P(BalloonImageTest, TestImpl) {
   BalloonImageInfo info;
   TextProtoToBalloonInfo(spec, &info);
 
-  CPoint actual_tail_offset;
-  CSize actual_size;
+  POINT actual_tail_offset = {};
+  SIZE actual_size = {};
   std::vector<ARGBColor> actual_buffer;
   wil::unique_hbitmap dib(TestableBalloonImage::CreateInternal(
       info, &actual_tail_offset, &actual_size, &actual_buffer));

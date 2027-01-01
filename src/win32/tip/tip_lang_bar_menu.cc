@@ -29,8 +29,6 @@
 
 #include "win32/tip/tip_lang_bar_menu.h"
 
-#include <atlbase.h>
-#include <atltypes.h>
 #include <commctrl.h>
 #include <ctffunc.h>
 #include <ctfutb.h>
