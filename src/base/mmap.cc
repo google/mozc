@@ -117,7 +117,7 @@ absl::StatusOr<FileDescriptor> OpenFile(absl::string_view filename,
   FileDescriptor fd = ::CreateFileW(pf_filename.c_str(), params.desired_access,
                                     params.share_mode, 0, OPEN_EXISTING,
                                     FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (fd == nullptr) {
+  if (fd == INVALID_HANDLE_VALUE) {
     return absl::UnknownError(absl::StrFormat(
         "Error %d: CreateFileW failed for %v", GetLastError(), filename));
   }
