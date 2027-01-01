@@ -39,6 +39,7 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/types/span.h"
+#include "base/bits.h"
 #include "base/container/bitarray.h"
 #include "converter/node.h"
 
@@ -75,13 +76,13 @@ absl::StatusOr<std::unique_ptr<Segmenter>> Segmenter::Create(
     }
   }
   for (const uint16_t l_id : l_table) {
-    if (l_id >= l_num_elements) {
+    if (LittleToHost(l_id) >= l_num_elements) {
       return absl::FailedPreconditionError(
           "segmenter.cc: l_table entry exceeds l_num_elements");
     }
   }
   for (const uint16_t r_id : r_table) {
-    if (r_id >= r_num_elements) {
+    if (LittleToHost(r_id) >= r_num_elements) {
       return absl::FailedPreconditionError(
           "segmenter.cc: r_table entry exceeds r_num_elements");
     }
@@ -144,7 +145,8 @@ bool Segmenter::IsBoundary(uint16_t rid, uint16_t lid) const {
     return true;
   }
   const uint32_t bitarray_index =
-      l_table_[rid] + static_cast<uint32_t>(l_num_elements_) * r_table_[lid];
+      LittleToHost(l_table_[rid]) +
+      static_cast<uint32_t>(l_num_elements_) * LittleToHost(r_table_[lid]);
   return BitArray::GetValue(bitarray_data_.data(), bitarray_index);
 }
 
@@ -153,7 +155,7 @@ int32_t Segmenter::GetPrefixPenalty(uint16_t lid) const {
   if (index >= boundary_data_.size()) [[unlikely]] {
     return 0;
   }
-  return boundary_data_[index];
+  return LittleToHost(boundary_data_[index]);
 }
 
 int32_t Segmenter::GetSuffixPenalty(uint16_t rid) const {
@@ -161,7 +163,7 @@ int32_t Segmenter::GetSuffixPenalty(uint16_t rid) const {
   if (index >= boundary_data_.size()) [[unlikely]] {
     return 0;
   }
-  return boundary_data_[index];
+  return LittleToHost(boundary_data_[index]);
 }
 
 }  // namespace mozc

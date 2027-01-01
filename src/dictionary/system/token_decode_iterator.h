@@ -39,6 +39,7 @@
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
+#include "base/bits.h"
 #include "base/japanese_util.h"
 #include "dictionary/dictionary_token.h"
 #include "dictionary/system/codec.h"
@@ -227,7 +228,8 @@ inline void TokenDecodeIterator::NextInternal() {
       state_ = DONE;
       return;
     }
-    const uint32_t pos = frequent_pos_[token_info_.id_in_frequent_pos_map];
+    const uint32_t pos =
+        LittleToHost(frequent_pos_[token_info_.id_in_frequent_pos_map]);
     token_.lid = pos >> 16;
     token_.rid = pos & 0xffff;
   }

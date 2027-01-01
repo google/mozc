@@ -128,9 +128,6 @@ class const_iterator {
 // array, in such a way that no deserialization is required at runtime, which is
 // different from protobuf's repeated string field.
 //
-// * Prerequisite
-// Little endian is assumed.
-//
 // * Serialized data creation
 // To create a binary image, use SerializedStringArray::SerializeToBuffer() or
 // build_tools/serialized_string_array_builder.py.

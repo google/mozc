@@ -83,25 +83,28 @@ UsageRewriter::UsageRewriter(absl::string_view base_conjugation_suffix_data,
   // TODO(taku): To reduce memory footprint, better to replace it with
   // binary search over the conjugation_suffix_data directly.
   for (const UsageDictItem& token : tokens) {
-    if (static_cast<uint64_t>(token.conjugation_id) + 1 >= num_conj_indices) {
+    if (static_cast<uint64_t>(LittleToHost(token.conjugation_id)) + 1 >=
+        num_conj_indices) {
       continue;
     }
     const size_t conj_index_offset =
-        static_cast<size_t>(token.conjugation_id) * sizeof(uint32_t);
-    const uint32_t suffix_begin = LoadUnaligned<uint32_t>(
+        static_cast<size_t>(LittleToHost(token.conjugation_id)) *
+        sizeof(uint32_t);
+    const uint32_t suffix_begin = LoadUnalignedLittle<uint32_t>(
         conjugation_index_data.data() + conj_index_offset);
-    const uint32_t suffix_end = LoadUnaligned<uint32_t>(
+    const uint32_t suffix_end = LoadUnalignedLittle<uint32_t>(
         conjugation_index_data.data() + conj_index_offset + sizeof(uint32_t));
     if (suffix_begin > suffix_end || suffix_end > num_conj_suffix) {
       continue;
     }
-    const absl::string_view key = string_array_[token.key_index];
-    const absl::string_view value = string_array_[token.value_index];
+    const absl::string_view key = string_array_[LittleToHost(token.key_index)];
+    const absl::string_view value =
+        string_array_[LittleToHost(token.value_index)];
     for (size_t i = suffix_begin; i < suffix_end; ++i) {
       const size_t suffix_offset = 2 * i * sizeof(uint32_t);
-      const uint32_t value_suffix_idx = LoadUnaligned<uint32_t>(
+      const uint32_t value_suffix_idx = LoadUnalignedLittle<uint32_t>(
           conjugation_suffix_data.data() + suffix_offset);
-      const uint32_t key_suffix_idx = LoadUnaligned<uint32_t>(
+      const uint32_t key_suffix_idx = LoadUnalignedLittle<uint32_t>(
           conjugation_suffix_data.data() + suffix_offset + sizeof(uint32_t));
       const absl::string_view key_suffix = string_array_[key_suffix_idx];
       const absl::string_view value_suffix = string_array_[value_suffix_idx];
@@ -172,7 +175,8 @@ UsageRewriter::LookupUnmatchedUsageHeuristically(
     return nullptr;
   }
   // Check result key part is a prefix of the content_key.
-  const absl::string_view key = string_array_[itr->second->key_index];
+  const absl::string_view key =
+      string_array_[LittleToHost(itr->second->key_index)];
   if (candidate.content_key.starts_with(key)) {
     return itr->second;
   }
@@ -240,31 +244,33 @@ bool UsageRewriter::Rewrite(const ConversionRequest& request,
           token) {
         converter::Candidate* candidate = segment->mutable_candidate(j);
         DCHECK(candidate);
-        candidate->usage_id = token->usage_id;
+        candidate->usage_id = LittleToHost(token->usage_id);
 
         absl::string_view value_suffix;
         const uint64_t base_suffix_offset =
-            uint64_t{2} * token->conjugation_id * sizeof(uint32_t);
+            uint64_t{2} * LittleToHost(token->conjugation_id) *
+            sizeof(uint32_t);
         if (base_suffix_offset + sizeof(uint32_t) <=
             base_conjugation_suffix_data_.size()) {
-          const uint32_t suffix_idx = LoadUnaligned<uint32_t>(
+          const uint32_t suffix_idx = LoadUnalignedLittle<uint32_t>(
               base_conjugation_suffix_data_.data() + base_suffix_offset);
           value_suffix = string_array_[suffix_idx];
         }
-        candidate->usage_title.assign(string_array_[token->value_index].data(),
-                                      string_array_[token->value_index].size());
+        candidate->usage_title.assign(
+            string_array_[LittleToHost(token->value_index)].data(),
+            string_array_[LittleToHost(token->value_index)].size());
         candidate->usage_title.append(value_suffix.data(), value_suffix.size());
 
         candidate->usage_description.assign(
-            string_array_[token->meaning_index].data(),
-            string_array_[token->meaning_index].size());
+            string_array_[LittleToHost(token->meaning_index)].data(),
+            string_array_[LittleToHost(token->meaning_index)].size());
 
         MOZC_VLOG(2) << i << ":" << j << ":" << candidate->content_key << ":"
                      << candidate->content_value << ":"
-                     << string_array_[token->key_index] << ":"
-                     << string_array_[token->value_index] << ":"
-                     << token->conjugation_id << ":"
-                     << string_array_[token->meaning_index];
+                     << string_array_[LittleToHost(token->key_index)] << ":"
+                     << string_array_[LittleToHost(token->value_index)] << ":"
+                     << LittleToHost(token->conjugation_id) << ":"
+                     << string_array_[LittleToHost(token->meaning_index)];
         modified = true;
       }
     }

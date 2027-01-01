@@ -40,6 +40,7 @@
 #include "absl/container/btree_map.h"
 #include "absl/log/check.h"
 #include "absl/strings/string_view.h"
+#include "base/bits.h"
 #include "base/container/serialized_string_array.h"
 #include "config/config_handler.h"
 #include "converter/candidate.h"
@@ -151,13 +152,18 @@ class TestEmojiData {
 
     // Create token array.
     for (const EmojiData& data : kTestEmojiList) {
-      token_array_.push_back(string_index[data.key]);
-      token_array_.push_back(string_index[data.unicode]);
-      token_array_.push_back(data.unicode_version);
-      token_array_.push_back(string_index[data.description_unicode]);
-      token_array_.push_back(string_index[data.unused_field_0]);
-      token_array_.push_back(string_index[data.unused_field_1]);
-      token_array_.push_back(string_index[data.unused_field_2]);
+      token_array_.push_back(HostToLittle<uint32_t>(string_index[data.key]));
+      token_array_.push_back(
+          HostToLittle<uint32_t>(string_index[data.unicode]));
+      token_array_.push_back(HostToLittle<uint32_t>(data.unicode_version));
+      token_array_.push_back(
+          HostToLittle<uint32_t>(string_index[data.description_unicode]));
+      token_array_.push_back(
+          HostToLittle<uint32_t>(string_index[data.unused_field_0]));
+      token_array_.push_back(
+          HostToLittle<uint32_t>(string_index[data.unused_field_1]));
+      token_array_.push_back(
+          HostToLittle<uint32_t>(string_index[data.unused_field_2]));
     }
 
     // Create string array.

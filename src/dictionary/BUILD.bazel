@@ -483,6 +483,7 @@ mozc_cc_library(
     textual_hdrs = [":pos_matcher_impl"],
     visibility = ["//:__subpackages__"],
     deps = [
+        "//base:bits",
         "@com_google_absl//absl/base:core_headers",
         "@com_google_absl//absl/types:span",
     ],
@@ -494,6 +495,7 @@ mozc_cc_test(
     srcs = ["pos_matcher_test.cc"],
     deps = [
         ":pos_matcher",
+        "//base:bits",
         "//data_manager/testing:test_data_manager",
         "//testing:gunit_main",
         "@com_google_absl//absl/types:span",

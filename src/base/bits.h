@@ -214,7 +214,7 @@ inline T NetToHost(const T n) {
 // HostToLittle changes the host byte order value to the little endian order.
 template <typename T>
   requires(std::integral<T>)
-inline T HostToLittle(const T n) {
+constexpr T HostToLittle(const T n) {
   if constexpr (std::endian::native == std::endian::little) {
     return n;
   } else {
@@ -225,7 +225,7 @@ inline T HostToLittle(const T n) {
 // LittleToHost changes the little endian byte order to the host byte order.
 template <typename T>
   requires(std::integral<T>)
-inline T LittleToHost(const T n) {
+constexpr T LittleToHost(const T n) {
   return HostToLittle(n);
 }
 

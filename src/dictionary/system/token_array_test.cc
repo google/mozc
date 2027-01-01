@@ -37,16 +37,22 @@
 
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
+#include "base/bits.h"
 #include "dictionary/system/token_array_builder.h"
 #include "testing/gunit.h"
 
 namespace {
 
+using ::mozc::HostToLittle;
 using ::mozc::dictionary::TokenArray;
 using ::mozc::dictionary::TokenArrayBuilder;
 
+// Converts the words to little endian in place, as they are in the image.
 template <size_t N>
-absl::Span<const uint8_t> AsByteSpan(const uint32_t (&words)[N]) {
+absl::Span<const uint8_t> AsByteSpan(uint32_t (&words)[N]) {
+  for (uint32_t& word : words) {
+    word = HostToLittle(word);
+  }
   return absl::MakeConstSpan(reinterpret_cast<const uint8_t*>(words),
                              sizeof(words));
 }

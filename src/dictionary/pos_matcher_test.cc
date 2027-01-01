@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "absl/types/span.h"
+#include "base/bits.h"
 #include "data_manager/testing/test_data_manager.h"
 #include "testing/gunit.h"
 
@@ -62,7 +63,8 @@ TEST(PosMatcherTest, VerifyDataRejectsMalformedTables) {
   // Valid minimal table: each rule has its own contiguous 0xFFFF sentinel.
   std::vector<uint16_t> valid(3 * num_rules, 0);
   for (size_t i = 0; i < num_rules; ++i) {
-    valid[num_rules + i] = static_cast<uint16_t>(2 * num_rules + i);
+    valid[num_rules + i] =
+        HostToLittle(static_cast<uint16_t>(2 * num_rules + i));
     valid[2 * num_rules + i] = 0xFFFFu;
   }
   EXPECT_TRUE(PosMatcher::VerifyData(valid));
@@ -70,19 +72,19 @@ TEST(PosMatcherTest, VerifyDataRejectsMalformedTables) {
   // Missing 0xFFFF sentinel at end of last rule's range list.
   const size_t last_rule_pos = 3 * num_rules - 1;
   std::vector<uint16_t> missing_sentinel = valid;
-  missing_sentinel[last_rule_pos] = 10;
+  missing_sentinel[last_rule_pos] = HostToLittle(uint16_t{10});
   EXPECT_FALSE(PosMatcher::VerifyData(missing_sentinel));
 
   // Incomplete pair before 0xFFFF sentinel (only 1 element instead of 2).
   std::vector<uint16_t> half_pair = valid;
-  half_pair[last_rule_pos] = 10;
+  half_pair[last_rule_pos] = HostToLittle(uint16_t{10});
   half_pair.push_back(0xFFFFu);
   EXPECT_FALSE(PosMatcher::VerifyData(half_pair));
 
   // Complete pair followed by 0xFFFF sentinel succeeds.
   std::vector<uint16_t> one_pair = valid;
-  one_pair[last_rule_pos] = 10;
-  one_pair.push_back(20);
+  one_pair[last_rule_pos] = HostToLittle(uint16_t{10});
+  one_pair.push_back(HostToLittle(uint16_t{20}));
   one_pair.push_back(0xFFFFu);
   EXPECT_TRUE(PosMatcher::VerifyData(one_pair));
 
@@ -92,7 +94,8 @@ TEST(PosMatcherTest, VerifyDataRejectsMalformedTables) {
   EXPECT_FALSE(PosMatcher::VerifyData(offset_in_header));
 
   std::vector<uint16_t> offset_past_end = valid;
-  offset_past_end[num_rules] = static_cast<uint16_t>(valid.size());
+  offset_past_end[num_rules] =
+      HostToLittle(static_cast<uint16_t>(valid.size()));
   EXPECT_FALSE(PosMatcher::VerifyData(offset_past_end));
 
   // Overlapping / non-monotonic rule offsets fail.
@@ -116,7 +119,7 @@ TEST(PosMatcherTest, DirectConstructionGuardsAgainstEmptyAndTruncatedSpans) {
 
   // Partially truncated header: rule ID table is present, but offset table is
   // missing (offset_index >= data_.size()).
-  std::vector<uint16_t> truncated_header(num_rules, 42);
+  std::vector<uint16_t> truncated_header(num_rules, HostToLittle(uint16_t{42}));
   const PosMatcher truncated_header_matcher(truncated_header);
   EXPECT_EQ(truncated_header_matcher.GetUnknownId(), 42);
   EXPECT_FALSE(truncated_header_matcher.IsUnknown(42));
@@ -125,24 +128,28 @@ TEST(PosMatcherTest, DirectConstructionGuardsAgainstEmptyAndTruncatedSpans) {
   std::vector<uint16_t> out_of_range_offset(2 * num_rules + 1, 0);
   for (size_t i = 0; i < num_rules; ++i) {
     out_of_range_offset[num_rules + i] =
-        static_cast<uint16_t>(out_of_range_offset.size());
+        HostToLittle(static_cast<uint16_t>(out_of_range_offset.size()));
   }
   const PosMatcher out_of_range_matcher(out_of_range_offset);
   EXPECT_FALSE(out_of_range_matcher.IsUnknown(0));
 
   // Unverified table ending with an incomplete pair (1 element, no sentinel),
   // exercising the pos + 1 >= data_.size() guard.
-  std::vector<uint16_t> half_pair_no_sentinel(2 * num_rules + 1, 5);
+  std::vector<uint16_t> half_pair_no_sentinel(2 * num_rules + 1,
+                                              HostToLittle(uint16_t{5}));
   for (size_t i = 0; i < num_rules; ++i) {
-    half_pair_no_sentinel[num_rules + i] = static_cast<uint16_t>(2 * num_rules);
+    half_pair_no_sentinel[num_rules + i] =
+        HostToLittle(static_cast<uint16_t>(2 * num_rules));
   }
   const PosMatcher half_pair_matcher(half_pair_no_sentinel);
   EXPECT_FALSE(half_pair_matcher.IsUnknown(5));
 
   // Unverified table with a complete pair and no 0xFFFF sentinel.
-  std::vector<uint16_t> no_sentinel(2 * num_rules + 2, 5);
+  std::vector<uint16_t> no_sentinel(2 * num_rules + 2,
+                                    HostToLittle(uint16_t{5}));
   for (size_t i = 0; i < num_rules; ++i) {
-    no_sentinel[num_rules + i] = static_cast<uint16_t>(2 * num_rules);
+    no_sentinel[num_rules + i] =
+        HostToLittle(static_cast<uint16_t>(2 * num_rules));
   }
   const PosMatcher unverified_matcher(no_sentinel);
   EXPECT_TRUE(unverified_matcher.IsUnknown(5));

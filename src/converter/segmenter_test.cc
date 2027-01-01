@@ -35,6 +35,7 @@
 
 #include "absl/status/statusor.h"
 #include "absl/types/span.h"
+#include "base/bits.h"
 #include "base/container/bitarray.h"
 #include "converter/node.h"
 #include "testing/gunit.h"
@@ -43,13 +44,13 @@ namespace mozc {
 namespace {
 
 TEST(SegmenterTest, BasicLookupAndBoundsChecks) {
-  constexpr uint16_t kLTable[] = {0, 1};
-  constexpr uint16_t kRTable[] = {0, 1};
-  constexpr uint16_t kBoundaryData[] = {
-      10,
-      20,  // POS 0: prefix=10, suffix=20
-      30,
-      40,  // POS 1: prefix=30, suffix=40
+  const uint16_t kLTable[] = {0, HostToLittle(uint16_t{1})};
+  const uint16_t kRTable[] = {0, HostToLittle(uint16_t{1})};
+  const uint16_t kBoundaryData[] = {
+      HostToLittle(uint16_t{10}),
+      HostToLittle(uint16_t{20}),  // POS 0: prefix=10, suffix=20
+      HostToLittle(uint16_t{30}),
+      HostToLittle(uint16_t{40}),  // POS 1: prefix=30, suffix=40
   };
   BitArray bits(4);
   bits.set(0 + 2 * 1);  // rid=0, lid=1 is a boundary
@@ -90,8 +91,8 @@ TEST(SegmenterTest, BasicLookupAndBoundsChecks) {
 }
 
 TEST(SegmenterTest, CreateRejectsInvalidInputs) {
-  constexpr uint16_t kValidTable[] = {0, 1};
-  constexpr uint16_t kOutOfRangeTable[] = {0, 2};
+  const uint16_t kValidTable[] = {0, HostToLittle(uint16_t{1})};
+  const uint16_t kOutOfRangeTable[] = {0, HostToLittle(uint16_t{2})};
   constexpr uint16_t kEvenBoundary[] = {10, 20};
   constexpr uint16_t kOddBoundary[] = {10, 20, 30};
   constexpr char kOneByteBitArray[] = {'\x00'};
