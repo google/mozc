@@ -536,6 +536,49 @@ TEST_F(ClientImplTest, IsDirectModeCommandDefaultTest) {
   }
 }
 
+TEST_F(ClientImplTest, IsDirectModeCommandUpdatedByGetConfig) {
+  const int mock_id = 123;
+  EXPECT_TRUE(SetupConnection(mock_id));
+
+  commands::Output mock_output;
+  mock_output.set_id(mock_id);
+  mock_output.set_consumed(true);
+  SetMockOutput(mock_output);
+
+  config::Config config = config::ConfigHandler::DefaultConfig();
+  config.set_session_keymap(config::Config::MSIME);
+  client_->SetConfig(config);
+  {
+    commands::KeyEvent key;
+    KeyParser::ParseKey("EISU", &key);
+    EXPECT_TRUE(client_->IsDirectModeCommand(key));
+  }
+
+  // Another process (e.g. the config dialog) switches the keymap to KOTOERI.
+  // The new direct mode keys should take effect once this client fetches the
+  // config from the server, without SetConfig() being called on it.
+  config.set_session_keymap(config::Config::KOTOERI);
+  mock_output.Clear();
+  mock_output.set_id(mock_id);
+  *mock_output.mutable_config() = config;
+  SetMockOutput(mock_output);
+
+  config::Config fetched_config;
+  EXPECT_TRUE(client_->GetConfig(&fetched_config));
+  EXPECT_EQ(fetched_config.session_keymap(), config::Config::KOTOERI);
+  {
+    commands::KeyEvent key;
+    KeyParser::ParseKey("EISU", &key);
+    EXPECT_FALSE(client_->IsDirectModeCommand(key));
+  }
+  {
+    // Reconversion
+    commands::KeyEvent key;
+    KeyParser::ParseKey("Ctrl Shift r", &key);
+    EXPECT_TRUE(client_->IsDirectModeCommand(key));
+  }
+}
+
 TEST_F(ClientImplTest, IsDirectModeCommandFailureTest) {
   // As SetupConnection is not called, SetConfig fails to update the config.
 
