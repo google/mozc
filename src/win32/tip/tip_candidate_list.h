@@ -41,26 +41,18 @@
 #include <vector>
 
 #include "absl/base/nullability.h"
-#include "absl/functional/any_invocable.h"
 #include "win32/tip/tip_dll_module.h"
 
 namespace mozc {
 namespace win32 {
 namespace tsf {
 
-// A callback function to be called when ITfCandidateList::SetResult is called
-// with CAND_FINALIZED.
-using TipCandidateOnFinalize =
-    absl::AnyInvocable<void(size_t, std::wstring_view) &&>;
-
-// Implements ITfCandidateList.
+// Implements ITfCandidateList. Override OnFinalize to act on the candidate that
+// the application has chosen.
 class TipCandidateList : public TipComImplements<ITfCandidateList> {
  public:
-  // |on_finalize| can be empty.
-  TipCandidateList(std::vector<std::wstring> candidates,
-                   TipCandidateOnFinalize on_finalize)
-      : candidates_(std::move(candidates)),
-        on_finalize_(std::move(on_finalize)) {}
+  explicit TipCandidateList(std::vector<std::wstring> candidates)
+      : candidates_(std::move(candidates)) {}
 
   // The ITfCandidateList interface methods.
   STDMETHODIMP EnumCandidates(
@@ -72,9 +64,13 @@ class TipCandidateList : public TipComImplements<ITfCandidateList> {
   STDMETHODIMP SetResult(ULONG index,
                          TfCandidateResult candidate_result) override;
 
+ protected:
+  // Called at most once, when SetResult is called with CAND_FINALIZED.
+  virtual void OnFinalize(size_t index, std::wstring_view candidate) {}
+
  private:
   std::vector<std::wstring> candidates_;
-  TipCandidateOnFinalize on_finalize_;
+  bool finalized_ = false;
 };
 
 }  // namespace tsf
