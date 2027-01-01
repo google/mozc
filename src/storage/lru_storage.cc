@@ -73,10 +73,10 @@ constexpr size_t kMaxValueSize = 1024;   // 1024 byte
 // * 4 bytes for fingerprint seed
 constexpr size_t kFileHeaderSize = 12;
 
-uint64_t GetFP(const char* ptr) { return LoadUnaligned<uint64_t>(ptr); }
+uint64_t GetFP(const char* ptr) { return LoadUnalignedLittle<uint64_t>(ptr); }
 
 uint32_t GetTimeStamp(const char* ptr) {
-  return LoadUnaligned<uint32_t>(ptr + 8);
+  return LoadUnalignedLittle<uint32_t>(ptr + 8);
 }
 
 const char* GetValue(const char* ptr) {
@@ -84,14 +84,14 @@ const char* GetValue(const char* ptr) {
 }
 
 void Update(char* ptr) {
-  StoreUnaligned<uint32_t>(
+  StoreUnalignedLittle<uint32_t>(
       static_cast<uint32_t>(absl::ToUnixSeconds(Clock::GetAbslTime())),
       ptr + 8);
 }
 
 void Update(char* ptr, uint64_t fp, const char* value, size_t value_size) {
-  ptr = StoreUnaligned<uint64_t>(fp, ptr);
-  ptr = StoreUnaligned<uint32_t>(
+  ptr = StoreUnalignedLittle<uint64_t>(fp, ptr);
+  ptr = StoreUnalignedLittle<uint32_t>(
       static_cast<uint32_t>(absl::ToUnixSeconds(Clock::GetAbslTime())), ptr);
   std::copy_n(value, value_size, ptr);
 }
@@ -333,9 +333,9 @@ bool LruStorage::Open(char* ptr, size_t ptr_size) {
   begin_ = ptr;
   end_ = ptr + ptr_size;
 
-  value_size_ = LoadUnalignedAdvance<uint32_t>(begin_);
-  size_ = LoadUnalignedAdvance<uint32_t>(begin_);
-  seed_ = LoadUnalignedAdvance<uint32_t>(begin_);
+  value_size_ = LoadUnalignedAdvanceLittle<uint32_t>(begin_);
+  size_ = LoadUnalignedAdvanceLittle<uint32_t>(begin_);
+  seed_ = LoadUnalignedAdvanceLittle<uint32_t>(begin_);
 
   if (value_size_ % 4 != 0) {
     LOG(ERROR) << "value_size_ must be 4 byte alignment";
@@ -565,8 +565,8 @@ void LruStorage::Write(size_t i, uint64_t fp, const absl::string_view value,
     return;
   }
   char* ptr = begin_ + (i * item_size());
-  ptr = StoreUnaligned<uint64_t>(fp, ptr);
-  ptr = StoreUnaligned<uint32_t>(last_access_time, ptr);
+  ptr = StoreUnalignedLittle<uint64_t>(fp, ptr);
+  ptr = StoreUnalignedLittle<uint32_t>(last_access_time, ptr);
   if (value.size() == value_size_) {
     absl::c_copy(value, ptr);
   } else {

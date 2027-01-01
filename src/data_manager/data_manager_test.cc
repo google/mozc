@@ -62,7 +62,7 @@ std::string PackUint32Values(absl::Span<const uint32_t> values) {
   std::string out(values.size() * sizeof(uint32_t), '\0');
   auto iter = out.begin();
   for (const uint32_t v : values) {
-    iter = StoreUnaligned<uint32_t>(v, iter);
+    iter = StoreUnalignedLittle<uint32_t>(v, iter);
   }
   return out;
 }
@@ -71,7 +71,7 @@ std::string PackUint16Values(absl::Span<const uint16_t> values) {
   std::string out(values.size() * sizeof(uint16_t), '\0');
   auto iter = out.begin();
   for (const uint16_t v : values) {
-    iter = StoreUnaligned<uint16_t>(v, iter);
+    iter = StoreUnalignedLittle<uint16_t>(v, iter);
   }
   return out;
 }
