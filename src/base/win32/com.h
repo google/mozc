@@ -142,6 +142,8 @@ inline wil::unique_bstr MakeUniqueBSTR(const wchar_t* source) {
 //   - E_INVALIDARG: the out parameter is null.
 //   - E_OUTOFMEMORY: the value is a null pointer.
 //
+// Overloads that take a smart pointer release the value on failure.
+//
 // Note: this behavior is different from IUnknown methods. Check COM interface
 // documentation to make sure the returned error codes are correct.
 template <typename T, typename U>
@@ -150,12 +152,18 @@ template <typename T, typename U>
 HResult SaveToOutParam(T* absl_nullable value, U** absl_nullable out);
 template <typename T, typename U>
 HResult SaveToOutParam(wil::com_ptr_nothrow<T> value, U** absl_nullable out) {
+  if (out == nullptr) {
+    return HResultInvalidArg();
+  }
   return SaveToOutParam<T, U>(value.detach(), out);
 }
 template <typename T>
 HResult SaveToOutParam(
     wil::unique_any_t<T> value,
     typename wil::unique_any_t<T>::pointer* absl_nullable out) {
+  if (out == nullptr) {
+    return HResultInvalidArg();
+  }
   return SaveToOutParam(value.release(), out);
 }
 
