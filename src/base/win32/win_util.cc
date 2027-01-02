@@ -32,7 +32,6 @@
 // skip all unless _WIN32
 #ifdef _WIN32
 
-#include <atlbase.h>
 #include <aux_ulib.h>
 #include <psapi.h>
 #include <shellapi.h>
@@ -40,6 +39,7 @@
 #include <stringapiset.h>
 #include <wil/resource.h>
 #include <winternl.h>
+#include <windows.h>
 
 #include <clocale>
 #include <cstdint>

@@ -107,6 +107,7 @@ mozc_cc_library(
     deps = [
         ":wide_char",
         "//base:mmap",
+        "//bazel/win32:shlwapi",
         "//testing:mozctest",
         "@com_google_absl//absl/log",
     ],
@@ -187,6 +188,7 @@ mozc_cc_library(
     deps = [
         ":wide_char",
         "//base:const",
+        "//bazel/win32:shell32",
         "@com_microsoft_wil//:wil",
     ],
 )
@@ -226,6 +228,7 @@ mozc_cc_library(
         ":wide_char",
         "//base:vlog",
         "//bazel/win32:aux_ulib",
+        "//bazel/win32:shell32",
         "@com_google_absl//absl/base",
         "@com_google_absl//absl/base:no_destructor",
         "@com_google_absl//absl/log",
